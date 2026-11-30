@@ -8,6 +8,7 @@ import type { AuthConfig } from "../app/config/env.js";
 import type { Database } from "../infrastructure/database/client.js";
 import { MIGRATIONS_FOLDER } from "../infrastructure/database/migrations-folder.js";
 import * as schema from "../infrastructure/database/schema/index.js";
+import type { RedisClient } from "../infrastructure/redis/client.js";
 
 export const testAuthConfig: AuthConfig = {
   jwtAccessSecret: "test-secret-that-is-at-least-32-characters-long",
@@ -38,8 +39,9 @@ export async function truncateAll(db: Database): Promise<void> {
 export async function createTestApp(
   db: Database,
   auth: Partial<AuthConfig> = {},
+  extra: { redis?: RedisClient } = {},
 ): Promise<FastifyInstance> {
-  const app = await buildApp({ db, auth: { ...testAuthConfig, ...auth } });
+  const app = await buildApp({ db, auth: { ...testAuthConfig, ...auth }, redis: extra.redis });
 
   await app.ready();
 

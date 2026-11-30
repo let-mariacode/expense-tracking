@@ -10,8 +10,14 @@ import {
   type ZodTypeProvider,
 } from "fastify-type-provider-zod";
 import type { Database } from "../infrastructure/database/client.js";
+import {
+  getMigrationStatus,
+  latestCommittedMigrationMillis,
+} from "../infrastructure/database/migration-status.js";
+import { pingRedis, type RedisClient } from "../infrastructure/redis/client.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
+import { currenciesRoutes } from "../modules/currencies/currencies.routes.js";
 import { createUsersService } from "../modules/users/users.service.js";
 import { usersRoutes } from "../modules/users/users.routes.js";
 import type { AuthConfig } from "./config/env.js";
@@ -21,7 +27,16 @@ import { registerErrorHandler } from "./plugins/error-handler.js";
 export interface AppDependencies {
   db: Database;
   auth: AuthConfig;
+  /**
+   * Optional. With Redis, rate-limit counters are shared by every API process
+   * and survive restarts; without it (development, tests) they live in
+   * process memory.
+   */
+  redis?: RedisClient | undefined;
 }
+
+/** Key prefix of the rate-limit counters in Redis. */
+export const RATE_LIMIT_REDIS_NAMESPACE = "rate-limit:";
 
 export async function buildApp(
   deps: AppDependencies,
@@ -48,11 +63,42 @@ export async function buildApp(
   // Unsigned cookies: the refresh token is an opaque random value checked against the database.
   await app.register(cookie);
 
-  // Limits apply only to routes that opt in through `config.rateLimit`.
-  await app.register(rateLimit, { global: false });
+  // Limits apply only to routes that opt in through `config.rateLimit`. With
+  // Redis, a Redis error fails the request (500) instead of skipping the limit:
+  // auth endpoints are never left unthrottled. See docs/phase-0-foundations.md.
+  await app.register(rateLimit, {
+    global: false,
+    ...(deps.redis
+      ? { redis: deps.redis, nameSpace: RATE_LIMIT_REDIS_NAMESPACE, skipOnError: false }
+      : {}),
+  });
   await app.register(authenticationPlugin, { config: deps.auth });
 
+  // Liveness: the process is up.
   app.get("/health", { schema: { hide: true } }, async () => ({ status: "ok" }));
+
+  const latestMigration = latestCommittedMigrationMillis();
+
+  // Readiness: the backing services answer and the schema is migrated.
+  // Reports only a status per check, never error details.
+  app.get("/health/ready", { schema: { hide: true } }, async (_request, reply) => {
+    const db = await getMigrationStatus(deps.db, latestMigration).then(
+      (migrations) => ({ database: "ok" as const, migrations }),
+      () => ({ database: "unavailable" as const, migrations: "unknown" as const }),
+    );
+
+    const redis = deps.redis
+      ? (await pingRedis(deps.redis))
+        ? ("ok" as const)
+        : ("unavailable" as const)
+      : ("not_configured" as const);
+
+    const ready = db.database === "ok" && db.migrations !== "pending" && redis !== "unavailable";
+
+    return reply
+      .status(ready ? 200 : 503)
+      .send({ status: ready ? "ok" : "unavailable", checks: { ...db, redis } });
+  });
 
   const authService = createAuthService({
     db: deps.db,
@@ -66,6 +112,7 @@ export async function buildApp(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
       await api.register(usersRoutes, { usersService });
+      await api.register(currenciesRoutes);
     },
     { prefix: "/api/v1" },
   );

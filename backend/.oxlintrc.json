@@ -16,7 +16,26 @@
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "warn",
     "import/no-cycle": "error",
-    "oxc/no-async-endpoint-handlers": "off"
+    "oxc/no-async-endpoint-handlers": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "decimal.js",
+            "message": "Import Decimal from shared/money, which configures precision and rounding."
+          }
+        ]
+      }
+    ]
   },
-  "ignorePatterns": ["dist/**", "src/infrastructure/database/migrations/**"]
+  "ignorePatterns": ["dist/**", "src/infrastructure/database/migrations/**"],
+  "overrides": [
+    {
+      "files": ["src/shared/money/decimal.ts", "src/shared/money/money.test.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
 }

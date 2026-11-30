@@ -1,0 +1,64 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Outlet, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button.tsx";
+import { meQueryOptions } from "@/features/auth/queries.ts";
+import { LanguageSwitcher } from "@/i18n/LanguageSwitcher.tsx";
+import { useApi } from "../api-context.ts";
+
+/** Layout of every page that needs a signed-in user. */
+export function AppLayout() {
+  const api = useApi();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const me = useQuery(meQueryOptions(api));
+  const { t } = useTranslation();
+
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function logout() {
+    setLoggingOut(true);
+
+    await api.logout();
+    queryClient.clear();
+
+    await router.navigate({ to: "/login" });
+  }
+
+  return (
+    <div className="min-h-svh bg-muted/40">
+      <header className="border-b bg-background">
+        <div className="mx-auto flex h-14 max-w-4xl items-center gap-6 px-4">
+          <Link to="/profile" className="font-semibold">
+            {t("common.appName")}
+          </Link>
+
+          <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
+            <Link
+              to="/profile"
+              className="text-muted-foreground hover:text-foreground"
+              activeProps={{ className: "text-foreground font-medium" }}
+            >
+              {t("nav.profile")}
+            </Link>
+          </nav>
+
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            {me.data ? <span className="text-muted-foreground">{me.data.email}</span> : null}
+
+            <LanguageSwitcher />
+
+            <Button variant="outline" size="sm" onClick={() => void logout()} disabled={loggingOut}>
+              {loggingOut ? t("nav.loggingOut") : t("nav.logout")}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl p-4">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,93 @@
+{
+  "common": {
+    "appName": "Expense Tracking",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "save": "Save",
+    "saving": "Saving…"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "uk": "Українська"
+  },
+  "nav": {
+    "main": "Main navigation",
+    "profile": "Profile",
+    "logout": "Log out",
+    "loggingOut": "Logging out…"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "login": {
+      "title": "Log in",
+      "description": "Track spending across all your wallets.",
+      "submit": "Log in",
+      "submitting": "Logging in…",
+      "noAccount": "No account yet?",
+      "createAccount": "Create one"
+    },
+    "register": {
+      "title": "Create an account",
+      "description": "Totals are shown in your base currency.",
+      "passwordHint": "8 to 128 characters.",
+      "baseCurrency": "Base currency",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "haveAccount": "Already registered?",
+      "logIn": "Log in"
+    }
+  },
+  "validation": {
+    "emailInvalid": "Enter a valid email address",
+    "passwordRequired": "Enter your password",
+    "passwordTooShort": "Use at least 8 characters",
+    "passwordTooLong": "Use at most 128 characters",
+    "passwordInvalid": "Use 8 to 128 characters",
+    "currencyRequired": "Choose a currency",
+    "currencyUnsupported": "Choose a supported currency"
+  },
+  "profile": {
+    "title": "Profile",
+    "account": "Account",
+    "email": "Email",
+    "memberSince": "Member since",
+    "loading": "Loading profile…",
+    "loadError": "Could not load your profile.",
+    "baseCurrency": {
+      "title": "Base currency",
+      "description": "Totals and analytics are shown in this currency by default. Your transactions keep their original currency.",
+      "label": "Currency",
+      "updated": "Base currency updated to {{currency}}."
+    }
+  },
+  "currencies": {
+    "loading": "Loading currencies…",
+    "loadError": "Could not load the currency list.",
+    "names": {
+      "SLE": "Sierra Leonean Leone",
+      "VED": "Venezuelan Digital Bolívar",
+      "XCG": "Caribbean Guilder",
+      "ZWG": "Zimbabwe Gold"
+    }
+  },
+  "routes": {
+    "notFoundTitle": "Page not found",
+    "notFoundLink": "Go to your profile",
+    "error": "Something went wrong.",
+    "reload": "Reload the app"
+  },
+  "errors": {
+    "network_error": "Cannot reach the server. Check your connection.",
+    "rate_limited": "Too many attempts. Wait a minute and try again.",
+    "invalid_credentials": "Invalid email or password",
+    "email_taken": "An account with this email already exists",
+    "unauthorized": "Your session has ended. Please log in again.",
+    "invalid_refresh_token": "Your session has ended. Please log in again.",
+    "validation_error": "Some fields are not valid. Check them and try again.",
+    "not_found": "Not found.",
+    "server": "Something went wrong on our side. Please try again later.",
+    "unknown": "Something went wrong. Please try again."
+  }
+}

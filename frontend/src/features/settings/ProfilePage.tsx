@@ -1,0 +1,139 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import type { User } from "@/api/schemas.ts";
+import { useApi } from "@/app/api-context.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.tsx";
+import { Label } from "@/components/ui/label.tsx";
+import { meQueryKey, meQueryOptions } from "@/features/auth/queries.ts";
+import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
+import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
+
+export function ProfilePage() {
+  const api = useApi();
+  const { t, i18n } = useTranslation();
+  const me = useQuery(meQueryOptions(api));
+
+  if (me.isPending) {
+    return <output className="block text-sm text-muted-foreground">{t("profile.loading")}</output>;
+  }
+
+  if (me.isError) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription className="flex items-center gap-3">
+          {t("profile.loadError")} {t(errorMessageKey(me.error))}
+          <Button variant="outline" size="sm" onClick={() => void me.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      <h1 className="text-xl font-semibold">{t("profile.title")}</h1>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>{t("profile.account")}</h2>
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">{t("profile.email")}</dt>
+            <dd>{me.data.email}</dd>
+
+            <dt className="text-muted-foreground">{t("profile.memberSince")}</dt>
+            <dd>{new Date(me.data.created_at).toLocaleDateString(i18n.language)}</dd>
+          </dl>
+        </CardContent>
+      </Card>
+
+      <BaseCurrencyForm user={me.data} />
+    </div>
+  );
+}
+
+function BaseCurrencyForm({ user }: { user: User }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const [currency, setCurrency] = useState(user.base_currency);
+
+  const update = useMutation({
+    mutationFn: (baseCurrency: string) => api.updateMe({ base_currency: baseCurrency }),
+
+    onSuccess: (updated) => {
+      queryClient.setQueryData(meQueryKey, updated);
+    },
+  });
+
+  const unchanged = currency === user.base_currency;
+  const fieldError = update.isError ? fieldErrorKeys(update.error).base_currency : undefined;
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!unchanged) update.mutate(currency);
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("profile.baseCurrency.title")}</h2>
+        </CardTitle>
+        <CardDescription>{t("profile.baseCurrency.description")}</CardDescription>
+      </CardHeader>
+
+      <CardContent>
+        <form className="grid max-w-sm gap-4" onSubmit={onSubmit}>
+          <div className="grid gap-1.5">
+            <Label htmlFor="profile-currency">{t("profile.baseCurrency.label")}</Label>
+            <CurrencySelect
+              id="profile-currency"
+              value={currency}
+              onChange={(code) => {
+                setCurrency(code);
+                update.reset();
+              }}
+              disabled={update.isPending}
+              invalid={update.isError}
+            />
+          </div>
+
+          {update.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{t(fieldError ?? errorMessageKey(update.error))}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {update.isSuccess && unchanged ? (
+            <output className="block text-sm text-muted-foreground">
+              {t("profile.baseCurrency.updated", { currency: user.base_currency })}
+            </output>
+          ) : null}
+
+          <div>
+            <Button type="submit" disabled={unchanged || update.isPending}>
+              {update.isPending ? t("common.saving") : t("common.save")}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

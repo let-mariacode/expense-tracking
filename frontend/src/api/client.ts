@@ -1,0 +1,247 @@
+import type { z } from "zod";
+import {
+  authResponseSchema,
+  currenciesResponseSchema,
+  errorResponseSchema,
+  refreshResponseSchema,
+  userSchema,
+  type Currency,
+  type ErrorDetail,
+  type User,
+} from "./schemas.ts";
+
+/** An API failure with the backend's error code, or a client-side code. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details: readonly ErrorDetail[] = [],
+  ) {
+    super(message);
+
+    this.name = "ApiError";
+  }
+}
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+interface LockManagerLike {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+export interface ApiClientOptions {
+  fetch?: FetchLike;
+  /** Cross-tab lock for refreshes; defaults to navigator.locks where available. */
+  locks?: LockManagerLike | null;
+}
+
+interface RequestOptions<T> {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+  schema: z.ZodType<T>;
+  /** Send the access token and refresh it once on 401. Default true. */
+  auth?: boolean;
+}
+
+const REFRESH_LOCK = "expense-tracking:auth-refresh";
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const parsed = errorResponseSchema.safeParse(await readJson(response));
+
+  if (parsed.success) {
+    const { code, message, details } = parsed.data.error;
+
+    return new ApiError(response.status, code, message, details ?? []);
+  }
+
+  return new ApiError(response.status, "http_error", `Request failed (${response.status})`);
+}
+
+async function parseBody<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+  const parsed = schema.safeParse(await readJson(response));
+
+  if (!parsed.success) {
+    throw new ApiError(response.status, "invalid_response", "Unexpected response from the server");
+  }
+
+  return parsed.data;
+}
+
+/**
+ * HTTP client for the backend (same origin, through the Vite proxy in
+ * development). See docs/phase-0-foundations.md, Frontend API client.
+ *
+ * - The access token lives only in this closure: never in localStorage,
+ *   sessionStorage or a cookie readable by scripts. A page reload loses it,
+ *   and `refresh()` gets a new one from the HttpOnly refresh cookie.
+ * - Refresh and logout send no body and no Content-Type header (the backend
+ *   rejects an empty JSON body).
+ * - Only one refresh runs at a time: in this tab through a shared promise,
+ *   across tabs through the Web Locks API. Two refreshes with the same cookie
+ *   would look like token reuse to the backend and end the session.
+ */
+export function createApiClient(options: ApiClientOptions = {}) {
+  const doFetch: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const locks: LockManagerLike | null =
+    options.locks === undefined
+      ? ((globalThis.navigator as { locks?: LockManagerLike } | undefined)?.locks ?? null)
+      : options.locks;
+
+  let accessToken: string | null = null;
+  let refreshing: Promise<boolean> | null = null;
+  const sessionEndedListeners = new Set<() => void>();
+
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await doFetch(path, { credentials: "same-origin", ...init });
+    } catch {
+      throw new ApiError(0, "network_error", "Cannot reach the server. Check your connection.");
+    }
+  }
+
+  function endSession(): void {
+    const hadSession = accessToken !== null;
+
+    accessToken = null;
+
+    if (hadSession) for (const listener of sessionEndedListeners) listener();
+  }
+
+  async function refreshOnce(): Promise<boolean> {
+    const response = await send("/api/v1/auth/refresh", { method: "POST" });
+
+    if (!response.ok) return false;
+
+    const parsed = refreshResponseSchema.safeParse(await readJson(response));
+
+    if (!parsed.success) return false;
+
+    accessToken = parsed.data.tokens.access_token;
+
+    return true;
+  }
+
+  /**
+   * Gets a new access token from the refresh cookie. Resolves to false when
+   * there is no valid session (or the server cannot be reached); never throws.
+   */
+  function refresh(): Promise<boolean> {
+    refreshing ??= (async () => {
+      try {
+        return await (locks ? locks.request(REFRESH_LOCK, refreshOnce) : refreshOnce());
+      } catch {
+        return false;
+      } finally {
+        refreshing = null;
+      }
+    })();
+
+    return refreshing;
+  }
+
+  async function request<T>(path: string, opts: RequestOptions<T>): Promise<T> {
+    const useAuth = opts.auth ?? true;
+
+    const call = (token: string | null) => {
+      const headers: Record<string, string> = { accept: "application/json" };
+
+      if (useAuth && token) headers.authorization = `Bearer ${token}`;
+      if (opts.body !== undefined) headers["content-type"] = "application/json";
+
+      return send(path, {
+        method: opts.method ?? "GET",
+        headers,
+        ...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) }),
+      });
+    };
+
+    const tokenUsed = accessToken;
+    let response = await call(tokenUsed);
+
+    if (response.status === 401 && useAuth) {
+      // Another request may already have refreshed while this one was in flight.
+      const renewed = accessToken !== null && accessToken !== tokenUsed ? true : await refresh();
+
+      if (!renewed) {
+        endSession();
+        throw await toApiError(response);
+      }
+
+      response = await call(accessToken);
+
+      if (response.status === 401) endSession();
+    }
+
+    if (!response.ok) throw await toApiError(response);
+
+    return parseBody(response, opts.schema);
+  }
+
+  async function authenticate(path: string, body: unknown): Promise<User> {
+    const result = await request(path, {
+      method: "POST",
+      body,
+      schema: authResponseSchema,
+      auth: false,
+    });
+
+    accessToken = result.tokens.access_token;
+
+    return result.user;
+  }
+
+  return {
+    isAuthenticated: () => accessToken !== null,
+
+    refresh,
+
+    /** Called when a session that existed ends without logout (refresh failed). */
+    onSessionEnded(listener: () => void): () => void {
+      sessionEndedListeners.add(listener);
+
+      return () => sessionEndedListeners.delete(listener);
+    },
+
+    register: (input: { email: string; password: string; base_currency: string }) =>
+      authenticate("/api/v1/auth/register", input),
+
+    login: (input: { email: string; password: string }) =>
+      authenticate("/api/v1/auth/login", input),
+
+    /** Revokes the session on the server; the local token is dropped even if that fails. */
+    async logout(): Promise<void> {
+      accessToken = null;
+
+      try {
+        await send("/api/v1/auth/logout", { method: "POST" });
+      } catch {
+        // The cookie is HttpOnly; if the server is unreachable it expires on its own.
+      }
+    },
+
+    getMe: () => request("/api/v1/users/me", { schema: userSchema }),
+
+    updateMe: (changes: { base_currency: string }) =>
+      request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
+
+    async getCurrencies(): Promise<Currency[]> {
+      const result = await request("/api/v1/currencies", {
+        schema: currenciesResponseSchema,
+        auth: false,
+      });
+
+      return result.currencies;
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

@@ -1,44 +1,55 @@
-import { useEffect, useState } from "react";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { RouterProvider, type RouterHistory } from "@tanstack/react-router";
+import type { i18n as I18n } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import { createI18n, type Language } from "@/i18n/index.ts";
+import { createApiClient, type ApiClient, type ApiClientOptions } from "../api/client.ts";
+import { ApiContext } from "./api-context.ts";
+import { createQueryClient } from "./query-client.ts";
+import { createAppRouter, type AppRouter } from "./router.tsx";
+import { createSession } from "./session.ts";
 
-type BackendStatus = "checking" | "ok" | "unreachable";
+export interface AppInstance {
+  api: ApiClient;
+  queryClient: QueryClient;
+  router: AppRouter;
+  i18n: I18n;
+}
 
-// Placeholder shell. It only confirms the frontend can reach the backend
-// through the dev proxy; real features land under src/features/.
-export function App() {
-  const [status, setStatus] = useState<BackendStatus>("checking");
+/** Wires the API client, query cache, session, router and translations together. */
+export function createAppInstance(
+  options: {
+    api?: ApiClientOptions;
+    queryClient?: QueryClient;
+    history?: RouterHistory;
+    /** Defaults to the saved choice, then the browser language. */
+    language?: Language;
+  } = {},
+): AppInstance {
+  const api = createApiClient(options.api);
+  const queryClient = options.queryClient ?? createQueryClient();
+  const session = createSession(api);
+  const router = createAppRouter({ api, queryClient, session }, options.history);
+  const i18n = createI18n(options.language);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  // A session that ends on its own (refresh token expired or revoked) drops
+  // cached user data and re-runs the route guards, which redirect to /login.
+  api.onSessionEnded(() => {
+    queryClient.clear();
+    void router.invalidate();
+  });
 
-    const checkHealth = async () => {
-      try {
-        const response = await fetch("/health", { signal: controller.signal });
-        const body: unknown = await response.json();
+  return { api, queryClient, router, i18n };
+}
 
-        const ok =
-          response.ok &&
-          typeof body === "object" &&
-          body !== null &&
-          (body as { status?: unknown }).status === "ok";
-
-        setStatus(ok ? "ok" : "unreachable");
-      } catch (error: unknown) {
-        if (!controller.signal.aborted) {
-          console.error("Backend health check failed", error);
-          setStatus("unreachable");
-        }
-      }
-    };
-
-    void checkHealth();
-
-    return () => controller.abort();
-  }, []);
-
+export function App({ instance }: { instance: AppInstance }) {
   return (
-    <main>
-      <h1>Expense Tracking</h1>
-      <p>Backend: {status}</p>
-    </main>
+    <I18nextProvider i18n={instance.i18n}>
+      <ApiContext value={instance.api}>
+        <QueryClientProvider client={instance.queryClient}>
+          <RouterProvider router={instance.router} />
+        </QueryClientProvider>
+      </ApiContext>
+    </I18nextProvider>
   );
 }

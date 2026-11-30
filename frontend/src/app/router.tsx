@@ -1,0 +1,131 @@
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+  redirect,
+  type RouterHistory,
+} from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import type { ApiClient } from "../api/client.ts";
+import { LoginPage } from "../features/auth/LoginPage.tsx";
+import { RegisterPage } from "../features/auth/RegisterPage.tsx";
+import { ProfilePage } from "../features/settings/ProfilePage.tsx";
+import { AppLayout } from "./layouts/AppLayout.tsx";
+import type { Session } from "./session.ts";
+
+export interface RouterContext {
+  api: ApiClient;
+  queryClient: QueryClient;
+  session: Session;
+}
+
+/**
+ * Code-based route tree (no file-based route generation). Public routes:
+ * /login, /register. Everything under the "app" layout requires a session;
+ * see docs/phase-0-foundations.md, Frontend routing.
+ */
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+  notFoundComponent: NotFound,
+});
+
+const redirectToApp = async ({ context }: { context: RouterContext }) => {
+  if (await context.session.isAuthenticated()) throw redirect({ to: "/profile" });
+};
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  validateSearch: z.object({ redirect: z.string().optional().catch(undefined) }),
+  beforeLoad: redirectToApp,
+  component: LoginPage,
+});
+
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/register",
+  beforeLoad: redirectToApp,
+  component: RegisterPage,
+});
+
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "app",
+  beforeLoad: async ({ context, location }) => {
+    if (!(await context.session.isAuthenticated())) {
+      throw redirect({ to: "/login", search: { redirect: location.href } });
+    }
+  },
+  component: AppLayout,
+});
+
+const indexRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/profile" });
+  },
+});
+
+const profileRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/profile",
+  component: ProfilePage,
+});
+
+const routeTree = rootRoute.addChildren([
+  loginRoute,
+  registerRoute,
+  appRoute.addChildren([indexRoute, profileRoute]),
+]);
+
+export function createAppRouter(context: RouterContext, history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    context,
+    ...(history ? { history } : {}),
+    defaultPendingComponent: Loading,
+    defaultErrorComponent: RouteError,
+  });
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: AppRouter;
+  }
+}
+
+function Loading() {
+  const { t } = useTranslation();
+
+  return <output className="block p-6 text-sm text-muted-foreground">{t("common.loading")}</output>;
+}
+
+function RouteError() {
+  const { t } = useTranslation();
+
+  return (
+    <div role="alert" className="p-6 text-sm">
+      {t("routes.error")} <a href="/">{t("routes.reload")}</a>
+    </div>
+  );
+}
+
+function NotFound() {
+  const { t } = useTranslation();
+
+  return (
+    <main className="p-6 text-sm">
+      <h1 className="mb-2 text-lg font-semibold">{t("routes.notFoundTitle")}</h1>
+      <Link to="/profile" className="underline underline-offset-4">
+        {t("routes.notFoundLink")}
+      </Link>
+    </main>
+  );
+}

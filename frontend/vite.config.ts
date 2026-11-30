@@ -1,5 +1,7 @@
-import { defineConfig } from "vite";
+import { fileURLToPath, URL } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 // In development the browser talks only to the Vite dev server, which forwards
 // API calls to the backend. This keeps the frontend same-origin and avoids CORS
@@ -7,7 +9,11 @@ import react from "@vitejs/plugin-react";
 const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:3000";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    // "@/..." points at src/, as shadcn/ui components expect.
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
   server: {
     host: "127.0.0.1",
     port: 5173,

@@ -41,3 +41,27 @@ describe("loadConfig", () => {
     );
   });
 });
+
+describe("loadConfig REDIS_URL", () => {
+  it("is optional outside production, and an empty value means unset", () => {
+    expect(loadConfig(valid).redisUrl).toBeUndefined();
+    expect(loadConfig({ ...valid, REDIS_URL: "" }).redisUrl).toBeUndefined();
+    expect(loadConfig({ ...valid, REDIS_URL: "redis://127.0.0.1:6379" }).redisUrl).toBe(
+      "redis://127.0.0.1:6379",
+    );
+  });
+
+  it("is required in production", () => {
+    expect(() => loadConfig({ ...valid, NODE_ENV: "production" })).toThrow(/REDIS_URL/);
+    expect(
+      loadConfig({ ...valid, NODE_ENV: "production", REDIS_URL: "rediss://cache:6380/0" }).redisUrl,
+    ).toBe("rediss://cache:6380/0");
+  });
+
+  it("rejects non-Redis URLs without echoing them", () => {
+    expect(() => loadConfig({ ...valid, REDIS_URL: "http://secret-host:1" })).toThrow(/REDIS_URL/);
+    expect(() => loadConfig({ ...valid, REDIS_URL: "http://secret-host:1" })).not.toThrow(
+      /secret-host/,
+    );
+  });
+});

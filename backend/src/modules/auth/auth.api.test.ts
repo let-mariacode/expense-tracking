@@ -175,6 +175,7 @@ describe("POST /api/v1/auth/register", () => {
   it.each([
     ["lowercase currency", { email: "a@example.com", password: PASSWORD, base_currency: "eur" }],
     ["unknown currency", { email: "a@example.com", password: PASSWORD, base_currency: "XYZ" }],
+    ["3-decimal currency", { email: "a@example.com", password: PASSWORD, base_currency: "KWD" }],
     ["short password", { email: "a@example.com", password: "short" }],
     ["invalid email", { email: "not-an-email", password: PASSWORD }],
     ["unknown field", { email: "a@example.com", password: PASSWORD, is_admin: true }],
@@ -316,6 +317,7 @@ describe("GET/PATCH /api/v1/users/me", () => {
   it.each([
     [{ base_currency: "usd" }],
     [{ base_currency: "ABC" }],
+    [{ base_currency: "BHD" }],
     [{ email: "other@example.com" }],
   ])("rejects an invalid update %j", async (payload) => {
     const { tokens } = await registered();
