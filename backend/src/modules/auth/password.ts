@@ -33,5 +33,6 @@ let dummyHash: Promise<string> | undefined;
 export async function verifyAgainstDummy(password: string): Promise<false> {
   dummyHash ??= hashPassword("dummy-password-for-timing-equalisation");
   await verifyPassword(await dummyHash, password);
+
   return false;
 }

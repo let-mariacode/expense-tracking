@@ -15,6 +15,7 @@ const app = await buildApp(
   { db: database.db, auth: config.auth },
   { logger: { redact: ["req.headers.authorization"] } },
 );
+
 app.addHook("onClose", () => database.close());
 
 try {

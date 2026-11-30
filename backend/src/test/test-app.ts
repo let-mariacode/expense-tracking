@@ -25,7 +25,9 @@ export const testAuthConfig: AuthConfig = {
 export async function createTestDatabase(): Promise<{ db: Database; close(): Promise<void> }> {
   const client = new PGlite();
   const db = drizzle(client, { schema });
+
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
   return { db: db as unknown as Database, close: () => client.close() };
 }
 
@@ -38,6 +40,8 @@ export async function createTestApp(
   auth: Partial<AuthConfig> = {},
 ): Promise<FastifyInstance> {
   const app = await buildApp({ db, auth: { ...testAuthConfig, ...auth } });
+
   await app.ready();
+
   return app;
 }

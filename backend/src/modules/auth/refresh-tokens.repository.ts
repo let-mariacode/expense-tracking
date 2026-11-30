@@ -1,9 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
-import {
-  refreshTokens,
-  type RefreshTokenRow,
-} from "../../infrastructure/database/schema/index.js";
+import { refreshTokens, type RefreshTokenRow } from "../../infrastructure/database/schema/index.js";
 
 export function createRefreshTokensRepository(db: Database) {
   return {
@@ -24,6 +21,7 @@ export function createRefreshTokensRepository(db: Database) {
         .where(eq(refreshTokens.tokenHash, tokenHash))
         .limit(1)
         .for("update");
+
       return row;
     },
 
@@ -33,6 +31,7 @@ export function createRefreshTokensRepository(db: Database) {
         .from(refreshTokens)
         .where(eq(refreshTokens.tokenHash, tokenHash))
         .limit(1);
+
       return row;
     },
 

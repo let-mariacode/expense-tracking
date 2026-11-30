@@ -9,8 +9,10 @@ export function createUsersService(deps: { db: Database }) {
   return {
     async getProfile(userId: string): Promise<UserRow> {
       const user = await repo.findById(userId);
+
       // A valid token for a deleted user is treated as unauthenticated.
       if (!user) throw unauthorized();
+
       return user;
     },
 
@@ -19,7 +21,9 @@ export function createUsersService(deps: { db: Database }) {
         changes.baseCurrency === undefined
           ? await repo.findById(userId)
           : await repo.update(userId, { baseCurrency: changes.baseCurrency });
+
       if (!user) throw unauthorized();
+
       return user;
     },
   };

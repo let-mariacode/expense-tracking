@@ -28,8 +28,10 @@ export async function buildApp(
   options: FastifyServerOptions = {},
 ): Promise<FastifyInstance> {
   const app = Fastify(options).withTypeProvider<ZodTypeProvider>();
+
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
   registerErrorHandler(app);
 
   await app.register(swagger, {
@@ -45,6 +47,7 @@ export async function buildApp(
 
   // Unsigned cookies: the refresh token is an opaque random value checked against the database.
   await app.register(cookie);
+
   // Limits apply only to routes that opt in through `config.rateLimit`.
   await app.register(rateLimit, { global: false });
   await app.register(authenticationPlugin, { config: deps.auth });
@@ -56,6 +59,7 @@ export async function buildApp(
     config: deps.auth,
     signAccessToken: (userId) => app.signAccessToken(userId),
   });
+
   const usersService = createUsersService({ db: deps.db });
 
   await app.register(

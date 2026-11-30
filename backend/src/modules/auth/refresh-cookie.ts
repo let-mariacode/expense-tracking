@@ -34,6 +34,7 @@ export function clearRefreshCookie(reply: FastifyReply, config: AuthConfig) {
 
 export function readRefreshCookie(request: FastifyRequest): string | undefined {
   const value = request.cookies[REFRESH_COOKIE_NAME];
+
   // Bound the input before hashing; real tokens are 43 characters.
   return value && value.length <= 256 ? value : undefined;
 }

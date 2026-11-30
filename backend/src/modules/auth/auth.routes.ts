@@ -23,6 +23,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
   const rateLimit = config.rateLimit
     ? { max: config.rateLimit.max, timeWindow: config.rateLimit.windowSeconds * 1000 }
     : false;
+
   const routeConfig = rateLimit ? { rateLimit } : {};
 
   app.post(
@@ -43,7 +44,9 @@ export const authRoutes: FastifyPluginAsyncZod<{
         password: request.body.password,
         baseCurrency: request.body.base_currency,
       });
+
       setRefreshCookie(reply, config, tokens);
+
       return reply
         .status(201)
         .send({ user: toUserResponse(user), tokens: toTokensResponse(tokens) });
@@ -64,7 +67,9 @@ export const authRoutes: FastifyPluginAsyncZod<{
     },
     async (request, reply) => {
       const { user, tokens } = await authService.login(request.body);
+
       setRefreshCookie(reply, config, tokens);
+
       return { user: toUserResponse(user), tokens: toTokensResponse(tokens) };
     },
   );
@@ -85,12 +90,16 @@ export const authRoutes: FastifyPluginAsyncZod<{
     },
     async (request, reply) => {
       const refreshToken = readRefreshCookie(request);
+
       try {
         if (!refreshToken) {
           throw new AppError(401, "invalid_refresh_token", "Refresh token is missing");
         }
+
         const tokens = await authService.refresh(refreshToken);
+
         setRefreshCookie(reply, config, tokens);
+
         return { tokens: toTokensResponse(tokens) };
       } catch (err) {
         // A dead token is useless to the browser; drop it so the client stops retrying.
@@ -114,7 +123,9 @@ export const authRoutes: FastifyPluginAsyncZod<{
     async (request, reply) => {
       const refreshToken = readRefreshCookie(request);
       if (refreshToken) await authService.logout(refreshToken);
+
       clearRefreshCookie(reply, config);
+
       return reply.status(204).send(null);
     },
   );

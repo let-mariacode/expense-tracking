@@ -11,6 +11,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler<FastifyError>((err, request, reply) => {
     if (err instanceof AppError) {
       const body: ErrorResponse = { error: { code: err.code, message: err.message } };
+
       return reply.status(err.statusCode).send(body);
     }
 
@@ -25,27 +26,33 @@ export function registerErrorHandler(app: FastifyInstance): void {
           })),
         },
       };
+
       return reply.status(400).send(body);
     }
 
     const status = err.statusCode ?? 500;
+
     if (status >= 400 && status < 500) {
       // Fastify and its plugins (body parser, rate limit) produce safe 4xx messages.
       const body: ErrorResponse = {
         error: { code: status === 429 ? "rate_limited" : "bad_request", message: err.message },
       };
+
       return reply.status(status).send(body);
     }
 
     request.log.error({ err }, "Unhandled error");
+
     const body: ErrorResponse = {
       error: { code: "internal_error", message: "Internal server error" },
     };
+
     return reply.status(500).send(body);
   });
 
   app.setNotFoundHandler((_request, reply) => {
     const body: ErrorResponse = { error: { code: "not_found", message: "Route not found" } };
+
     return reply.status(404).send(body);
   });
 }

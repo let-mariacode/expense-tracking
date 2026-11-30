@@ -17,6 +17,7 @@ declare module "fastify" {
     authenticate(request: FastifyRequest): Promise<void>;
     signAccessToken(userId: string): string;
   }
+
   interface FastifyRequest {
     /** Set by `authenticate`. The only source of the caller identity. */
     userId: string;
@@ -40,7 +41,9 @@ export const authenticationPlugin = fp(
     app.decorate("authenticate", async (request: FastifyRequest) => {
       try {
         const payload = await request.jwtVerify<{ sub?: unknown }>();
+
         if (typeof payload.sub !== "string" || payload.sub.length === 0) throw unauthorized();
+
         request.userId = payload.sub;
       } catch {
         throw unauthorized("Invalid or expired access token");

@@ -10,22 +10,27 @@ export function App() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch("/health", { signal: controller.signal })
-      .then(async (response) => {
+    const checkHealth = async () => {
+      try {
+        const response = await fetch("/health", { signal: controller.signal });
         const body: unknown = await response.json();
+
         const ok =
           response.ok &&
           typeof body === "object" &&
           body !== null &&
           (body as { status?: unknown }).status === "ok";
+
         setStatus(ok ? "ok" : "unreachable");
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (!controller.signal.aborted) {
           console.error("Backend health check failed", error);
           setStatus("unreachable");
         }
-      });
+      }
+    };
+
+    void checkHealth();
 
     return () => controller.abort();
   }, []);

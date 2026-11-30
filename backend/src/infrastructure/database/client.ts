@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import pg from "pg";
+import { Pool } from "pg";
 import * as schema from "./schema/index.js";
 
 /**
@@ -16,8 +16,9 @@ export interface DatabaseConnection {
 }
 
 export function createDatabase(databaseUrl: string): DatabaseConnection {
-  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const pool = new Pool({ connectionString: databaseUrl });
   const db = drizzle(pool, { schema });
+
   return { db, close: () => pool.end() };
 }
 
@@ -25,9 +26,11 @@ export function createDatabase(databaseUrl: string): DatabaseConnection {
 export function isUniqueViolation(err: unknown, constraint?: string): boolean {
   for (let e: unknown = err; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
     const candidate = e as { code?: unknown; constraint?: unknown };
+
     if (candidate.code === "23505") {
       return constraint === undefined || candidate.constraint === constraint;
     }
   }
+
   return false;
 }

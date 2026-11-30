@@ -9,6 +9,7 @@ const valid = {
 describe("loadConfig", () => {
   it("applies defaults", () => {
     const config = loadConfig(valid);
+
     expect(config.port).toBe(3000);
     expect(config.auth.accessTokenTtlSeconds).toBe(900);
     expect(config.auth.refreshTokenTtlDays).toBe(30);
@@ -35,6 +36,8 @@ describe("loadConfig", () => {
   });
 
   it("requires DATABASE_URL", () => {
-    expect(() => loadConfig({ JWT_ACCESS_SECRET: valid.JWT_ACCESS_SECRET })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ JWT_ACCESS_SECRET: valid.JWT_ACCESS_SECRET })).toThrow(
+      /DATABASE_URL/,
+    );
   });
 });

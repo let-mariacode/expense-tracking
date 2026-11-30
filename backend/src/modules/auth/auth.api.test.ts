@@ -12,10 +12,12 @@ interface Tokens {
   expires_in: number;
   refresh_token_expires_at: string;
 }
+
 interface AuthBody {
   user: { id: string; email: string; base_currency: string };
   tokens: Tokens;
 }
+
 type InjectResponse = Awaited<ReturnType<FastifyInstance["inject"]>>;
 
 const PASSWORD = "correct horse battery";
@@ -30,21 +32,26 @@ beforeAll(async () => {
   closeDb = database.close;
   app = await createTestApp(db);
 });
+
 afterAll(async () => {
   await app.close();
   await closeDb();
 });
+
 beforeEach(() => truncateAll(db));
 
 function register(body: Record<string, unknown>) {
   return app.inject({ method: "POST", url: "/api/v1/auth/register", payload: body });
 }
+
 function login(body: Record<string, unknown>) {
   return app.inject({ method: "POST", url: "/api/v1/auth/login", payload: body });
 }
+
 function refreshCookie(res: InjectResponse) {
   return res.cookies.find((c) => c.name === "refresh_token");
 }
+
 function refresh(token?: string) {
   return app.inject({
     method: "POST",
@@ -52,6 +59,7 @@ function refresh(token?: string) {
     cookies: token ? { refresh_token: token } : {},
   });
 }
+
 function logout(token?: string) {
   return app.inject({
     method: "POST",
@@ -59,14 +67,19 @@ function logout(token?: string) {
     cookies: token ? { refresh_token: token } : {},
   });
 }
+
 /** Refreshes successfully and returns the rotated refresh token from the cookie. */
 async function rotate(token: string): Promise<{ refreshToken: string; tokens: Tokens }> {
   const res = await refresh(token);
+
   expect(res.statusCode).toBe(200);
+
   const refreshToken = refreshCookie(res)?.value;
   if (!refreshToken) throw new Error("No refresh cookie set");
+
   return { refreshToken, tokens: res.json<{ tokens: Tokens }>().tokens };
 }
+
 function me(accessToken?: string) {
   return app.inject({
     method: "GET",
@@ -74,13 +87,17 @@ function me(accessToken?: string) {
     headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
   });
 }
+
 async function registered(
   email = "user@example.com",
 ): Promise<AuthBody & { refreshToken: string }> {
   const res = await register({ email, password: PASSWORD });
+
   expect(res.statusCode).toBe(201);
+
   const refreshToken = refreshCookie(res)?.value;
   if (!refreshToken) throw new Error("No refresh cookie set");
+
   return { ...res.json<AuthBody>(), refreshToken };
 }
 
@@ -88,23 +105,28 @@ describe("POST /api/v1/auth/register", () => {
   it("creates a user with UAH as the default base currency and returns tokens", async () => {
     const res = await register({ email: "  New.User@Example.COM ", password: PASSWORD });
     expect(res.statusCode).toBe(201);
+
     const body = res.json<AuthBody>();
     expect(body.user).toMatchObject({ email: "new.user@example.com", base_currency: "UAH" });
     expect(body.tokens.token_type).toBe("Bearer");
     expect(body.tokens.expires_in).toBe(900);
+
     const claims = JSON.parse(
       Buffer.from(body.tokens.access_token.split(".")[1] ?? "", "base64url").toString(),
     ) as { sub: string; iat: number; exp: number };
+
     expect(claims.sub).toBe(body.user.id);
     expect(claims.exp - claims.iat).toBe(900);
+
     expect(res.body).not.toContain("password");
     expect(res.body).not.toContain("argon2");
-    expect(res.body).not.toContain("refresh_token\"");
+    expect(res.body).not.toContain('refresh_token"');
   });
 
   it("sets the refresh token as an HttpOnly, Secure, SameSite=Strict cookie scoped to auth", async () => {
     const res = await register({ email: "c@example.com", password: PASSWORD });
     const cookie = refreshCookie(res);
+
     expect(cookie?.value).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(cookie).toMatchObject({
       httpOnly: true,
@@ -112,29 +134,40 @@ describe("POST /api/v1/auth/register", () => {
       sameSite: "Strict",
       path: "/api/v1/auth",
     });
+
     expect(cookie?.expires?.toISOString()).toBe(
       res.json<AuthBody>().tokens.refresh_token_expires_at,
     );
+
     // The token must not leak into the JSON body.
     expect(res.body).not.toContain(cookie?.value ?? "missing");
   });
 
   it("stores an Argon2id hash, never the plaintext password", async () => {
     await registered();
+
     const [row] = await db.select().from(users);
+
     expect(row?.passwordHash).toMatch(/^\$argon2id\$/);
     expect(row?.passwordHash).not.toContain(PASSWORD);
   });
 
   it("stores only the hash of the refresh token", async () => {
     const { refreshToken } = await registered();
+
     const rows = await db.select().from(refreshTokens);
+
     expect(rows).toHaveLength(1);
     expect(rows[0]?.tokenHash).toBe(hashRefreshToken(refreshToken));
   });
 
   it("accepts another ISO 4217 base currency", async () => {
-    const res = await register({ email: "a@example.com", password: PASSWORD, base_currency: "EUR" });
+    const res = await register({
+      email: "a@example.com",
+      password: PASSWORD,
+      base_currency: "EUR",
+    });
+
     expect(res.statusCode).toBe(201);
     expect(res.json<AuthBody>().user.base_currency).toBe("EUR");
   });
@@ -148,13 +181,16 @@ describe("POST /api/v1/auth/register", () => {
     ["missing password", { email: "a@example.com" }],
   ])("rejects %s with 400", async (_name, body) => {
     const res = await register(body);
+
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: { code: "validation_error" } });
   });
 
   it("returns 409 when the email is already registered, ignoring case", async () => {
     await registered("dup@example.com");
+
     const res = await register({ email: "DUP@example.com", password: PASSWORD });
+
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ error: { code: "email_taken" } });
   });
@@ -163,8 +199,10 @@ describe("POST /api/v1/auth/register", () => {
     const results = await Promise.all(
       Array.from({ length: 5 }, () => register({ email: "race@example.com", password: PASSWORD })),
     );
-    const codes = results.map((r) => r.statusCode).sort();
+
+    const codes = results.map((r) => r.statusCode).toSorted();
     expect(codes).toEqual([201, 409, 409, 409, 409]);
+
     const rows = await db.select().from(users);
     expect(rows).toHaveLength(1);
   });
@@ -173,20 +211,27 @@ describe("POST /api/v1/auth/register", () => {
 describe("POST /api/v1/auth/login", () => {
   it("returns tokens for valid credentials, with case-insensitive email", async () => {
     const { user } = await registered("login@example.com");
+
     const res = await login({ email: "LOGIN@example.com", password: PASSWORD });
+
     expect(res.statusCode).toBe(200);
+
     const body = res.json<AuthBody>();
     expect(body.user.id).toBe(user.id);
+
     expect((await me(body.tokens.access_token)).statusCode).toBe(200);
   });
 
   it("gives the same 401 for a wrong password and an unknown email", async () => {
     await registered("login@example.com");
+
     const wrongPassword = await login({ email: "login@example.com", password: "wrong password!" });
     const unknownEmail = await login({ email: "nobody@example.com", password: PASSWORD });
+
     expect(wrongPassword.statusCode).toBe(401);
     expect(unknownEmail.statusCode).toBe(401);
     expect(wrongPassword.json()).toEqual(unknownEmail.json());
+
     expect(wrongPassword.json()).toEqual({
       error: { code: "invalid_credentials", message: "Invalid email or password" },
     });
@@ -196,6 +241,7 @@ describe("POST /api/v1/auth/login", () => {
 describe("GET/PATCH /api/v1/users/me", () => {
   it("requires a bearer token", async () => {
     const res = await me();
+
     expect(res.statusCode).toBe(401);
     expect(res.json()).toMatchObject({ error: { code: "unauthorized" } });
   });
@@ -215,14 +261,18 @@ describe("GET/PATCH /api/v1/users/me", () => {
 
   it("rejects an expired access token", async () => {
     const shortApp = await createTestApp(db, { accessTokenTtlSeconds: 1 });
+
     try {
       const res = await shortApp.inject({
         method: "POST",
         url: "/api/v1/auth/register",
         payload: { email: "exp@example.com", password: PASSWORD },
       });
+
       const { tokens } = res.json<AuthBody>();
+
       await new Promise((resolve) => setTimeout(resolve, 1100));
+
       expect((await me(tokens.access_token)).statusCode).toBe(401);
     } finally {
       await shortApp.close();
@@ -232,27 +282,34 @@ describe("GET/PATCH /api/v1/users/me", () => {
   it("returns the profile of the token owner only", async () => {
     const alice = await registered("alice@example.com");
     await registered("bob@example.com");
+
     const res = await me(alice.tokens.access_token);
+
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: alice.user.id, email: "alice@example.com" });
   });
 
   it("returns 401 when the user no longer exists", async () => {
     const { user, tokens } = await registered();
+
     await db.delete(users).where(eq(users.id, user.id));
+
     expect((await me(tokens.access_token)).statusCode).toBe(401);
   });
 
   it("updates the base currency", async () => {
     const { tokens } = await registered();
+
     const res = await app.inject({
       method: "PATCH",
       url: "/api/v1/users/me",
       headers: { authorization: `Bearer ${tokens.access_token}` },
       payload: { base_currency: "USD" },
     });
+
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ base_currency: "USD" });
+
     expect((await me(tokens.access_token)).json()).toMatchObject({ base_currency: "USD" });
   });
 
@@ -262,12 +319,14 @@ describe("GET/PATCH /api/v1/users/me", () => {
     [{ email: "other@example.com" }],
   ])("rejects an invalid update %j", async (payload) => {
     const { tokens } = await registered();
+
     const res = await app.inject({
       method: "PATCH",
       url: "/api/v1/users/me",
       headers: { authorization: `Bearer ${tokens.access_token}` },
       payload,
     });
+
     expect(res.statusCode).toBe(400);
   });
 });
@@ -275,23 +334,28 @@ describe("GET/PATCH /api/v1/users/me", () => {
 describe("refresh token rotation (cookie)", () => {
   it("issues a new access token and rotates the cookie", async () => {
     const { refreshToken } = await registered();
+
     const next = await rotate(refreshToken);
+
     expect(next.refreshToken).not.toBe(refreshToken);
     expect((await me(next.tokens.access_token)).statusCode).toBe(200);
   });
 
   it("ignores a refresh token sent in the body", async () => {
     const { refreshToken } = await registered();
+
     const res = await app.inject({
       method: "POST",
       url: "/api/v1/auth/refresh",
       payload: { refresh_token: refreshToken },
     });
+
     expect(res.statusCode).toBe(401);
   });
 
   it("returns 401 and clears the cookie when it is missing", async () => {
     const res = await refresh();
+
     expect(res.statusCode).toBe(401);
     expect(res.json()).toMatchObject({ error: { code: "invalid_refresh_token" } });
     expect(refreshCookie(res)).toMatchObject({ value: "", path: "/api/v1/auth" });
@@ -314,14 +378,18 @@ describe("refresh token rotation (cookie)", () => {
     const first = await registered();
     const secondLogin = await login({ email: "user@example.com", password: PASSWORD });
     const second = refreshCookie(secondLogin)?.value ?? "";
+
     await rotate(first.refreshToken);
     await refresh(first.refreshToken); // replay: revokes the first family only
+
     expect((await refresh(second)).statusCode).toBe(200);
   });
 
   it("rejects an expired refresh token", async () => {
     const { refreshToken } = await registered();
+
     await db.update(refreshTokens).set({ expiresAt: sql`now() - interval '1 second'` });
+
     expect((await refresh(refreshToken)).statusCode).toBe(401);
   });
 
@@ -335,15 +403,19 @@ describe("POST /api/v1/auth/logout", () => {
   it("revokes the cookie token and its rotated successors, and clears the cookie", async () => {
     const { refreshToken } = await registered();
     const next = await rotate(refreshToken);
+
     const res = await logout(next.refreshToken);
+
     expect(res.statusCode).toBe(204);
     expect(refreshCookie(res)).toMatchObject({ value: "", path: "/api/v1/auth" });
+
     expect((await refresh(next.refreshToken)).statusCode).toBe(401);
   });
 
   it("returns 204 and clears the cookie without a token or with an unknown one", async () => {
     for (const token of [undefined, "unknown"]) {
       const res = await logout(token);
+
       expect(res.statusCode).toBe(204);
       expect(refreshCookie(res)?.value).toBe("");
     }
@@ -353,6 +425,7 @@ describe("POST /api/v1/auth/logout", () => {
 describe("rate limiting", () => {
   it("limits auth endpoints per client", async () => {
     const limited = await createTestApp(db, { rateLimit: { max: 2, windowSeconds: 60 } });
+
     try {
       const attempt = () =>
         limited.inject({
@@ -360,9 +433,12 @@ describe("rate limiting", () => {
           url: "/api/v1/auth/login",
           payload: { email: "x@example.com", password: "whatever" },
         });
+
       expect((await attempt()).statusCode).toBe(401);
       expect((await attempt()).statusCode).toBe(401);
+
       const third = await attempt();
+
       expect(third.statusCode).toBe(429);
       expect(third.json()).toMatchObject({ error: { code: "rate_limited" } });
     } finally {
@@ -375,9 +451,10 @@ describe("database constraints", () => {
   it("rejects non-lowercase emails and malformed currencies at the database level", async () => {
     await expect(
       db.insert(users).values({ email: "Upper@example.com", passwordHash: "x" }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ cause: { code: "23514", constraint: "users_email_lowercase" } });
+
     await expect(
       db.insert(users).values({ email: "a@example.com", passwordHash: "x", baseCurrency: "us1" }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ cause: { code: "23514", constraint: "users_base_currency_format" } });
   });
 });
