@@ -1,0 +1,121 @@
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import type { AuthConfig } from "../../app/config/env.js";
+import { AppError } from "../../shared/errors/app-error.js";
+import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import { toUserResponse } from "../users/users.schemas.js";
+import {
+  authResponseSchema,
+  loginBodySchema,
+  registerBodySchema,
+  toTokensResponse,
+} from "./auth.schemas.js";
+import type { AuthService } from "./auth.service.js";
+import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "./refresh-cookie.js";
+
+const REFRESH_COOKIE_NOTE =
+  "Sets the refresh token as an HttpOnly, SameSite=Strict cookie scoped to /api/v1/auth.";
+
+export const authRoutes: FastifyPluginAsyncZod<{
+  authService: AuthService;
+  config: AuthConfig;
+}> = async (app, { authService, config }) => {
+  const rateLimit = config.rateLimit
+    ? { max: config.rateLimit.max, timeWindow: config.rateLimit.windowSeconds * 1000 }
+    : false;
+  const routeConfig = rateLimit ? { rateLimit } : {};
+
+  app.post(
+    "/auth/register",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Create an account",
+        description: REFRESH_COOKIE_NOTE,
+        body: registerBodySchema,
+        response: { 201: authResponseSchema, 400: errorResponseSchema, 409: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { user, tokens } = await authService.register({
+        email: request.body.email,
+        password: request.body.password,
+        baseCurrency: request.body.base_currency,
+      });
+      setRefreshCookie(reply, config, tokens);
+      return reply
+        .status(201)
+        .send({ user: toUserResponse(user), tokens: toTokensResponse(tokens) });
+    },
+  );
+
+  app.post(
+    "/auth/login",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Log in with email and password",
+        description: REFRESH_COOKIE_NOTE,
+        body: loginBodySchema,
+        response: { 200: authResponseSchema, 400: errorResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { user, tokens } = await authService.login(request.body);
+      setRefreshCookie(reply, config, tokens);
+      return { user: toUserResponse(user), tokens: toTokensResponse(tokens) };
+    },
+  );
+
+  app.post(
+    "/auth/refresh",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Rotate the refresh-token cookie and get a new access token",
+        description: `Reads the refresh_token cookie; send no body. ${REFRESH_COOKIE_NOTE}`,
+        response: {
+          200: z.object({ tokens: authResponseSchema.shape.tokens }),
+          401: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const refreshToken = readRefreshCookie(request);
+      try {
+        if (!refreshToken) {
+          throw new AppError(401, "invalid_refresh_token", "Refresh token is missing");
+        }
+        const tokens = await authService.refresh(refreshToken);
+        setRefreshCookie(reply, config, tokens);
+        return { tokens: toTokensResponse(tokens) };
+      } catch (err) {
+        // A dead token is useless to the browser; drop it so the client stops retrying.
+        if (err instanceof AppError && err.statusCode === 401) clearRefreshCookie(reply, config);
+        throw err;
+      }
+    },
+  );
+
+  app.post(
+    "/auth/logout",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Revoke the refresh-token cookie and every token rotated from the same login",
+        description: "Reads the refresh_token cookie; send no body. Always clears the cookie.",
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      const refreshToken = readRefreshCookie(request);
+      if (refreshToken) await authService.logout(refreshToken);
+      clearRefreshCookie(reply, config);
+      return reply.status(204).send(null);
+    },
+  );
+};

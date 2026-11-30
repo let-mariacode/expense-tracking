@@ -1,0 +1,43 @@
+import { PGlite } from "@electric-sql/pglite";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../app/app.js";
+import type { AuthConfig } from "../app/config/env.js";
+import type { Database } from "../infrastructure/database/client.js";
+import { MIGRATIONS_FOLDER } from "../infrastructure/database/migrations-folder.js";
+import * as schema from "../infrastructure/database/schema/index.js";
+
+export const testAuthConfig: AuthConfig = {
+  jwtAccessSecret: "test-secret-that-is-at-least-32-characters-long",
+  accessTokenTtlSeconds: 900,
+  refreshTokenTtlDays: 30,
+  refreshCookieSecure: true,
+  rateLimit: false,
+};
+
+/**
+ * In-process PostgreSQL (PGlite) with the committed migrations applied.
+ * It runs the real Postgres engine, so constraints and SQL behave as in
+ * production, without needing Docker.
+ */
+export async function createTestDatabase(): Promise<{ db: Database; close(): Promise<void> }> {
+  const client = new PGlite();
+  const db = drizzle(client, { schema });
+  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  return { db: db as unknown as Database, close: () => client.close() };
+}
+
+export async function truncateAll(db: Database): Promise<void> {
+  await db.execute(sql`TRUNCATE TABLE refresh_tokens, users CASCADE`);
+}
+
+export async function createTestApp(
+  db: Database,
+  auth: Partial<AuthConfig> = {},
+): Promise<FastifyInstance> {
+  const app = await buildApp({ db, auth: { ...testAuthConfig, ...auth } });
+  await app.ready();
+  return app;
+}
