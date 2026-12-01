@@ -7,6 +7,13 @@ import { meQueryOptions } from "@/features/auth/queries.ts";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher.tsx";
 import { useApi } from "../api-context.ts";
 
+const NAVIGATION = [
+  { to: "/transactions", label: "nav.transactions" },
+  { to: "/wallets", label: "nav.wallets" },
+  { to: "/categories", label: "nav.categories" },
+  { to: "/profile", label: "nav.profile" },
+] as const;
+
 /** Layout of every page that needs a signed-in user. */
 export function AppLayout() {
   const api = useApi();
@@ -29,19 +36,22 @@ export function AppLayout() {
   return (
     <div className="min-h-svh bg-muted/40">
       <header className="border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-4xl items-center gap-6 px-4">
-          <Link to="/profile" className="font-semibold">
+        <div className="mx-auto flex min-h-14 max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+          <Link to="/transactions" className="font-semibold">
             {t("common.appName")}
           </Link>
 
           <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
-            <Link
-              to="/profile"
-              className="text-muted-foreground hover:text-foreground"
-              activeProps={{ className: "text-foreground font-medium" }}
-            >
-              {t("nav.profile")}
-            </Link>
+            {NAVIGATION.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="text-muted-foreground hover:text-foreground"
+                activeProps={{ className: "text-foreground font-medium" }}
+              >
+                {t(item.label)}
+              </Link>
+            ))}
           </nav>
 
           <div className="ml-auto flex items-center gap-3 text-sm">

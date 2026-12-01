@@ -14,6 +14,12 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   invalid_refresh_token: "errors.invalid_refresh_token",
   validation_error: "errors.validation_error",
   not_found: "errors.not_found",
+  wallet_not_found: "errors.wallet_not_found",
+  category_not_found: "errors.category_not_found",
+  transaction_not_found: "errors.transaction_not_found",
+  wallet_archived: "errors.wallet_archived",
+  category_exists: "errors.category_exists",
+  source_data_immutable: "errors.source_data_immutable",
 };
 
 /** Translation key of a user-facing message for any thrown value. */
@@ -34,6 +40,11 @@ const FIELD_MESSAGE: Record<string, TranslationKey> = {
   email: "validation.emailInvalid",
   password: "validation.passwordInvalid",
   base_currency: "validation.currencyUnsupported",
+  currency: "validation.currencyUnsupported",
+  amount: "validation.amountInvalid",
+  settlement_amount: "validation.settlementInvalid",
+  initial_balance: "validation.balanceInvalid",
+  name: "validation.nameInvalid",
 };
 
 /**

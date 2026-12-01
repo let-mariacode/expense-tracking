@@ -33,7 +33,9 @@ export async function createTestDatabase(): Promise<{ db: Database; close(): Pro
 }
 
 export async function truncateAll(db: Database): Promise<void> {
-  await db.execute(sql`TRUNCATE TABLE refresh_tokens, users CASCADE`);
+  // Not TRUNCATE ... CASCADE: that would also empty the seeded system categories.
+  // Deleting users cascades to every row a user owns.
+  await db.execute(sql`DELETE FROM users`);
 }
 
 export async function createTestApp(

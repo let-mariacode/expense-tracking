@@ -35,7 +35,7 @@ export function RegisterPage() {
     onSuccess: async (user) => {
       queryClient.setQueryData(meQueryKey, user);
 
-      await router.navigate({ to: "/profile" });
+      await router.navigate({ to: "/transactions" });
     },
 
     onError: (error) => setErrors(fieldErrorKeys(error)),

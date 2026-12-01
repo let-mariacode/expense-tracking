@@ -25,7 +25,7 @@ export type Session = ReturnType<typeof createSession>;
  * Only same-app paths are allowed as a post-login target, so a crafted
  * `?redirect=` cannot send the user to another site.
  */
-export function safeRedirect(target: string | undefined, fallback = "/profile"): string {
+export function safeRedirect(target: string | undefined, fallback = "/transactions"): string {
   if (!target || !target.startsWith("/") || target.startsWith("//") || target.includes("\\")) {
     return fallback;
   }

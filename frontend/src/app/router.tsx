@@ -13,7 +13,10 @@ import { z } from "zod";
 import type { ApiClient } from "../api/client.ts";
 import { LoginPage } from "../features/auth/LoginPage.tsx";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
+import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
 import { ProfilePage } from "../features/settings/ProfilePage.tsx";
+import { TransactionsPage } from "../features/transactions/TransactionsPage.tsx";
+import { WalletsPage } from "../features/wallets/WalletsPage.tsx";
 import { AppLayout } from "./layouts/AppLayout.tsx";
 import type { Session } from "./session.ts";
 
@@ -34,7 +37,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 });
 
 const redirectToApp = async ({ context }: { context: RouterContext }) => {
-  if (await context.session.isAuthenticated()) throw redirect({ to: "/profile" });
+  if (await context.session.isAuthenticated()) throw redirect({ to: "/transactions" });
 };
 
 const loginRoute = createRoute({
@@ -67,7 +70,7 @@ const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
   beforeLoad: () => {
-    throw redirect({ to: "/profile" });
+    throw redirect({ to: "/transactions" });
   },
 });
 
@@ -77,10 +80,34 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
+const transactionsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/transactions",
+  component: TransactionsPage,
+});
+
+const walletsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/wallets",
+  component: WalletsPage,
+});
+
+const categoriesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/categories",
+  component: CategoriesPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
-  appRoute.addChildren([indexRoute, profileRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    transactionsRoute,
+    walletsRoute,
+    categoriesRoute,
+    profileRoute,
+  ]),
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {

@@ -1,0 +1,25 @@
+-- System categories. The slugs are a stable contract (translations, and later
+-- MCC mapping and the LLM): add rows in new migrations, never rename a slug.
+INSERT INTO "categories" ("slug", "kind") VALUES
+	('groceries', 'expense'),
+	('restaurants', 'expense'),
+	('transport', 'expense'),
+	('housing', 'expense'),
+	('utilities', 'expense'),
+	('communication', 'expense'),
+	('health', 'expense'),
+	('personal_care', 'expense'),
+	('clothing', 'expense'),
+	('shopping', 'expense'),
+	('entertainment', 'expense'),
+	('subscriptions', 'expense'),
+	('travel', 'expense'),
+	('education', 'expense'),
+	('gifts_donations', 'expense'),
+	('fees_taxes', 'expense'),
+	('other_expense', 'expense'),
+	('salary', 'income'),
+	('business', 'income'),
+	('interest', 'income'),
+	('gifts_received', 'income'),
+	('other_income', 'income');

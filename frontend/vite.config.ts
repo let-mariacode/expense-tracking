@@ -1,12 +1,15 @@
 import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
 // In development the browser talks only to the Vite dev server, which forwards
 // API calls to the backend. This keeps the frontend same-origin and avoids CORS
 // setup while the backend has none.
-const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:3000";
+// BACKEND_URL comes from the shell or frontend/.env (see .env.example).
+const env = loadEnv("development", fileURLToPath(new URL(".", import.meta.url)), "BACKEND_");
+
+const backendUrl = env.BACKEND_URL || "http://127.0.0.1:3000";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

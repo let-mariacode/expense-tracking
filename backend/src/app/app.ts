@@ -17,9 +17,15 @@ import {
 import { pingRedis, type RedisClient } from "../infrastructure/redis/client.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
+import { categoriesRoutes } from "../modules/categories/categories.routes.js";
+import { createCategoriesService } from "../modules/categories/categories.service.js";
 import { currenciesRoutes } from "../modules/currencies/currencies.routes.js";
+import { transactionsRoutes } from "../modules/transactions/transactions.routes.js";
+import { createTransactionsService } from "../modules/transactions/transactions.service.js";
 import { createUsersService } from "../modules/users/users.service.js";
 import { usersRoutes } from "../modules/users/users.routes.js";
+import { createWalletsService } from "../modules/wallets/wallets.service.js";
+import { walletsRoutes } from "../modules/wallets/wallets.routes.js";
 import type { AuthConfig } from "./config/env.js";
 import { authenticationPlugin } from "./plugins/authentication.js";
 import { registerErrorHandler } from "./plugins/error-handler.js";
@@ -107,12 +113,18 @@ export async function buildApp(
   });
 
   const usersService = createUsersService({ db: deps.db });
+  const walletsService = createWalletsService({ db: deps.db });
+  const categoriesService = createCategoriesService({ db: deps.db });
+  const transactionsService = createTransactionsService({ db: deps.db });
 
   await app.register(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
       await api.register(usersRoutes, { usersService });
       await api.register(currenciesRoutes);
+      await api.register(walletsRoutes, { walletsService });
+      await api.register(categoriesRoutes, { categoriesService });
+      await api.register(transactionsRoutes, { transactionsService });
     },
     { prefix: "/api/v1" },
   );

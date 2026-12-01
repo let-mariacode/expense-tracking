@@ -8,6 +8,20 @@
       "when": 1795795029570,
       "tag": "0000_init_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796116447155,
+      "tag": "0001_wallets_categories_transactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796116448643,
+      "tag": "0002_seed_system_categories",
+      "breakpoints": true
     }
   ]
 }

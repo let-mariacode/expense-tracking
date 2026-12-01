@@ -1,13 +1,25 @@
-import type { z } from "zod";
+import { z } from "zod";
 import {
   authResponseSchema,
+  categoryListSchema,
+  categorySchema,
   currenciesResponseSchema,
   errorResponseSchema,
   refreshResponseSchema,
+  transactionPageSchema,
+  transactionSchema,
   userSchema,
+  walletListSchema,
+  walletSchema,
+  type Category,
+  type CategoryKind,
   type Currency,
   type ErrorDetail,
+  type TransactionFilters,
+  type TransactionInput,
   type User,
+  type Wallet,
+  type WalletType,
 } from "./schemas.ts";
 
 /** An API failure with the backend's error code, or a client-side code. */
@@ -65,6 +77,12 @@ async function toApiError(response: Response): Promise<ApiError> {
 
   return new ApiError(response.status, "http_error", `Request failed (${response.status})`);
 }
+
+/** Responses with no body (204) are validated as undefined. */
+const noContent = z.undefined();
+
+const resource = (collection: string, id: string) =>
+  `/api/v1/${collection}/${encodeURIComponent(id)}`;
 
 async function parseBody<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
   const parsed = schema.safeParse(await readJson(response));
@@ -241,6 +259,67 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
       return result.currencies;
     },
+
+    /** Every wallet, archived ones included: their transactions still need names. */
+    async getWallets(): Promise<Wallet[]> {
+      const result = await request("/api/v1/wallets?include_archived=true", {
+        schema: walletListSchema,
+      });
+
+      return result.wallets;
+    },
+
+    createWallet: (body: {
+      name: string;
+      type: WalletType;
+      currency: string;
+      initial_balance: string;
+    }) => request("/api/v1/wallets", { method: "POST", body, schema: walletSchema }),
+
+    updateWallet: (
+      id: string,
+      body: { name?: string; type?: WalletType; initial_balance?: string; archived?: boolean },
+    ) => request(resource("wallets", id), { method: "PATCH", body, schema: walletSchema }),
+
+    async getCategories(): Promise<Category[]> {
+      const result = await request("/api/v1/categories", { schema: categoryListSchema });
+
+      return result.categories;
+    },
+
+    createCategory: (body: { name: string; kind: CategoryKind }) =>
+      request("/api/v1/categories", { method: "POST", body, schema: categorySchema }),
+
+    renameCategory: (id: string, name: string) =>
+      request(resource("categories", id), {
+        method: "PATCH",
+        body: { name },
+        schema: categorySchema,
+      }),
+
+    deleteCategory: (id: string) =>
+      request(resource("categories", id), { method: "DELETE", schema: noContent }),
+
+    getTransactions(filters: TransactionFilters, cursor: string | null) {
+      const query = new URLSearchParams(
+        Object.entries({ ...filters, cursor: cursor ?? undefined }).filter(
+          (entry): entry is [string, string] => Boolean(entry[1]),
+        ),
+      ).toString();
+
+      return request(`/api/v1/transactions${query ? `?${query}` : ""}`, {
+        schema: transactionPageSchema,
+      });
+    },
+
+    createTransaction: (body: TransactionInput) =>
+      request("/api/v1/transactions/quick", { method: "POST", body, schema: transactionSchema }),
+
+    updateTransaction: (id: string, body: Partial<TransactionInput>) =>
+      request(resource("transactions", id), { method: "PATCH", body, schema: transactionSchema }),
+
+    deleteTransaction: (id: string) =>
+      request(resource("transactions", id), { method: "DELETE", schema: noContent }),
   };
 }
 

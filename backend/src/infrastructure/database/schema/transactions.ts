@@ -1,0 +1,142 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  char,
+  check,
+  foreignKey,
+  index,
+  jsonb,
+  pgTable,
+  numeric,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { categories } from "./categories.js";
+import { users } from "./users.js";
+import { wallets } from "./wallets.js";
+
+export const TRANSACTION_SOURCES = ["manual", "import", "monobank"] as const;
+
+export const CATEGORY_SOURCES = ["manual", "mcc", "merchant_rule", "llm"] as const;
+
+export const AUDIT_ACTIONS = ["create", "update", "delete"] as const;
+
+const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
+
+// Millisecond precision, the same as a JavaScript Date, so a pagination cursor
+// built from a row compares equal to that row.
+const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
+
+/**
+ * Money movements from every source. Amounts are signed: negative is money
+ * leaving the wallet.
+ *
+ * - amount / currency: what the purchase was made in.
+ * - settlement_amount / settlement_currency: what the wallet was charged or
+ *   credited. The settlement currency is always the wallet currency, so a
+ *   balance is a plain sum.
+ *
+ * Source values of imported and bank-synced rows are never overwritten.
+ */
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    walletId: uuid("wallet_id").notNull(),
+    occurredAt: instant("occurred_at").notNull(),
+    source: text("source", { enum: TRANSACTION_SOURCES }).notNull(),
+    /** Import or sync batch that created the row (Phases 4 and 5). */
+    batchId: uuid("batch_id"),
+    amount: money("amount").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    settlementAmount: money("settlement_amount").notNull(),
+    settlementCurrency: char("settlement_currency", { length: 3 }).notNull(),
+    description: text("description").notNull().default(""),
+    normalizedDescription: text("normalized_description").notNull().default(""),
+    merchantName: text("merchant_name"),
+    mcc: char("mcc", { length: 4 }),
+    providerTransactionId: text("provider_transaction_id"),
+    /** Set by the ingest pipeline (Phase 4); manual rows have none. */
+    dedupFingerprint: char("dedup_fingerprint", { length: 64 }),
+    categoryId: uuid("category_id").references(() => categories.id),
+    categorySource: text("category_source", { enum: CATEGORY_SOURCES }),
+    /** The user chose the category (or chose none); automation must not change it. */
+    categoryOverridden: boolean("category_overridden").notNull().default(false),
+    /** The other side of an internal transfer between the user's wallets (Phase 3). */
+    transferTransactionId: uuid("transfer_transaction_id"),
+    /** Soft delete: hidden, but still blocks the same row from being imported again. */
+    deletedAt: instant("deleted_at"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // The wallet belongs to the same user and is in the settlement currency.
+    foreignKey({
+      name: "transactions_wallet_owner_currency_fk",
+      columns: [t.walletId, t.userId, t.settlementCurrency],
+      foreignColumns: [wallets.id, wallets.userId, wallets.currency],
+    }),
+    foreignKey({
+      name: "transactions_transfer_fk",
+      columns: [t.transferTransactionId],
+      foreignColumns: [t.id],
+    }).onDelete("set null"),
+    index("transactions_user_occurred_idx")
+      // Read backwards for the newest-first list.
+      .on(t.userId, t.occurredAt, t.id)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index("transactions_wallet_occurred_idx").on(t.walletId, t.occurredAt),
+    index("transactions_category_id_idx").on(t.categoryId),
+    uniqueIndex("transactions_wallet_provider_id_unique")
+      .on(t.walletId, t.providerTransactionId)
+      .where(sql`${t.providerTransactionId} IS NOT NULL`),
+    uniqueIndex("transactions_wallet_fingerprint_unique")
+      .on(t.walletId, t.dedupFingerprint)
+      .where(sql`${t.dedupFingerprint} IS NOT NULL`),
+    check("transactions_source_valid", sql`${t.source} IN ('manual', 'import', 'monobank')`),
+    check(
+      "transactions_category_source_valid",
+      sql`${t.categorySource} IN ('manual', 'mcc', 'merchant_rule', 'llm')`,
+    ),
+    check("transactions_currency_format", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("transactions_amount_signs_match", sql`sign(${t.amount}) = sign(${t.settlementAmount})`),
+    check(
+      "transactions_same_currency_same_amount",
+      sql`${t.currency} <> ${t.settlementCurrency} OR ${t.amount} = ${t.settlementAmount}`,
+    ),
+  ],
+);
+
+/**
+ * History of user changes. No foreign key to transactions, so the history of
+ * a hard-deleted manual transaction survives.
+ */
+export const transactionAuditLog = pgTable(
+  "transaction_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    transactionId: uuid("transaction_id").notNull(),
+    action: text("action", { enum: AUDIT_ACTIONS }).notNull(),
+    /** { field: { from, to } }. Money stays a decimal string. */
+    changes: jsonb("changes").$type<AuditChanges>().notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("transaction_audit_log_transaction_idx").on(t.transactionId),
+    index("transaction_audit_log_user_idx").on(t.userId),
+    check("transaction_audit_log_action_valid", sql`${t.action} IN ('create', 'update', 'delete')`),
+  ],
+);
+
+export type AuditChanges = Record<string, { from: string | null; to: string | null }>;
+
+export type TransactionRow = typeof transactions.$inferSelect;
+export type NewTransactionRow = typeof transactions.$inferInsert;

@@ -1,0 +1,141 @@
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import {
+  listTransactionsQuerySchema,
+  quickTransactionBodySchema,
+  toTransactionResponse,
+  transactionResponseSchema,
+  updateTransactionBodySchema,
+} from "./transactions.schemas.js";
+import type { TransactionsService } from "./transactions.service.js";
+
+const toDate = (value: string | undefined) => (value === undefined ? undefined : new Date(value));
+
+export const transactionsRoutes: FastifyPluginAsyncZod<{
+  transactionsService: TransactionsService;
+}> = async (app, { transactionsService }) => {
+  app.addHook("onRequest", app.authenticate);
+
+  const common = { tags: ["transactions"], security: [{ bearerAuth: [] }] };
+
+  const errors = {
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    404: errorResponseSchema,
+    409: errorResponseSchema,
+  };
+
+  const params = z.object({ id: z.uuid() });
+
+  app.get(
+    "/transactions",
+    {
+      schema: {
+        ...common,
+        summary: "List transactions, newest first",
+        description:
+          "Keyset pagination: pass next_cursor back as cursor, with the same filters. " +
+          "`type` is the sign of the amount. `category_id=none` selects uncategorized.",
+        querystring: listTransactionsQuerySchema,
+        response: {
+          200: z.object({
+            transactions: z.array(transactionResponseSchema),
+            next_cursor: z.string().nullable(),
+          }),
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query;
+
+      const { rows, nextCursor } = await transactionsService.list(request.userId, {
+        limit: query.limit,
+        cursor: query.cursor,
+        walletId: query.wallet_id,
+        categoryId: query.category_id === "none" ? null : query.category_id,
+        type: query.type,
+        from: toDate(query.from),
+        to: toDate(query.to),
+        search: query.search,
+      });
+
+      return { transactions: rows.map(toTransactionResponse), next_cursor: nextCursor };
+    },
+  );
+
+  app.post(
+    "/transactions/quick",
+    {
+      schema: {
+        ...common,
+        summary: "Add a transaction by hand",
+        body: quickTransactionBodySchema,
+        response: { 201: transactionResponseSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body;
+
+      const row = await transactionsService.createManual(request.userId, {
+        walletId: body.wallet_id,
+        amount: body.amount,
+        currency: body.currency,
+        settlementAmount: body.settlement_amount,
+        description: body.description,
+        categoryId: body.category_id,
+        occurredAt: toDate(body.occurred_at),
+      });
+
+      return reply.status(201).send(toTransactionResponse(row));
+    },
+  );
+
+  app.patch(
+    "/transactions/:id",
+    {
+      schema: {
+        ...common,
+        summary: "Edit a transaction (imported and bank ones: category only)",
+        params,
+        body: updateTransactionBodySchema,
+        response: { 200: transactionResponseSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const body = request.body;
+
+      const row = await transactionsService.update(request.userId, request.params.id, {
+        walletId: body.wallet_id,
+        amount: body.amount,
+        currency: body.currency,
+        settlementAmount: body.settlement_amount,
+        description: body.description,
+        categoryId: body.category_id,
+        occurredAt: toDate(body.occurred_at),
+      });
+
+      return toTransactionResponse(row);
+    },
+  );
+
+  app.delete(
+    "/transactions/:id",
+    {
+      schema: {
+        ...common,
+        summary: "Delete a transaction",
+        description: "Manual transactions are removed; imported and bank ones are hidden.",
+        params,
+        response: { 204: z.null(), ...errors },
+      },
+    },
+    async (request, reply) => {
+      await transactionsService.delete(request.userId, request.params.id);
+
+      return reply.status(204).send(null);
+    },
+  );
+};

@@ -1,0 +1,127 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Category, Transaction, Wallet } from "@/api/schemas.ts";
+import { useApi } from "@/app/api-context.ts";
+import { ConfirmButton } from "@/components/ConfirmButton.tsx";
+import { ErrorNotice } from "@/components/ErrorNotice.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
+import { CategoryOptions } from "@/features/categories/CategoryOptions.tsx";
+import { errorMessageKey } from "@/lib/api-errors.ts";
+import { formatMoney } from "@/lib/money.ts";
+import { invalidateMoney } from "./queries.ts";
+import { TransactionForm } from "./TransactionForm.tsx";
+
+export function TransactionRow({
+  transaction,
+  wallets,
+  categories,
+}: {
+  transaction: Transaction;
+  wallets: readonly Wallet[];
+  categories: readonly Category[];
+}) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { t, i18n } = useTranslation();
+  const [editing, setEditing] = useState(false);
+
+  const recategorize = useMutation({
+    mutationFn: (categoryId: string | null) =>
+      api.updateTransaction(transaction.id, { category_id: categoryId }),
+    onSuccess: () => invalidateMoney(queryClient),
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.deleteTransaction(transaction.id),
+    onSuccess: () => invalidateMoney(queryClient),
+  });
+
+  const wallet = wallets.find((candidate) => candidate.id === transaction.wallet_id);
+  const title = transaction.description.trim() || t("transactions.noDescription");
+  const failure = recategorize.error ?? remove.error;
+
+  const money = (amount: string, currency: string) =>
+    formatMoney(amount, currency, { locale: i18n.language, signDisplay: "exceptZero" });
+
+  if (editing) {
+    return (
+      <li className="grid gap-3 py-4">
+        <h3 className="font-medium">{t("transactions.editTitle")}</h3>
+
+        <TransactionForm
+          transaction={transaction}
+          // Its own wallet stays selectable even when archived.
+          wallets={wallets.filter((w) => !w.archived || w.id === transaction.wallet_id)}
+          categories={categories}
+          onDone={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <li className="grid gap-2 py-3">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-medium break-words">{title}</p>
+
+          <p className="text-xs text-muted-foreground">
+            {new Date(transaction.occurred_at).toLocaleString(i18n.language, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+            {wallet ? ` · ${wallet.name}` : null}
+            {transaction.source === "manual"
+              ? null
+              : ` · ${t(`transactions.sources.${transaction.source}`)}`}
+          </p>
+        </div>
+
+        <div className="text-right tabular-nums">
+          <p className="font-semibold">
+            {money(transaction.settlement_amount, transaction.settlement_currency)}
+          </p>
+
+          {transaction.currency === transaction.settlement_currency ? null : (
+            <p className="text-xs text-muted-foreground">
+              {money(transaction.amount, transaction.currency)}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <NativeSelect
+          size="sm"
+          aria-label={t("transactions.categoryFor", { name: title })}
+          value={transaction.category_id ?? ""}
+          disabled={recategorize.isPending}
+          onChange={(event) => recategorize.mutate(event.target.value || null)}
+        >
+          <NativeSelectOption value="">{t("categories.none")}</NativeSelectOption>
+          <CategoryOptions
+            categories={categories}
+            first={transaction.amount.startsWith("-") ? "expense" : "income"}
+          />
+        </NativeSelect>
+
+        {transaction.source === "manual" ? (
+          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            {t("common.edit")}
+          </Button>
+        ) : null}
+
+        <ConfirmButton
+          label={t("common.delete")}
+          question={t("transactions.deleteConfirm")}
+          disabled={remove.isPending}
+          onConfirm={() => remove.mutate()}
+        />
+      </div>
+
+      {failure ? <ErrorNotice message={errorMessageKey(failure)} /> : null}
+    </li>
+  );
+}

@@ -10,7 +10,13 @@ import type { ErrorResponse } from "../../shared/errors/error-response.js";
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler<FastifyError>((err, request, reply) => {
     if (err instanceof AppError) {
-      const body: ErrorResponse = { error: { code: err.code, message: err.message } };
+      const body: ErrorResponse = {
+        error: {
+          code: err.code,
+          message: err.message,
+          ...(err.details ? { details: err.details } : {}),
+        },
+      };
 
       return reply.status(err.statusCode).send(body);
     }

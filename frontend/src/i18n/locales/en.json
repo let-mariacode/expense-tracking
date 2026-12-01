@@ -4,7 +4,13 @@
     "loading": "Loading…",
     "retry": "Retry",
     "save": "Save",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "add": "Add",
+    "adding": "Adding…",
+    "loadMore": "Load more"
   },
   "language": {
     "label": "Language",
@@ -15,7 +21,10 @@
     "main": "Main navigation",
     "profile": "Profile",
     "logout": "Log out",
-    "loggingOut": "Logging out…"
+    "loggingOut": "Logging out…",
+    "transactions": "Transactions",
+    "wallets": "Wallets",
+    "categories": "Categories"
   },
   "auth": {
     "email": "Email",
@@ -46,7 +55,14 @@
     "passwordTooLong": "Use at most 128 characters",
     "passwordInvalid": "Use 8 to 128 characters",
     "currencyRequired": "Choose a currency",
-    "currencyUnsupported": "Choose a supported currency"
+    "currencyUnsupported": "Choose a supported currency",
+    "nameRequired": "Enter a name",
+    "nameInvalid": "Enter a shorter, non-empty name",
+    "amountInvalid": "Enter an amount greater than zero, with no more decimals than the currency allows",
+    "settlementInvalid": "Enter the amount charged to the wallet, in the wallet currency",
+    "balanceInvalid": "Enter a valid balance, for example 1500.50 or -200",
+    "walletRequired": "Choose a wallet",
+    "dateInvalid": "Enter a valid date and time"
   },
   "profile": {
     "title": "Profile",
@@ -88,6 +104,119 @@
     "validation_error": "Some fields are not valid. Check them and try again.",
     "not_found": "Not found.",
     "server": "Something went wrong on our side. Please try again later.",
-    "unknown": "Something went wrong. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+    "wallet_not_found": "This wallet no longer exists.",
+    "category_not_found": "This category no longer exists.",
+    "transaction_not_found": "This transaction no longer exists.",
+    "wallet_archived": "This wallet is archived. Restore it to add transactions.",
+    "category_exists": "A category with this name already exists.",
+    "source_data_immutable": "Only the category of a bank or imported transaction can be changed."
+  },
+  "wallets": {
+    "title": "Wallets",
+    "loading": "Loading wallets…",
+    "loadError": "Could not load your wallets.",
+    "empty": "You have no wallets yet. Create the first one below.",
+    "create": "New wallet",
+    "createSubmit": "Create wallet",
+    "name": "Name",
+    "type": "Type",
+    "currency": "Currency",
+    "initialBalance": "Initial balance",
+    "balance": "Balance",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Archived",
+    "showArchived": "Show archived wallets",
+    "types": {
+      "bank_card": "Bank card",
+      "cash": "Cash",
+      "ewallet": "E-wallet"
+    }
+  },
+  "categories": {
+    "title": "Categories",
+    "loading": "Loading categories…",
+    "loadError": "Could not load categories.",
+    "create": "New category",
+    "name": "Name",
+    "kind": "Kind",
+    "kinds": {
+      "expense": "Expense",
+      "income": "Income"
+    },
+    "groups": {
+      "expense": "Expense categories",
+      "income": "Income categories"
+    },
+    "builtIn": "Built-in",
+    "rename": "Rename",
+    "deleteConfirm": "Delete? Its transactions become uncategorized.",
+    "none": "Uncategorized",
+    "system": {
+      "groceries": "Groceries",
+      "restaurants": "Restaurants and cafés",
+      "transport": "Transport",
+      "housing": "Housing",
+      "utilities": "Utilities",
+      "communication": "Phone and internet",
+      "health": "Health",
+      "personal_care": "Personal care",
+      "clothing": "Clothing",
+      "shopping": "Shopping",
+      "entertainment": "Entertainment",
+      "subscriptions": "Subscriptions",
+      "travel": "Travel",
+      "education": "Education",
+      "gifts_donations": "Gifts and donations",
+      "fees_taxes": "Fees and taxes",
+      "other_expense": "Other expenses",
+      "salary": "Salary",
+      "business": "Business",
+      "interest": "Interest",
+      "gifts_received": "Gifts received",
+      "other_income": "Other income"
+    }
+  },
+  "transactions": {
+    "title": "Transactions",
+    "loading": "Loading transactions…",
+    "loadError": "Could not load transactions.",
+    "empty": "No transactions yet.",
+    "noMatches": "No transactions match these filters.",
+    "needWallet": "Create a wallet before adding transactions.",
+    "goToWallets": "Go to wallets",
+    "add": "Add transaction",
+    "editTitle": "Edit transaction",
+    "type": "Type",
+    "amount": "Amount",
+    "wallet": "Wallet",
+    "currency": "Currency",
+    "charged": "Charged to wallet ({{currency}})",
+    "category": "Category",
+    "categoryFor": "Category of {{name}}",
+    "date": "Date and time",
+    "dateHint": "Leave empty for now.",
+    "description": "Description",
+    "noDescription": "No description",
+    "deleteConfirm": "Delete this transaction?",
+    "sources": {
+      "manual": "Manual",
+      "import": "Imported",
+      "monobank": "Monobank"
+    },
+    "filters": {
+      "title": "Filters",
+      "search": "Search",
+      "wallet": "Filter by wallet",
+      "allWallets": "All wallets",
+      "category": "Filter by category",
+      "allCategories": "All categories",
+      "type": "Filter by type",
+      "allTypes": "Income and expenses",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters"
+    }
   }
 }

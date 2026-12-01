@@ -59,8 +59,8 @@ describe("route guards and session restore", () => {
 
     const { router } = renderApp("/login");
 
-    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/profile");
+    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/transactions");
   });
 
   it("shows a not-found page for unknown paths", async () => {
@@ -105,9 +105,9 @@ describe("login", () => {
 
     await logIn();
 
-    await screen.findByRole("heading", { name: "Profile" });
+    await screen.findByRole("heading", { name: "Transactions" });
 
-    expect(router.state.location.href).toBe("/profile");
+    expect(router.state.location.href).toBe("/transactions");
   });
 
   it("explains when the server cannot be reached", async () => {
@@ -141,13 +141,12 @@ describe("registration", () => {
 
     await fillRegistration("new@example.com", "long enough password", "EUR");
 
-    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeInTheDocument();
     expect(JSON.parse(backend.lastRequest("POST", "/api/v1/auth/register")?.body ?? "")).toEqual({
       email: "new@example.com",
       password: "long enough password",
       base_currency: "EUR",
     });
-    expect(screen.getByLabelText("Currency")).toHaveValue("EUR");
   });
 
   it("defaults the base currency to UAH", async () => {
@@ -264,13 +263,13 @@ describe("logout", () => {
 
 describe("safeRedirect", () => {
   it.each([
-    [undefined, "/profile"],
+    [undefined, "/transactions"],
     ["/profile", "/profile"],
     ["/profile?tab=1", "/profile?tab=1"],
-    ["https://evil.example", "/profile"],
-    ["//evil.example", "/profile"],
-    ["/\\evil.example", "/profile"],
-    ["javascript:alert(1)", "/profile"],
+    ["https://evil.example", "/transactions"],
+    ["//evil.example", "/transactions"],
+    ["/\\evil.example", "/transactions"],
+    ["javascript:alert(1)", "/transactions"],
   ])("maps %s to %s", (target, expected) => {
     expect(safeRedirect(target)).toBe(expected);
   });
