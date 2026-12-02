@@ -261,8 +261,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     },
 
     /** Every wallet, archived ones included: their transactions still need names. */
-    async getWallets(): Promise<Wallet[]> {
-      const result = await request("/api/v1/wallets?include_archived=true", {
+    async getWallets(displayCurrency?: string): Promise<Wallet[]> {
+      const currency = displayCurrency ? `&display_currency=${displayCurrency}` : "";
+
+      const result = await request(`/api/v1/wallets?include_archived=true${currency}`, {
         schema: walletListSchema,
       });
 

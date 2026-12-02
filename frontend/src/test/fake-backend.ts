@@ -75,7 +75,17 @@ export function fakeBackend() {
     const [, , , collection, id] = url.pathname.split("/");
 
     if (collection === "wallets") {
-      if (method === "GET") return json(200, { wallets: state.wallets });
+      if (method === "GET") {
+        const currency = url.searchParams.get("display_currency");
+
+        return json(200, {
+          wallets: state.wallets.map((wallet) =>
+            currency && state.convertWallet
+              ? { ...wallet, converted_balance: state.convertWallet(wallet, currency) }
+              : wallet,
+          ),
+        });
+      }
 
       if (method === "POST" && !id) {
         const wallet = {
@@ -119,7 +129,13 @@ export function fakeBackend() {
         const end = start + state.pageSize;
 
         return json(200, {
-          transactions: state.transactions.slice(start, end),
+          transactions: state.transactions.slice(start, end).map((row) => {
+            const currency = url.searchParams.get("display_currency");
+
+            return currency && state.convertTransaction
+              ? { ...row, converted: state.convertTransaction(row, currency) }
+              : row;
+          }),
           next_cursor: end < state.transactions.length ? String(end) : null,
         });
       }
@@ -166,6 +182,10 @@ export function fakeBackend() {
     wallets: [] as Row[],
     transactions: [] as Row[],
     pageSize: 50,
+    /** Builds the `converted` field of a transaction when display_currency is asked for. */
+    convertTransaction: null as ((row: Row, currency: string) => unknown) | null,
+    /** The same for a wallet's `converted_balance`. */
+    convertWallet: null as ((row: Row, currency: string) => unknown) | null,
     hasRefreshCookie: false,
     down: false,
     malformedMe: false,

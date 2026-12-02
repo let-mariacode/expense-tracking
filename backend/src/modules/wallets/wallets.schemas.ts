@@ -6,6 +6,7 @@ import { serializeMoney } from "../../shared/money/money.js";
 import { moneyAmountSchema } from "../../shared/money/schemas.js";
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
 import { nameSchema } from "../../shared/validation/text.js";
+import { displayCurrencySchema, liveConversionSchema } from "../currencies/rates.schemas.js";
 import type { WalletWithBalance } from "./wallets.repository.js";
 
 export const createWalletBodySchema = z
@@ -29,6 +30,7 @@ export const updateWalletBodySchema = z
 
 export const listWalletsQuerySchema = z.object({
   include_archived: z.enum(["true", "false"]).default("false"),
+  display_currency: displayCurrencySchema.optional(),
 });
 
 export const walletResponseSchema = z.object({
@@ -42,6 +44,9 @@ export const walletResponseSchema = z.object({
   archived: z.boolean(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
+  converted_balance: liveConversionSchema
+    .optional()
+    .describe("The balance at current rates; only with display_currency on the list"),
 });
 
 export type WalletResponse = z.infer<typeof walletResponseSchema>;

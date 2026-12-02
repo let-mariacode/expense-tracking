@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../app/app.js";
+import { buildApp, type AppDependencies } from "../app/app.js";
 import type { AuthConfig } from "../app/config/env.js";
 import type { Database } from "../infrastructure/database/client.js";
 import { MIGRATIONS_FOLDER } from "../infrastructure/database/migrations-folder.js";
@@ -41,9 +41,19 @@ export async function truncateAll(db: Database): Promise<void> {
 export async function createTestApp(
   db: Database,
   auth: Partial<AuthConfig> = {},
-  extra: { redis?: RedisClient } = {},
+  extra: {
+    redis?: RedisClient;
+    rateProviders?: AppDependencies["rateProviders"];
+    now?: () => Date;
+  } = {},
 ): Promise<FastifyInstance> {
-  const app = await buildApp({ db, auth: { ...testAuthConfig, ...auth }, redis: extra.redis });
+  const app = await buildApp({
+    db,
+    auth: { ...testAuthConfig, ...auth },
+    redis: extra.redis,
+    rateProviders: extra.rateProviders,
+    now: extra.now,
+  });
 
   await app.ready();
 

@@ -116,8 +116,9 @@ describe("BullMQ worker", () => {
   });
 
   it("registers the recurring jobs", async () => {
-    const queue = worker.queues.get(QUEUES.maintenance);
-    const schedulers = (await queue?.getJobSchedulers()) ?? [];
+    const schedulers = (
+      await Promise.all([...worker.queues.values()].map((queue) => queue.getJobSchedulers()))
+    ).flat();
 
     expect(schedulers.map((s) => s.key).toSorted()).toEqual(
       RECURRING_JOBS.map((job) => job.schedulerId).toSorted(),

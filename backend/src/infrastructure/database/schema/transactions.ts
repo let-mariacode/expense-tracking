@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { categories } from "./categories.js";
+import { exchangeRates } from "./exchange-rates.js";
 import { users } from "./users.js";
 import { wallets } from "./wallets.js";
 
@@ -69,6 +70,12 @@ export const transactions = pgTable(
     categoryOverridden: boolean("category_overridden").notNull().default(false),
     /** The other side of an internal transfer between the user's wallets (Phase 3). */
     transferTransactionId: uuid("transfer_transaction_id"),
+    /**
+     * The NBU rate of the settlement currency for the transaction's day (Q9).
+     * Null for UAH, and until the rates job has stored that day's rates.
+     * Cleared when an edit changes the day or the currency.
+     */
+    rateId: uuid("rate_id").references(() => exchangeRates.id),
     /** Soft delete: hidden, but still blocks the same row from being imported again. */
     deletedAt: instant("deleted_at"),
     createdAt: instant("created_at").notNull().defaultNow(),
@@ -92,6 +99,10 @@ export const transactions = pgTable(
       .where(sql`${t.deletedAt} IS NULL`),
     index("transactions_wallet_occurred_idx").on(t.walletId, t.occurredAt),
     index("transactions_category_id_idx").on(t.categoryId),
+    // Rows the rates job still has to link to a stored rate.
+    index("transactions_rate_unresolved_idx")
+      .on(t.occurredAt)
+      .where(sql`${t.rateId} IS NULL`),
     uniqueIndex("transactions_wallet_provider_id_unique")
       .on(t.walletId, t.providerTransactionId)
       .where(sql`${t.providerTransactionId} IS NOT NULL`),

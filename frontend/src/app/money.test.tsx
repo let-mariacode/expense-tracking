@@ -199,7 +199,7 @@ describe("transactions", () => {
     await user.selectOptions(await screen.findByLabelText("Filter by type"), "income");
 
     expect(await screen.findByText("No transactions match these filters.")).toBeInTheDocument();
-    expect(backend.count("GET", "/api/v1/transactions?type=income")).toBe(1);
+    expect(backend.count("GET", "/api/v1/transactions?type=income&display_currency=UAH")).toBe(1);
   });
 
   it("is translated into Ukrainian, including system categories", async () => {

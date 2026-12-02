@@ -86,7 +86,8 @@
       "VED": "Venezuelan Digital Bolívar",
       "XCG": "Caribbean Guilder",
       "ZWG": "Zimbabwe Gold"
-    }
+    },
+    "display": "Show in"
   },
   "routes": {
     "notFoundTitle": "Page not found",
@@ -218,5 +219,16 @@
       "to": "To",
       "clear": "Clear filters"
     }
+  },
+  "conversion": {
+    "unavailable": "Rate to {{currency}} unavailable",
+    "reasons": {
+      "not_published": "No official rate exists for this day or currency.",
+      "provider_unavailable": "The rate source could not be reached. Try again later."
+    },
+    "nbuRate": "NBU rate of {{date}}: {{rate}}",
+    "liveRate": "Rate {{rate}} ({{providers}}), fetched {{time}}",
+    "asOf": "as of {{time}}",
+    "stale": "Rate source unavailable: last known rate from {{time}}"
   }
 }

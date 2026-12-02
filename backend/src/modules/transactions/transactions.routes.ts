@@ -8,13 +8,16 @@ import {
   transactionResponseSchema,
   updateTransactionBodySchema,
 } from "./transactions.schemas.js";
+import { toHistoricalConversionResponse } from "../currencies/rates.schemas.js";
+import type { RatesService } from "../currencies/rates.service.js";
 import type { TransactionsService } from "./transactions.service.js";
 
 const toDate = (value: string | undefined) => (value === undefined ? undefined : new Date(value));
 
 export const transactionsRoutes: FastifyPluginAsyncZod<{
   transactionsService: TransactionsService;
-}> = async (app, { transactionsService }) => {
+  ratesService: RatesService;
+}> = async (app, { transactionsService, ratesService }) => {
   app.addHook("onRequest", app.authenticate);
 
   const common = { tags: ["transactions"], security: [{ bearerAuth: [] }] };
@@ -62,7 +65,32 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         search: query.search,
       });
 
-      return { transactions: rows.map(toTransactionResponse), next_cursor: nextCursor };
+      const displayCurrency = query.display_currency;
+
+      // Each row is converted at the NBU rates of its own day, never at today's.
+      const conversions = displayCurrency
+        ? await ratesService.convertAtTransactionDates(
+            rows.map((row) => ({
+              id: row.id,
+              occurredAt: row.occurredAt,
+              amount: row.settlementAmount,
+              currency: row.settlementCurrency,
+            })),
+            displayCurrency,
+          )
+        : undefined;
+
+      return {
+        transactions: rows.map((row) => {
+          const converted = conversions?.get(row.id);
+
+          return {
+            ...toTransactionResponse(row),
+            ...(converted ? { converted: toHistoricalConversionResponse(converted) } : {}),
+          };
+        }),
+        next_cursor: nextCursor,
+      };
     },
   );
 

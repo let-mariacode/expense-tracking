@@ -8,13 +8,19 @@ import { Button } from "@/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
+import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
 import { walletsQueryKey, walletsQueryOptions } from "./queries.ts";
 import { WalletForm } from "./WalletForm.tsx";
 
 export function WalletsPage() {
   const api = useApi();
   const { t } = useTranslation();
-  const wallets = useQuery(walletsQueryOptions(api));
+  const { currency: displayCurrency } = useDisplayCurrency();
+  const wallets = useQuery({
+    ...walletsQueryOptions(api, displayCurrency),
+    enabled: displayCurrency !== undefined,
+  });
   const [showArchived, setShowArchived] = useState(false);
 
   if (wallets.isPending) {
@@ -109,6 +115,14 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
               <span className="text-lg font-semibold tabular-nums">
                 {formatMoney(wallet.balance, wallet.currency, { locale: i18n.language })}
               </span>
+
+              {wallet.converted_balance ? (
+                <ConvertedAmount
+                  conversion={wallet.converted_balance}
+                  originalCurrency={wallet.currency}
+                  live
+                />
+              ) : null}
             </p>
 
             {archive.isError ? <ErrorNotice message={errorMessageKey(archive.error)} /> : null}

@@ -9,6 +9,7 @@ import { serializeMoney } from "../../shared/money/money.js";
 import { moneyAmountSchema } from "../../shared/money/schemas.js";
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
 import { textSchema } from "../../shared/validation/text.js";
+import { displayCurrencySchema, historicalConversionSchema } from "../currencies/rates.schemas.js";
 
 /** ISO 8601 with "Z" or an offset; stored in UTC. */
 const instantSchema = z.iso
@@ -57,6 +58,7 @@ export const listTransactionsQuerySchema = z.object({
   from: instantSchema.optional().describe("Inclusive"),
   to: instantSchema.optional().describe("Exclusive"),
   search: textSchema(100).optional(),
+  display_currency: displayCurrencySchema.optional(),
 });
 
 export const transactionResponseSchema = z.object({
@@ -75,6 +77,11 @@ export const transactionResponseSchema = z.object({
   category_source: z.enum(CATEGORY_SOURCES).nullable(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
+  converted: historicalConversionSchema
+    .optional()
+    .describe(
+      "Settlement amount in the display currency at the NBU rates of the transaction's day; only with display_currency",
+    ),
 });
 
 export type TransactionResponse = z.infer<typeof transactionResponseSchema>;

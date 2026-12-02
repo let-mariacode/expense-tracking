@@ -7,6 +7,7 @@ import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
+import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
@@ -35,7 +36,11 @@ function useDebounced(value: string, delayMs: number): string {
   return settled;
 }
 
-function toQuery(values: FilterValues, search: string): TransactionFilters {
+function toQuery(
+  values: FilterValues,
+  search: string,
+  displayCurrency: string | undefined,
+): TransactionFilters {
   const type = categoryKindSchema.safeParse(values.type);
   const from = values.from ? startOfDay(values.from) : undefined;
   // The API's "to" is exclusive; the chosen day is included.
@@ -48,6 +53,7 @@ function toQuery(values: FilterValues, search: string): TransactionFilters {
     ...(type.success ? { type: type.data } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
+    ...(displayCurrency ? { display_currency: displayCurrency } : {}),
   };
 }
 
@@ -57,11 +63,16 @@ export function TransactionsPage() {
 
   const [filters, setFilters] = useState(NO_FILTERS);
   const search = useDebounced(filters.search, SEARCH_DELAY_MS);
-  const query = toQuery(filters, search);
+  const { currency: displayCurrency } = useDisplayCurrency();
+  const query = toQuery(filters, search, displayCurrency);
 
   const wallets = useQuery(walletsQueryOptions(api));
   const categories = useQuery(categoriesQueryOptions(api));
-  const transactions = useInfiniteQuery(transactionsQueryOptions(api, query));
+  const transactions = useInfiniteQuery({
+    ...transactionsQueryOptions(api, query),
+    // The display currency (from the profile) is part of the request: wait for it.
+    enabled: displayCurrency !== undefined,
+  });
 
   const failed = [wallets, categories].find((result) => result.isError);
 

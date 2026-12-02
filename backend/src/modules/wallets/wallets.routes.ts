@@ -8,12 +8,14 @@ import {
   updateWalletBodySchema,
   walletResponseSchema,
 } from "./wallets.schemas.js";
+import { toLiveConversionResponse } from "../currencies/rates.schemas.js";
+import type { RatesService } from "../currencies/rates.service.js";
 import type { WalletsService } from "./wallets.service.js";
 
-export const walletsRoutes: FastifyPluginAsyncZod<{ walletsService: WalletsService }> = async (
-  app,
-  { walletsService },
-) => {
+export const walletsRoutes: FastifyPluginAsyncZod<{
+  walletsService: WalletsService;
+  ratesService: RatesService;
+}> = async (app, { walletsService, ratesService }) => {
   app.addHook("onRequest", app.authenticate);
 
   const common = { tags: ["wallets"], security: [{ bearerAuth: [] }] };
@@ -37,7 +39,30 @@ export const walletsRoutes: FastifyPluginAsyncZod<{ walletsService: WalletsServi
         request.query.include_archived === "true",
       );
 
-      return { wallets: wallets.map(toWalletResponse) };
+      const displayCurrency = request.query.display_currency;
+
+      // "Worth now": balances use current rates, not the rates of each transaction's day.
+      const conversions = displayCurrency
+        ? await ratesService.convertAtCurrentRates(
+            wallets.map((wallet) => ({
+              id: wallet.id,
+              amount: wallet.balance,
+              currency: wallet.currency,
+            })),
+            displayCurrency,
+          )
+        : undefined;
+
+      return {
+        wallets: wallets.map((wallet) => {
+          const converted = conversions?.get(wallet.id);
+
+          return {
+            ...toWalletResponse(wallet),
+            ...(converted ? { converted_balance: toLiveConversionResponse(converted) } : {}),
+          };
+        }),
+      };
     },
   );
 

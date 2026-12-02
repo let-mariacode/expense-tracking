@@ -19,6 +19,15 @@ import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { categoriesRoutes } from "../modules/categories/categories.routes.js";
 import { createCategoriesService } from "../modules/categories/categories.service.js";
+import { createRateCache, redisRateStore } from "../modules/currencies/rate-cache.js";
+import { createRatesService } from "../modules/currencies/rates.service.js";
+import { ratesRoutes } from "../modules/currencies/rates.routes.js";
+import { createMonobankProvider } from "../modules/currencies/providers/monobank.provider.js";
+import { createNbuProvider } from "../modules/currencies/providers/nbu.provider.js";
+import type {
+  CurrentRateProvider,
+  HistoricalRateProvider,
+} from "../modules/currencies/rates.types.js";
 import { currenciesRoutes } from "../modules/currencies/currencies.routes.js";
 import { transactionsRoutes } from "../modules/transactions/transactions.routes.js";
 import { createTransactionsService } from "../modules/transactions/transactions.service.js";
@@ -39,6 +48,9 @@ export interface AppDependencies {
    * process memory.
    */
   redis?: RedisClient | undefined;
+  /** Exchange-rate sources. Tests pass fakes; by default the NBU and Monobank are called. */
+  rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
+  now?: (() => Date) | undefined;
 }
 
 /** Key prefix of the rate-limit counters in Redis. */
@@ -117,14 +129,24 @@ export async function buildApp(
   const categoriesService = createCategoriesService({ db: deps.db });
   const transactionsService = createTransactionsService({ db: deps.db });
 
+  const ratesService = createRatesService({
+    db: deps.db,
+    historical: deps.rateProviders?.historical ?? createNbuProvider(),
+    current: deps.rateProviders?.current ?? createMonobankProvider(),
+    cache: createRateCache(deps.redis ? redisRateStore(deps.redis) : undefined, app.log),
+    logger: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+
   await app.register(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
       await api.register(usersRoutes, { usersService });
       await api.register(currenciesRoutes);
-      await api.register(walletsRoutes, { walletsService });
+      await api.register(ratesRoutes, { ratesService });
+      await api.register(walletsRoutes, { walletsService, ratesService });
       await api.register(categoriesRoutes, { categoriesService });
-      await api.register(transactionsRoutes, { transactionsService });
+      await api.register(transactionsRoutes, { transactionsService, ratesService });
     },
     { prefix: "/api/v1" },
   );

@@ -14,6 +14,8 @@ interface CurrencySelectProps {
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  /** Only the code in the options, for tight places such as the header. */
+  compact?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ export function CurrencySelect(props: CurrencySelectProps) {
       >
         {options.map((code) => (
           <NativeSelectOption key={code} value={code}>
-            {currencyLabel(code, language, t)}
+            {props.compact ? code : currencyLabel(code, language, t)}
           </NativeSelectOption>
         ))}
       </NativeSelect>

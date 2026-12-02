@@ -51,6 +51,42 @@ export const walletTypeSchema = z.enum(["bank_card", "cash", "ewallet"]);
 
 export type WalletType = z.infer<typeof walletTypeSchema>;
 
+const unavailableConversion = z.object({
+  status: z.literal("rate_unavailable"),
+  currency: currencyCode,
+  reason: z.enum(["not_published", "provider_unavailable"]),
+  missing_currencies: z.array(z.string()),
+});
+
+/** An amount at the NBU rates of its own day (transactions). */
+export const historicalConversionSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("ok"),
+    amount: decimalString,
+    currency: currencyCode,
+    rate: decimalString,
+    rate_date: z.string().nullable(),
+  }),
+  unavailableConversion,
+]);
+
+/** An amount at current rates (wallet balances). */
+export const liveConversionSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("ok"),
+    amount: decimalString,
+    currency: currencyCode,
+    rate: decimalString,
+    providers: z.array(z.string()),
+    as_of: z.iso.datetime().nullable(),
+    stale: z.boolean(),
+  }),
+  unavailableConversion,
+]);
+
+export type HistoricalConversion = z.infer<typeof historicalConversionSchema>;
+export type LiveConversion = z.infer<typeof liveConversionSchema>;
+
 export const walletSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -60,6 +96,7 @@ export const walletSchema = z.object({
   balance: decimalString,
   source: z.enum(["manual", "monobank"]),
   archived: z.boolean(),
+  converted_balance: liveConversionSchema.optional(),
 });
 
 export type Wallet = z.infer<typeof walletSchema>;
@@ -94,6 +131,7 @@ export const transactionSchema = z.object({
   description: z.string(),
   merchant_name: z.string().nullable(),
   category_id: z.string().nullable(),
+  converted: historicalConversionSchema.optional(),
 });
 
 export type Transaction = z.infer<typeof transactionSchema>;
@@ -124,4 +162,5 @@ export interface TransactionFilters {
   from?: string;
   to?: string;
   search?: string;
+  display_currency?: string;
 }

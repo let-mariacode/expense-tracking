@@ -3,6 +3,10 @@ import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button.tsx";
+import {
+  DisplayCurrencyProvider,
+  DisplayCurrencySwitcher,
+} from "@/features/currencies/display-currency.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher.tsx";
 import { useApi } from "../api-context.ts";
@@ -34,41 +38,52 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-svh bg-muted/40">
-      <header className="border-b bg-background">
-        <div className="mx-auto flex min-h-14 max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
-          <Link to="/transactions" className="font-semibold">
-            {t("common.appName")}
-          </Link>
+    <DisplayCurrencyProvider
+      baseCurrency={me.data?.base_currency ?? (me.isError ? "UAH" : undefined)}
+    >
+      <div className="min-h-svh bg-muted/40">
+        <header className="border-b bg-background">
+          <div className="mx-auto flex min-h-14 max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+            <Link to="/transactions" className="font-semibold">
+              {t("common.appName")}
+            </Link>
 
-          <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
-            {NAVIGATION.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="text-muted-foreground hover:text-foreground"
-                activeProps={{ className: "text-foreground font-medium" }}
+            <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
+              {NAVIGATION.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="text-muted-foreground hover:text-foreground"
+                  activeProps={{ className: "text-foreground font-medium" }}
+                >
+                  {t(item.label)}
+                </Link>
+              ))}
+            </nav>
+
+            <div className="ml-auto flex items-center gap-3 text-sm">
+              {me.data ? <span className="text-muted-foreground">{me.data.email}</span> : null}
+
+              <DisplayCurrencySwitcher />
+
+              <LanguageSwitcher />
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void logout()}
+                disabled={loggingOut}
               >
-                {t(item.label)}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            {me.data ? <span className="text-muted-foreground">{me.data.email}</span> : null}
-
-            <LanguageSwitcher />
-
-            <Button variant="outline" size="sm" onClick={() => void logout()} disabled={loggingOut}>
-              {loggingOut ? t("nav.loggingOut") : t("nav.logout")}
-            </Button>
+                {loggingOut ? t("nav.loggingOut") : t("nav.logout")}
+              </Button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto max-w-4xl p-4">
-        <Outlet />
-      </main>
-    </div>
+        <main className="mx-auto max-w-4xl p-4">
+          <Outlet />
+        </main>
+      </div>
+    </DisplayCurrencyProvider>
   );
 }

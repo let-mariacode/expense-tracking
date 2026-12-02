@@ -10,6 +10,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.
 import { CategoryOptions } from "@/features/categories/CategoryOptions.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
 import { invalidateMoney } from "./queries.ts";
 import { TransactionForm } from "./TransactionForm.tsx";
 
@@ -89,6 +90,13 @@ export function TransactionRow({
               {money(transaction.amount, transaction.currency)}
             </p>
           )}
+
+          {transaction.converted ? (
+            <ConvertedAmount
+              conversion={transaction.converted}
+              originalCurrency={transaction.settlement_currency}
+            />
+          ) : null}
         </div>
       </div>
 

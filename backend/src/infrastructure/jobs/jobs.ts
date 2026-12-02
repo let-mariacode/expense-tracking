@@ -23,6 +23,8 @@ import type { z } from "zod";
 export const QUEUES = {
   /** Periodic housekeeping (token cleanup, retention jobs). */
   maintenance: "maintenance",
+  /** Exchange-rate fetching: slow, depends on an external provider. */
+  rates: "exchange-rates",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

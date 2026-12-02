@@ -223,6 +223,9 @@ export function createTransactionsService(deps: { db: Database }) {
             settlementAmount: changes.settlementAmount ?? keptSettlement,
           });
 
+          // The day or currency may have changed: the rates job links the new rate.
+          values.rateId = null;
+
           Object.assign(values, amounts, {
             walletId: wallet.id,
             currency,
