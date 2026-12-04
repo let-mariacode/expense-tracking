@@ -1,5 +1,5 @@
 import { pino } from "pino";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "../../infrastructure/database/client.js";
 import { exchangeRates } from "../../infrastructure/database/schema/index.js";
 import { fakeMonobank, fakeNbu, memoryRateStore, rate } from "../../test/rates.js";
@@ -216,6 +216,63 @@ describe("conversion at transaction dates", () => {
       status: "rate_unavailable",
       reason: "provider_unavailable",
     });
+  });
+});
+
+describe("converting a range of days", () => {
+  it("reads the stored days with one query, however many there are", async () => {
+    const days = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", DAY];
+    const { service, nbu } = setup({
+      nbu: Object.fromEntries(days.map((day) => [day, [rate("USD", "40", day)]])),
+    });
+
+    for (const day of days) await service.ensureDay(day);
+
+    nbu.fetchRates.mockClear();
+
+    const select = vi.spyOn(db, "select");
+
+    const result = await service.convertAtTransactionDates(
+      days.map((day) => tx(day, `${day}T12:00:00Z`, "2.00", "USD")),
+      "UAH",
+    );
+
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(nbu.fetchRates).not.toHaveBeenCalled();
+
+    for (const day of days) {
+      expect(result.get(day)).toMatchObject({ status: "ok", amount: "80.00", rateDate: day });
+    }
+
+    select.mockRestore();
+  });
+
+  it("fetches only the days that have nothing stored, each at its own rate", async () => {
+    const { service, nbu } = setup({
+      nbu: { "2026-11-29": [rate("USD", "40", "2026-11-29")], [DAY]: [rate("USD", "41")] },
+    });
+
+    await service.ensureDay("2026-11-29");
+
+    nbu.fetchRates.mockClear();
+
+    const result = await service.convertAtTransactionDates(
+      [
+        tx("stored", "2026-11-29T12:00:00Z", "1.00", "USD"),
+        // The day is stored, but without this currency: no rate, and no new fetch.
+        tx("absent", "2026-11-29T12:00:00Z", "1.00", "PLN"),
+        tx("fetched", "2026-11-30T12:00:00Z", "1.00", "USD"),
+      ],
+      "UAH",
+    );
+
+    expect(result.get("stored")).toMatchObject({ amount: "40.00" });
+    expect(result.get("absent")).toMatchObject({
+      status: "rate_unavailable",
+      reason: "not_published",
+    });
+    expect(result.get("fetched")).toMatchObject({ amount: "41.00", rateDate: DAY });
+    expect(nbu.fetchRates.mock.calls).toEqual([[DAY]]);
   });
 });
 

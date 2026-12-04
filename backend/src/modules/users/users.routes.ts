@@ -35,12 +35,12 @@ export const usersRoutes: FastifyPluginAsyncZod<{ usersService: UsersService }> 
     },
     async (request) =>
       toUserResponse(
-        await usersService.updateProfile(
-          request.userId,
-          request.body.base_currency === undefined
+        await usersService.updateProfile(request.userId, {
+          ...(request.body.base_currency === undefined
             ? {}
-            : { baseCurrency: request.body.base_currency },
-        ),
+            : { baseCurrency: request.body.base_currency }),
+          ...(request.body.timezone === undefined ? {} : { timezone: request.body.timezone }),
+        }),
       ),
   );
 };

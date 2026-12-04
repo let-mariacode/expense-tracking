@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   transactionAuditLog,
@@ -20,13 +20,15 @@ export interface TransactionFilters {
   to?: Date | undefined;
   /** Already normalized with normalizeText. */
   search?: string | undefined;
+  /** linked: only transfers; unlinked: only transactions that are not transfers. */
+  transfer?: "linked" | "unlinked" | undefined;
 }
 
 /** Makes LIKE treat the user's %, _ and \ as ordinary characters. */
 const likePattern = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
 function filterConditions(filters: TransactionFilters) {
-  const { walletId, categoryId, type, from, to, search } = filters;
+  const { walletId, categoryId, type, from, to, search, transfer } = filters;
 
   return [
     walletId === undefined ? undefined : eq(transactions.walletId, walletId),
@@ -39,6 +41,8 @@ function filterConditions(filters: TransactionFilters) {
     type === "expense" ? lt(transactions.settlementAmount, "0") : undefined,
     from ? gte(transactions.occurredAt, from) : undefined,
     to ? lt(transactions.occurredAt, to) : undefined,
+    transfer === "linked" ? isNotNull(transactions.transferTransactionId) : undefined,
+    transfer === "unlinked" ? isNull(transactions.transferTransactionId) : undefined,
     search
       ? or(
           sql`${transactions.normalizedDescription} LIKE ${likePattern(search)}`,
@@ -79,6 +83,17 @@ export function createTransactionsRepository(db: Database) {
         .limit(page.limit);
     },
 
+    /** A live (not soft-deleted) row, not locked: it may change right after being read. */
+    async find(userId: string, id: string): Promise<TransactionRow | undefined> {
+      const [row] = await db
+        .select()
+        .from(transactions)
+        .where(and(owned(userId, id), isNull(transactions.deletedAt)))
+        .limit(1);
+
+      return row;
+    },
+
     /** A live (not soft-deleted) row, locked until the caller's transaction ends. */
     async findForUpdate(userId: string, id: string): Promise<TransactionRow | undefined> {
       const [row] = await db
@@ -89,6 +104,22 @@ export function createTransactionsRepository(db: Database) {
         .for("update");
 
       return row;
+    },
+
+    /** Live rows of the owner, locked in id order so two transfer requests cannot deadlock. */
+    findManyForUpdate(userId: string, ids: string[]): Promise<TransactionRow[]> {
+      return db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            inArray(transactions.id, ids),
+            isNull(transactions.deletedAt),
+          ),
+        )
+        .orderBy(transactions.id)
+        .for("update");
     },
 
     async insert(values: NewTransactionRow): Promise<TransactionRow> {
@@ -157,3 +188,5 @@ export function createTransactionsRepository(db: Database) {
     },
   };
 }
+
+export type TransactionsRepository = ReturnType<typeof createTransactionsRepository>;

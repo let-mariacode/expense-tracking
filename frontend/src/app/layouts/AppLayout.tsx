@@ -13,6 +13,7 @@ import { useApi } from "../api-context.ts";
 
 const NAVIGATION = [
   { to: "/transactions", label: "nav.transactions" },
+  { to: "/analytics", label: "nav.analytics" },
   { to: "/wallets", label: "nav.wallets" },
   { to: "/categories", label: "nav.categories" },
   { to: "/profile", label: "nav.profile" },

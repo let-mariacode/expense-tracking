@@ -28,7 +28,19 @@ export function createUsersRepository(db: Database) {
       return row;
     },
 
-    async update(id: string, values: { baseCurrency?: string }): Promise<UserRow | undefined> {
+    /** Whether PostgreSQL knows the time zone, so analytics queries cannot fail on it later. */
+    async timeZoneExists(name: string): Promise<boolean> {
+      const result = (await db.execute(
+        sql`SELECT 1 FROM pg_timezone_names WHERE name = ${name} LIMIT 1`,
+      )) as unknown as { rows: unknown[] };
+
+      return result.rows.length > 0;
+    },
+
+    async update(
+      id: string,
+      values: { baseCurrency?: string; timezone?: string },
+    ): Promise<UserRow | undefined> {
       const [row] = await db
         .update(users)
         .set({ ...values, updatedAt: sql`now()` })

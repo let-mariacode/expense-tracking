@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { meQueryKey, meQueryOptions } from "@/features/auth/queries.ts";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
+import { analyticsQueryKey } from "@/features/analytics/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 
@@ -62,6 +64,8 @@ export function ProfilePage() {
       </Card>
 
       <BaseCurrencyForm user={me.data} />
+
+      <TimeZoneForm user={me.data} />
     </div>
   );
 }
@@ -124,6 +128,101 @@ function BaseCurrencyForm({ user }: { user: User }) {
           {update.isSuccess && unchanged ? (
             <output className="block text-sm text-muted-foreground">
               {t("profile.baseCurrency.updated", { currency: user.base_currency })}
+            </output>
+          ) : null}
+
+          <div>
+            <Button type="submit" disabled={unchanged || update.isPending}>
+              {update.isPending ? t("common.saving") : t("common.save")}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Zones some browsers still list under an outdated name, with the name to offer instead. */
+const RENAMED_TIME_ZONES: Record<string, string> = { "Europe/Kiev": "Europe/Kyiv" };
+
+/** IANA names the browser knows, with UTC, and the current value even if the browser does not list it. */
+function timeZoneOptions(current: string): string[] {
+  const known =
+    typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+
+  const offered = known.map((zone) => RENAMED_TIME_ZONES[zone] ?? zone);
+
+  return [...new Set(["UTC", ...offered, current])].toSorted();
+}
+
+function TimeZoneForm({ user }: { user: User }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const [timezone, setTimezone] = useState(user.timezone);
+
+  const update = useMutation({
+    mutationFn: (value: string) => api.updateMe({ timezone: value }),
+
+    onSuccess: (updated) => {
+      queryClient.setQueryData(meQueryKey, updated);
+      // Days change with the zone, so every total does too.
+      void queryClient.invalidateQueries({ queryKey: analyticsQueryKey });
+    },
+  });
+
+  const unchanged = timezone === user.timezone;
+  const fieldError = update.isError ? fieldErrorKeys(update.error).timezone : undefined;
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!unchanged) update.mutate(timezone);
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("profile.timezone.title")}</h2>
+        </CardTitle>
+        <CardDescription>{t("profile.timezone.description")}</CardDescription>
+      </CardHeader>
+
+      <CardContent>
+        <form className="grid max-w-sm gap-4" onSubmit={onSubmit}>
+          <div className="grid gap-1.5">
+            <Label htmlFor="profile-timezone">{t("profile.timezone.label")}</Label>
+
+            <NativeSelect
+              id="profile-timezone"
+              className="w-full"
+              value={timezone}
+              disabled={update.isPending}
+              aria-invalid={update.isError ? true : undefined}
+              onChange={(event) => {
+                setTimezone(event.target.value);
+                update.reset();
+              }}
+            >
+              {timeZoneOptions(user.timezone).map((zone) => (
+                <NativeSelectOption key={zone} value={zone}>
+                  {zone}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+
+          {update.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{t(fieldError ?? errorMessageKey(update.error))}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {update.isSuccess && unchanged ? (
+            <output className="block text-sm text-muted-foreground">
+              {t("profile.timezone.updated", { timezone: user.timezone })}
             </output>
           ) : null}
 

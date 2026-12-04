@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBackend, testUser } from "../test/fake-backend.ts";
 import { App, createAppInstance, type AppInstance } from "./App.tsx";
 import { safeRedirect } from "./session.ts";
@@ -189,15 +189,18 @@ describe("profile", () => {
 
     const user = userEvent.setup();
     const select = await screen.findByLabelText("Currency");
+    const form = select.closest("form");
+
+    if (!form) throw new Error("No form around the currency select");
 
     await waitFor(() => expect(select).toBeEnabled());
     expect(select).toHaveValue("UAH");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
 
     await user.selectOptions(select, "USD");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(await within(form).findByRole("button", { name: "Saving…" })).toBeDisabled();
 
     act(() => release?.());
 
@@ -227,6 +230,9 @@ describe("profile", () => {
     const { router } = renderApp("/profile");
     const user = userEvent.setup();
     const select = await screen.findByLabelText("Currency");
+    const form = select.closest("form");
+
+    if (!form) throw new Error("No form around the currency select");
 
     await waitFor(() => expect(select).toBeEnabled());
 
@@ -235,7 +241,7 @@ describe("profile", () => {
     backend.hasRefreshCookie = false;
 
     await user.selectOptions(select, "EUR");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/login");
@@ -353,5 +359,68 @@ describe("language", () => {
 
     expect(await screen.findByRole("heading", { name: "Профіль" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Вийти" })).toBeInTheDocument();
+  });
+});
+
+describe("profile time zone", () => {
+  it("offers Europe/Kyiv where the browser still lists Europe/Kiev", async () => {
+    // What some runtimes answer today.
+    const listed = vi
+      .spyOn(Intl, "supportedValuesOf")
+      .mockReturnValue(["Europe/Kiev", "Europe/Warsaw"]);
+
+    backend.hasRefreshCookie = true;
+
+    renderApp("/profile");
+
+    const select = await screen.findByLabelText("Time zone");
+    const user = userEvent.setup();
+
+    // Away from the saved zone and saved: Kyiv must stay on offer, not only as the current value.
+    await user.selectOptions(select, "Europe/Warsaw");
+
+    const form = select.closest("form");
+
+    if (!form) throw new Error("No form around the time zone select");
+
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await screen.findByText("Time zone updated to Europe/Warsaw.");
+
+    const offered = within(select)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+
+    expect(offered).toEqual(["Europe/Kyiv", "Europe/Warsaw", "UTC"]);
+
+    listed.mockRestore();
+  });
+
+  it("shows the saved time zone and saves another one", async () => {
+    backend.hasRefreshCookie = true;
+
+    renderApp("/profile");
+
+    const select = await screen.findByLabelText("Time zone");
+
+    expect(select).toHaveValue("Europe/Kyiv");
+
+    const form = select.closest("form");
+
+    if (!form) throw new Error("No form around the time zone select");
+
+    const save = within(form).getByRole("button", { name: "Save" });
+
+    expect(save).toBeDisabled();
+
+    const user = userEvent.setup();
+
+    await user.selectOptions(select, "Europe/Warsaw");
+    await user.click(save);
+
+    expect(await screen.findByText("Time zone updated to Europe/Warsaw.")).toBeInTheDocument();
+
+    expect(backend.lastRequest("PATCH", "/api/v1/users/me")?.body).toBe(
+      JSON.stringify({ timezone: "Europe/Warsaw" }),
+    );
   });
 });

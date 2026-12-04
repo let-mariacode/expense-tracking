@@ -13,6 +13,7 @@ import { formatMoney } from "@/lib/money.ts";
 import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
 import { invalidateMoney } from "./queries.ts";
 import { TransactionForm } from "./TransactionForm.tsx";
+import { TransferPicker } from "./TransferPicker.tsx";
 
 export function TransactionRow({
   transaction,
@@ -27,6 +28,7 @@ export function TransactionRow({
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
   const [editing, setEditing] = useState(false);
+  const [pickingTransfer, setPickingTransfer] = useState(false);
 
   const recategorize = useMutation({
     mutationFn: (categoryId: string | null) =>
@@ -39,9 +41,15 @@ export function TransactionRow({
     onSuccess: () => invalidateMoney(queryClient),
   });
 
+  const unmark = useMutation({
+    mutationFn: () => api.unmarkTransfer(transaction.id),
+    onSuccess: () => invalidateMoney(queryClient),
+  });
+
   const wallet = wallets.find((candidate) => candidate.id === transaction.wallet_id);
   const title = transaction.description.trim() || t("transactions.noDescription");
-  const failure = recategorize.error ?? remove.error;
+  const failure = recategorize.error ?? remove.error ?? unmark.error;
+  const isTransfer = transaction.transfer_transaction_id !== null;
 
   const money = (amount: string, currency: string) =>
     formatMoney(amount, currency, { locale: i18n.language, signDisplay: "exceptZero" });
@@ -66,7 +74,14 @@ export function TransactionRow({
     <li className="grid gap-2 py-3">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="font-medium break-words">{title}</p>
+          <p className="font-medium break-words">
+            {title}
+            {isTransfer ? (
+              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                {t("transactions.transfer.badge")}
+              </span>
+            ) : null}
+          </p>
 
           <p className="text-xs text-muted-foreground">
             {new Date(transaction.occurred_at).toLocaleString(i18n.language, {
@@ -121,6 +136,21 @@ export function TransactionRow({
           </Button>
         ) : null}
 
+        {isTransfer ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={unmark.isPending}
+            onClick={() => unmark.mutate()}
+          >
+            {t("transactions.transfer.unmark")}
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setPickingTransfer(true)}>
+            {t("transactions.transfer.mark")}
+          </Button>
+        )}
+
         <ConfirmButton
           label={t("common.delete")}
           question={t("transactions.deleteConfirm")}
@@ -128,6 +158,14 @@ export function TransactionRow({
           onConfirm={() => remove.mutate()}
         />
       </div>
+
+      {pickingTransfer && !isTransfer ? (
+        <TransferPicker
+          transaction={transaction}
+          wallets={wallets}
+          onDone={() => setPickingTransfer(false)}
+        />
+      ) : null}
 
       {failure ? <ErrorNotice message={errorMessageKey(failure)} /> : null}
     </li>

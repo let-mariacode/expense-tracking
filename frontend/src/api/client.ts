@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  analyticsSummarySchema,
+  analyticsTrendsSchema,
   authResponseSchema,
   categoryListSchema,
   categorySchema,
@@ -8,15 +10,18 @@ import {
   refreshResponseSchema,
   transactionPageSchema,
   transactionSchema,
+  transferResponseSchema,
   userSchema,
   walletListSchema,
   walletSchema,
+  type AnalyticsParams,
   type Category,
   type CategoryKind,
   type Currency,
   type ErrorDetail,
   type TransactionFilters,
   type TransactionInput,
+  type TrendInterval,
   type User,
   type Wallet,
   type WalletType,
@@ -49,7 +54,7 @@ export interface ApiClientOptions {
 }
 
 interface RequestOptions<T> {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   schema: z.ZodType<T>;
   /** Send the access token and refresh it once on 401. Default true. */
@@ -83,6 +88,16 @@ const noContent = z.undefined();
 
 const resource = (collection: string, id: string) =>
   `/api/v1/${collection}/${encodeURIComponent(id)}`;
+
+function analyticsQuery(params: AnalyticsParams, extra: Record<string, string> = {}): string {
+  return new URLSearchParams({
+    from: params.from,
+    to: params.to,
+    display_currency: params.display_currency,
+    exclude_transfers: String(params.exclude_transfers),
+    ...extra,
+  }).toString();
+}
 
 async function parseBody<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
   const parsed = schema.safeParse(await readJson(response));
@@ -248,7 +263,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     getMe: () => request("/api/v1/users/me", { schema: userSchema }),
 
-    updateMe: (changes: { base_currency: string }) =>
+    updateMe: (changes: { base_currency?: string; timezone?: string }) =>
       request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
 
     async getCurrencies(): Promise<Currency[]> {
@@ -322,6 +337,30 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     deleteTransaction: (id: string) =>
       request(resource("transactions", id), { method: "DELETE", schema: noContent }),
+
+    /** Marks two of the user's transactions as the two sides of an internal transfer. */
+    markTransfer: (id: string, counterpartId: string) =>
+      request(`${resource("transactions", id)}/transfer`, {
+        method: "PUT",
+        body: { transfer_transaction_id: counterpartId },
+        schema: transferResponseSchema,
+      }),
+
+    unmarkTransfer: (id: string) =>
+      request(`${resource("transactions", id)}/transfer`, {
+        method: "DELETE",
+        schema: transferResponseSchema,
+      }),
+
+    getAnalyticsSummary: (params: AnalyticsParams) =>
+      request(`/api/v1/analytics/summary?${analyticsQuery(params)}`, {
+        schema: analyticsSummarySchema,
+      }),
+
+    getAnalyticsTrends: (params: AnalyticsParams, interval: TrendInterval) =>
+      request(`/api/v1/analytics/trends?${analyticsQuery(params, { interval })}`, {
+        schema: analyticsTrendsSchema,
+      }),
   };
 }
 

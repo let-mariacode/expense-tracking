@@ -9,6 +9,8 @@ export const users = pgTable(
     email: text("email").notNull(),
     passwordHash: text("password_hash").notNull(),
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("UAH"),
+    /** IANA time zone that decides which day or month a transaction falls into in analytics. */
+    timezone: text("timezone").notNull().default("Europe/Kyiv"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -16,6 +18,7 @@ export const users = pgTable(
     uniqueIndex("users_email_unique").on(t.email),
     check("users_email_lowercase", sql`${t.email} = lower(${t.email})`),
     check("users_base_currency_format", sql`${t.baseCurrency} ~ '^[A-Z]{3}$'`),
+    check("users_timezone_not_blank", sql`length(btrim(${t.timezone})) > 0`),
   ],
 );
 

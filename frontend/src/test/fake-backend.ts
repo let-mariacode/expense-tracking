@@ -16,6 +16,7 @@ export const testUser = {
   id: "8b3e6d1c-5d3a-4f7e-9d61-2f0c4a1b7e55",
   email: "nick@example.com",
   base_currency: "UAH",
+  timezone: "Europe/Kyiv",
   created_at: "2026-11-30T09:00:00.000Z",
   updated_at: "2026-11-30T09:00:00.000Z",
 };
@@ -123,20 +124,80 @@ export function fakeBackend() {
       }
     }
 
+    if (collection === "analytics") {
+      const kind = url.pathname.split("/")[4];
+
+      state.analyticsQueries.push(url.searchParams);
+
+      const answer = kind === "summary" ? state.analyticsSummary : state.analyticsTrends;
+
+      if (!answer) return error(500, "internal_error", "No analytics configured");
+
+      return json(200, {
+        ...answer,
+        display_currency: url.searchParams.get("display_currency") ?? answer.display_currency,
+      });
+    }
+
+    if (collection === "transactions" && url.pathname.endsWith("/transfer")) {
+      const row = state.transactions.find((t) => t.id === id);
+
+      if (!row) return error(404, "transaction_not_found", "Transaction not found");
+
+      if (method === "PUT") {
+        const otherId = payload.transfer_transaction_id as string;
+        const other = state.transactions.find((t) => t.id === otherId);
+
+        if (!other) return error(404, "transaction_not_found", "Transaction not found");
+
+        if (row.wallet_id === other.wallet_id) {
+          return error(400, "transfer_same_wallet", "Different wallets required");
+        }
+
+        row.transfer_transaction_id = other.id;
+        other.transfer_transaction_id = row.id;
+
+        return json(200, { transaction: row, counterpart: other });
+      }
+
+      if (method === "DELETE") {
+        const other = state.transactions.find((t) => t.id === row.transfer_transaction_id);
+
+        row.transfer_transaction_id = null;
+
+        if (other) other.transfer_transaction_id = null;
+
+        return json(200, { transaction: row, ...(other ? { counterpart: other } : {}) });
+      }
+    }
+
     if (collection === "transactions") {
       if (method === "GET") {
         const start = Number(url.searchParams.get("cursor") ?? "0");
         const end = start + state.pageSize;
 
+        state.transactionQueries.push(url.searchParams);
+
+        const transfer = url.searchParams.get("transfer");
+        const type = url.searchParams.get("type");
+
+        const matching = state.transactions.filter(
+          (row) =>
+            (transfer === "unlinked" ? !row.transfer_transaction_id : true) &&
+            (transfer === "linked" ? Boolean(row.transfer_transaction_id) : true) &&
+            (type === "income" ? !String(row.settlement_amount).startsWith("-") : true) &&
+            (type === "expense" ? String(row.settlement_amount).startsWith("-") : true),
+        );
+
         return json(200, {
-          transactions: state.transactions.slice(start, end).map((row) => {
+          transactions: matching.slice(start, end).map((row) => {
             const currency = url.searchParams.get("display_currency");
 
             return currency && state.convertTransaction
               ? { ...row, converted: state.convertTransaction(row, currency) }
               : row;
           }),
-          next_cursor: end < state.transactions.length ? String(end) : null,
+          next_cursor: end < matching.length ? String(end) : null,
         });
       }
 
@@ -182,6 +243,11 @@ export function fakeBackend() {
     wallets: [] as Row[],
     transactions: [] as Row[],
     pageSize: 50,
+    /** Answers of GET /analytics/summary and /trends; the display currency is echoed from the query. */
+    analyticsSummary: null as Record<string, unknown> | null,
+    analyticsTrends: null as Record<string, unknown> | null,
+    analyticsQueries: [] as URLSearchParams[],
+    transactionQueries: [] as URLSearchParams[],
     /** Builds the `converted` field of a transaction when display_currency is asked for. */
     convertTransaction: null as ((row: Row, currency: string) => unknown) | null,
     /** The same for a wallet's `converted_balance`. */
@@ -300,13 +366,26 @@ export function fakeBackend() {
 
           if (state.holdUpdates) await state.holdUpdates;
 
-          if (!testCurrencies.some((c) => c.code === payload.base_currency)) {
+          if (
+            payload.base_currency !== undefined &&
+            !testCurrencies.some((c) => c.code === payload.base_currency)
+          ) {
             return error(400, "validation_error", "Request validation failed", [
               { path: "body.base_currency", message: "Unknown ISO 4217 currency code" },
             ]);
           }
 
-          user = { ...user, base_currency: payload.base_currency ?? user.base_currency };
+          if (payload.timezone !== undefined && !/^[A-Za-z]+\/[A-Za-z_]+$/.test(payload.timezone)) {
+            return error(400, "validation_error", "Request validation failed", [
+              { path: "body.timezone", message: "Must be an IANA time zone" },
+            ]);
+          }
+
+          user = {
+            ...user,
+            base_currency: payload.base_currency ?? user.base_currency,
+            timezone: payload.timezone ?? user.timezone,
+          };
 
           return json(200, user);
         }
@@ -317,7 +396,7 @@ export function fakeBackend() {
         default: {
           const url = new URL(input, "http://test");
 
-          if (!/^\/api\/v1\/(wallets|categories|transactions)\b/.test(url.pathname)) {
+          if (!/^\/api\/v1\/(wallets|categories|transactions|analytics)\b/.test(url.pathname)) {
             return error(404, "not_found", "Route not found");
           }
 

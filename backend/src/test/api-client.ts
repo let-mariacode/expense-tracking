@@ -19,6 +19,8 @@ export async function registerClient(app: FastifyInstance, email: string) {
     get: (url: string) => app.inject({ method: "GET", url: `/api/v1${url}`, headers }),
     post: (url: string, payload: object) =>
       app.inject({ method: "POST", url: `/api/v1${url}`, headers, payload }),
+    put: (url: string, payload: object) =>
+      app.inject({ method: "PUT", url: `/api/v1${url}`, headers, payload }),
     patch: (url: string, payload: object) =>
       app.inject({ method: "PATCH", url: `/api/v1${url}`, headers, payload }),
     delete: (url: string) => app.inject({ method: "DELETE", url: `/api/v1${url}`, headers }),

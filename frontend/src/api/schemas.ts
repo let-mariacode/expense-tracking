@@ -8,6 +8,7 @@ export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
   base_currency: z.string().regex(/^[A-Z]{3}$/),
+  timezone: z.string().min(1),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
@@ -131,6 +132,8 @@ export const transactionSchema = z.object({
   description: z.string(),
   merchant_name: z.string().nullable(),
   category_id: z.string().nullable(),
+  /** The other side of an internal transfer between the user's wallets. */
+  transfer_transaction_id: z.string().nullable().default(null),
   converted: historicalConversionSchema.optional(),
 });
 
@@ -162,5 +165,83 @@ export interface TransactionFilters {
   from?: string;
   to?: string;
   search?: string;
+  transfer?: "linked" | "unlinked";
   display_currency?: string;
+}
+
+export const transferResponseSchema = z.object({
+  transaction: transactionSchema,
+  counterpart: transactionSchema.optional(),
+});
+
+const percentage = z.string().regex(/^\d+(\.\d+)?$/);
+
+const unconvertedSchema = z.object({
+  count: z.number().int(),
+  by_currency: z.array(
+    z.object({
+      currency: currencyCode,
+      count: z.number().int(),
+      reason: z.enum(["not_published", "provider_unavailable"]),
+    }),
+  ),
+});
+
+const categoryTotalSchema = z.object({
+  category_id: z.string().nullable(),
+  total: decimalString,
+  percentage,
+  count: z.number().int(),
+});
+
+export type CategoryTotal = z.infer<typeof categoryTotalSchema>;
+
+export const analyticsSummarySchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  timezone: z.string(),
+  display_currency: currencyCode,
+  exclude_transfers: z.boolean(),
+  unconverted: unconvertedSchema,
+  total_expenses: decimalString,
+  total_income: decimalString,
+  net: decimalString,
+  expense_count: z.number().int(),
+  income_count: z.number().int(),
+  expense_categories: z.array(categoryTotalSchema),
+  income_categories: z.array(categoryTotalSchema),
+});
+
+export type AnalyticsSummary = z.infer<typeof analyticsSummarySchema>;
+
+export const analyticsTrendsSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  interval: z.enum(["day", "month"]),
+  timezone: z.string(),
+  display_currency: currencyCode,
+  exclude_transfers: z.boolean(),
+  unconverted: unconvertedSchema,
+  series: z.array(
+    z.object({
+      period: z.string(),
+      expenses: decimalString,
+      income: decimalString,
+      net: decimalString,
+    }),
+  ),
+});
+
+export type AnalyticsTrends = z.infer<typeof analyticsTrendsSchema>;
+
+export type TrendPoint = AnalyticsTrends["series"][number];
+
+export type TrendInterval = AnalyticsTrends["interval"];
+
+/** Query parameters shared by the analytics endpoints. Days are YYYY-MM-DD in the user's time zone. */
+export interface AnalyticsParams {
+  from: string;
+  to: string;
+  display_currency: string;
+  exclude_transfers: boolean;
 }

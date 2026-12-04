@@ -1,0 +1,111 @@
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import {
+  summaryQuerySchema,
+  summaryResponseSchema,
+  toUnconvertedResponse,
+  trendsQuerySchema,
+  trendsResponseSchema,
+} from "./analytics.schemas.js";
+import type { AnalyticsService } from "./analytics.service.js";
+
+export const analyticsRoutes: FastifyPluginAsyncZod<{
+  analyticsService: AnalyticsService;
+}> = async (app, { analyticsService }) => {
+  app.addHook("onRequest", app.authenticate);
+
+  const common = { tags: ["analytics"], security: [{ bearerAuth: [] }] };
+
+  const errors = { 400: errorResponseSchema, 401: errorResponseSchema };
+
+  app.get(
+    "/analytics/summary",
+    {
+      schema: {
+        ...common,
+        summary: "Totals and category breakdown for a date range",
+        description:
+          "Every transaction is converted to the display currency at the NBU rate of its own day " +
+          "before anything is added up. Days are in the user's time zone. Expenses are transactions " +
+          "with a negative amount and are reported as positive numbers; a refund is positive and " +
+          "counts as income. Transactions with no rate for their day are listed in `unconverted` " +
+          "and left out of the totals.",
+        querystring: summaryQuerySchema,
+        response: { 200: summaryResponseSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const query = request.query;
+
+      const result = await analyticsService.summary(request.userId, {
+        from: query.from,
+        to: query.to,
+        excludeTransfers: query.exclude_transfers,
+        displayCurrency: query.display_currency,
+      });
+
+      const categories = (list: typeof result.expenseCategories) =>
+        list.map((entry) => ({
+          category_id: entry.categoryId,
+          total: entry.total,
+          percentage: entry.percentage,
+          count: entry.count,
+        }));
+
+      return {
+        from: query.from,
+        to: query.to,
+        timezone: result.timezone,
+        display_currency: result.displayCurrency,
+        exclude_transfers: query.exclude_transfers,
+        unconverted: toUnconvertedResponse(result.unconverted),
+        total_expenses: result.totalExpenses,
+        total_income: result.totalIncome,
+        net: result.net,
+        expense_count: result.expenseCount,
+        income_count: result.incomeCount,
+        expense_categories: categories(result.expenseCategories),
+        income_categories: categories(result.incomeCategories),
+      };
+    },
+  );
+
+  app.get(
+    "/analytics/trends",
+    {
+      schema: {
+        ...common,
+        summary: "Expenses and income per day or month",
+        description:
+          "Same conversion and day rules as the summary. Periods without transactions are " +
+          "included with zero amounts. Months are calendar months in the user's time zone; the " +
+          "first and last may be partial when the range does not start or end on a month edge. " +
+          "Daily series are limited to 366 days.",
+        querystring: trendsQuerySchema,
+        response: { 200: trendsResponseSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const query = request.query;
+
+      const result = await analyticsService.trends(request.userId, {
+        from: query.from,
+        to: query.to,
+        interval: query.interval,
+        excludeTransfers: query.exclude_transfers,
+        displayCurrency: query.display_currency,
+      });
+
+      return {
+        from: query.from,
+        to: query.to,
+        interval: query.interval,
+        timezone: result.timezone,
+        display_currency: result.displayCurrency,
+        exclude_transfers: query.exclude_transfers,
+        unconverted: toUnconvertedResponse(result.unconverted),
+        series: result.series,
+      };
+    },
+  );
+};

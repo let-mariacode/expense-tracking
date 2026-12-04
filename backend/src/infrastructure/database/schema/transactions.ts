@@ -103,12 +103,20 @@ export const transactions = pgTable(
     index("transactions_rate_unresolved_idx")
       .on(t.occurredAt)
       .where(sql`${t.rateId} IS NULL`),
+    // A transaction is the other side of at most one transfer.
+    uniqueIndex("transactions_transfer_unique")
+      .on(t.transferTransactionId)
+      .where(sql`${t.transferTransactionId} IS NOT NULL`),
     uniqueIndex("transactions_wallet_provider_id_unique")
       .on(t.walletId, t.providerTransactionId)
       .where(sql`${t.providerTransactionId} IS NOT NULL`),
     uniqueIndex("transactions_wallet_fingerprint_unique")
       .on(t.walletId, t.dedupFingerprint)
       .where(sql`${t.dedupFingerprint} IS NOT NULL`),
+    check(
+      "transactions_transfer_not_self",
+      sql`${t.transferTransactionId} IS NULL OR ${t.transferTransactionId} <> ${t.id}`,
+    ),
     check("transactions_source_valid", sql`${t.source} IN ('manual', 'import', 'monobank')`),
     check(
       "transactions_category_source_valid",

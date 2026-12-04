@@ -58,6 +58,10 @@ export const listTransactionsQuerySchema = z.object({
   from: instantSchema.optional().describe("Inclusive"),
   to: instantSchema.optional().describe("Exclusive"),
   search: textSchema(100).optional(),
+  transfer: z
+    .enum(["linked", "unlinked"])
+    .optional()
+    .describe("linked: only transfers; unlinked: only transactions that are not transfers"),
   display_currency: displayCurrencySchema.optional(),
 });
 
@@ -75,6 +79,10 @@ export const transactionResponseSchema = z.object({
   mcc: z.string().nullable(),
   category_id: z.uuid().nullable(),
   category_source: z.enum(CATEGORY_SOURCES).nullable(),
+  transfer_transaction_id: z
+    .uuid()
+    .nullable()
+    .describe("The other side of an internal transfer between the user's wallets"),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   converted: historicalConversionSchema
@@ -103,7 +111,19 @@ export function toTransactionResponse(row: TransactionRow): TransactionResponse 
     mcc: row.mcc,
     category_id: row.categoryId,
     category_source: row.categorySource,
+    transfer_transaction_id: row.transferTransactionId,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
   };
 }
+
+export const markTransferBodySchema = z
+  .object({
+    transfer_transaction_id: z.uuid().describe("The transaction on the other side of the transfer"),
+  })
+  .strict();
+
+export const transferResponseSchema = z.object({
+  transaction: transactionResponseSchema,
+  counterpart: transactionResponseSchema,
+});

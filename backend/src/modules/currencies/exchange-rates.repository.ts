@@ -6,15 +6,18 @@ import type { ProviderRate } from "./rates.types.js";
 /** Rates are stored by the Kyiv calendar date, the NBU's own. */
 export const RATE_TIME_ZONE = "Europe/Kyiv";
 
+// Built once: creating a formatter costs far more than using it, and reports
+// ask for the day of every transaction. The en-CA locale formats as YYYY-MM-DD.
+const kyivDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: RATE_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 /** YYYY-MM-DD of an instant in Kyiv. */
 export function kyivDate(instant: Date): string {
-  // The en-CA locale formats dates as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: RATE_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(instant);
+  return kyivDayFormat.format(instant);
 }
 
 export function createExchangeRatesRepository(db: Database) {
@@ -28,6 +31,25 @@ export function createExchangeRatesRepository(db: Database) {
             eq(exchangeRates.provider, "nbu"),
             eq(exchangeRates.rateDate, date),
             currencies ? inArray(exchangeRates.currency, [...currencies]) : undefined,
+          ),
+        );
+    },
+
+    /** The stored rates of many days at once, so a whole range is converted with one query. */
+    async findByDates(
+      dates: readonly string[],
+      currencies: readonly string[],
+    ): Promise<ExchangeRateRow[]> {
+      if (dates.length === 0 || currencies.length === 0) return [];
+
+      return db
+        .select()
+        .from(exchangeRates)
+        .where(
+          and(
+            eq(exchangeRates.provider, "nbu"),
+            inArray(exchangeRates.rateDate, [...dates]),
+            inArray(exchangeRates.currency, [...currencies]),
           ),
         );
     },

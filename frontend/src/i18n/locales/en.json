@@ -24,7 +24,8 @@
     "loggingOut": "Logging out…",
     "transactions": "Transactions",
     "wallets": "Wallets",
-    "categories": "Categories"
+    "categories": "Categories",
+    "analytics": "Analytics"
   },
   "auth": {
     "email": "Email",
@@ -62,7 +63,8 @@
     "settlementInvalid": "Enter the amount charged to the wallet, in the wallet currency",
     "balanceInvalid": "Enter a valid balance, for example 1500.50 or -200",
     "walletRequired": "Choose a wallet",
-    "dateInvalid": "Enter a valid date and time"
+    "dateInvalid": "Enter a valid date and time",
+    "timezoneInvalid": "Choose a time zone from the list"
   },
   "profile": {
     "title": "Profile",
@@ -76,6 +78,12 @@
       "description": "Totals and analytics are shown in this currency by default. Your transactions keep their original currency.",
       "label": "Currency",
       "updated": "Base currency updated to {{currency}}."
+    },
+    "timezone": {
+      "title": "Time zone",
+      "description": "Daily and monthly totals in Analytics use the days of this time zone.",
+      "label": "Time zone",
+      "updated": "Time zone updated to {{timezone}}."
     }
   },
   "currencies": {
@@ -111,7 +119,13 @@
     "transaction_not_found": "This transaction no longer exists.",
     "wallet_archived": "This wallet is archived. Restore it to add transactions.",
     "category_exists": "A category with this name already exists.",
-    "source_data_immutable": "Only the category of a bank or imported transaction can be changed."
+    "source_data_immutable": "Only the category of a bank or imported transaction can be changed.",
+    "transfer_same_transaction": "A transaction cannot be a transfer to itself.",
+    "transfer_same_wallet": "The two sides of a transfer must be in different wallets.",
+    "transfer_directions_must_differ": "One side of a transfer must be money out and the other money in.",
+    "transaction_already_transfer": "One of these transactions is already part of a transfer.",
+    "transfer_linked": "Unmark the transfer before changing the wallet or whether the amount is money in or out.",
+    "transaction_changed": "The transaction was changed in the meantime. Try again."
   },
   "wallets": {
     "title": "Wallets",
@@ -218,6 +232,18 @@
       "from": "From",
       "to": "To",
       "clear": "Clear filters"
+    },
+    "transfer": {
+      "badge": "Transfer",
+      "mark": "Mark as transfer",
+      "unmark": "Not a transfer",
+      "pickTitle": "Mark as a transfer between your wallets",
+      "pickIn": "Choose the matching money-in transaction in another wallet, within {{days}} days of this one.",
+      "pickOut": "Choose the matching money-out transaction in another wallet, within {{days}} days of this one.",
+      "noCandidates": "No matching transactions found. Add or find the other side first.",
+      "counterpart": "The other side of the transfer",
+      "choose": "Choose a transaction…",
+      "confirm": "Confirm transfer"
     }
   },
   "conversion": {
@@ -230,5 +256,53 @@
     "liveRate": "Rate {{rate}} ({{providers}}), fetched {{time}}",
     "asOf": "as of {{time}}",
     "stale": "Rate source unavailable: last known rate from {{time}}"
+  },
+  "analytics": {
+    "title": "Analytics",
+    "loading": "Loading analytics…",
+    "loadError": "Could not load analytics.",
+    "presets": "Period",
+    "ranges": {
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "last30": "Last 30 days",
+      "thisYear": "This year"
+    },
+    "from": "From",
+    "to": "To",
+    "interval": "Trend by",
+    "intervals": {
+      "day": "Days",
+      "month": "Months"
+    },
+    "dailyLimit": "A point per day is limited to {{days}} days; showing months.",
+    "excludeTransfers": "Leave out transfers between my wallets",
+    "timezoneNote": "Days are counted in your time zone ({{timezone}}). Every transaction is converted at the NBU rate of its own day.",
+    "problems": {
+      "invalid": "Enter both dates.",
+      "reversed": "The start date is after the end date.",
+      "tooLong": "The period is too long. Choose at most 5 years."
+    },
+    "expenses": "Expenses",
+    "income": "Income",
+    "net": "Net",
+    "trend": "Expenses and income over time",
+    "trendLabel": "Bar chart with {{count}} periods",
+    "pointTitle": "{{period}}: expenses {{expenses}}, income {{income}}",
+    "showTable": "Show as a table",
+    "period": "Period",
+    "expensesByCategory": "Expenses by category",
+    "incomeByCategory": "Income by category",
+    "noExpenses": "No expenses in this period.",
+    "noIncome": "No income in this period.",
+    "uncategorized": "Uncategorized",
+    "unknownCategory": "Unknown category",
+    "percent": "{{value}}%",
+    "empty": "No transactions in this period.",
+    "unconverted": {
+      "title": "Transactions not included in these totals: {{count}}",
+      "explanation": "There is no exchange rate for their day, so they are left out instead of being converted at another day's rate.",
+      "line": "{{currency}}: {{count}}"
+    }
   }
 }

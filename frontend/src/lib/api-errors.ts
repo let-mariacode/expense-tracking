@@ -20,6 +20,12 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   wallet_archived: "errors.wallet_archived",
   category_exists: "errors.category_exists",
   source_data_immutable: "errors.source_data_immutable",
+  transfer_same_transaction: "errors.transfer_same_transaction",
+  transfer_same_wallet: "errors.transfer_same_wallet",
+  transfer_directions_must_differ: "errors.transfer_directions_must_differ",
+  transaction_already_transfer: "errors.transaction_already_transfer",
+  transfer_linked: "errors.transfer_linked",
+  transaction_changed: "errors.transaction_changed",
 };
 
 /** Translation key of a user-facing message for any thrown value. */
@@ -45,6 +51,7 @@ const FIELD_MESSAGE: Record<string, TranslationKey> = {
   settlement_amount: "validation.settlementInvalid",
   initial_balance: "validation.balanceInvalid",
   name: "validation.nameInvalid",
+  timezone: "validation.timezoneInvalid",
 };
 
 /**

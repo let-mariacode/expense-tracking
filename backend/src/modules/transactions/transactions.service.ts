@@ -17,6 +17,7 @@ import { decodeCursor, encodeCursor } from "./cursor.js";
 import {
   createTransactionsRepository,
   type TransactionFilters,
+  type TransactionsRepository,
 } from "./transactions.repository.js";
 
 export interface NewTransactionInput {
@@ -50,6 +51,7 @@ const AUDITED: Record<string, (row: TransactionRow) => string | null> = {
   settlement_currency: (row) => row.settlementCurrency,
   description: (row) => row.description,
   category_id: (row) => row.categoryId,
+  transfer_transaction_id: (row) => row.transferTransactionId,
 };
 
 /** The audited values that differ between two states; null stands for "no row". */
@@ -64,6 +66,81 @@ function diff(before: TransactionRow | null, after: TransactionRow | null): Audi
   }
 
   return changes;
+}
+
+interface LockedPair {
+  row: TransactionRow;
+  counterpart: TransactionRow | undefined;
+}
+
+/** The transfer link changed between reading it and locking the rows. */
+class TransferLinkChanged extends Error {}
+
+const LOCK_ATTEMPTS = 5;
+
+/**
+ * Locks a live transaction together with its transfer counterpart. Both rows are
+ * locked by one statement in id order, the same order linking uses, so requests
+ * on either side of a transfer cannot deadlock.
+ *
+ * The counterpart is first read without a lock. If the link changes before the
+ * rows are locked, the savepoint is rolled back, which releases those locks,
+ * and it starts again: a lock is never added while a later id is already held.
+ */
+async function lockWithCounterpart(tx: Database, userId: string, id: string): Promise<LockedPair> {
+  for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
+    const seen = await createTransactionsRepository(tx).find(userId, id);
+
+    if (!seen) throw transactionNotFound();
+
+    const ids = seen.transferTransactionId ? [id, seen.transferTransactionId] : [id];
+
+    try {
+      return await tx.transaction(async (savepoint) => {
+        const rows = await createTransactionsRepository(savepoint).findManyForUpdate(userId, ids);
+        const row = rows.find((candidate) => candidate.id === id);
+
+        if (!row) throw transactionNotFound();
+
+        if (row.transferTransactionId === null) return { row, counterpart: undefined };
+
+        const counterpart = rows.find((candidate) => candidate.id === row.transferTransactionId);
+
+        if (!counterpart) throw new TransferLinkChanged();
+
+        return { row, counterpart };
+      });
+    } catch (err) {
+      if (!(err instanceof TransferLinkChanged)) throw err;
+    }
+  }
+
+  throw new AppError(409, "transaction_changed", "The transaction was changed, try again");
+}
+
+/** Clears both links of a transfer, with an audit entry for each side. */
+async function unlinkPair(
+  repo: TransactionsRepository,
+  userId: string,
+  first: TransactionRow,
+  second: TransactionRow,
+): Promise<{ transaction: TransactionRow; counterpart: TransactionRow }> {
+  const transaction = await repo.update(userId, first.id, { transferTransactionId: null });
+  const counterpart = await repo.update(userId, second.id, { transferTransactionId: null });
+
+  for (const [before, after] of [
+    [first, transaction],
+    [second, counterpart],
+  ] as const) {
+    await repo.addAuditEntry({
+      userId,
+      transactionId: before.id,
+      action: "update",
+      changes: diff(before, after),
+    });
+  }
+
+  return { transaction, counterpart };
 }
 
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
@@ -174,9 +251,7 @@ export function createTransactionsService(deps: { db: Database }) {
         if (changes.categoryId) await lockCategory(tx, userId, changes.categoryId);
 
         const repo = createTransactionsRepository(tx);
-        const before = await repo.findForUpdate(userId, id);
-
-        if (!before) throw transactionNotFound();
+        const { row: before } = await lockWithCounterpart(tx, userId, id);
 
         const { categoryId, ...sourceChanges } = changes;
         const editsSourceData = Object.values(sourceChanges).some((value) => value !== undefined);
@@ -223,6 +298,20 @@ export function createTransactionsService(deps: { db: Database }) {
             settlementAmount: changes.settlementAmount ?? keptSettlement,
           });
 
+          // A transfer moves money between two wallets in opposite directions.
+          if (
+            before.transferTransactionId &&
+            (wallet.id !== before.walletId ||
+              new Decimal(amounts.settlementAmount).isNegative() !==
+                new Decimal(before.settlementAmount).isNegative())
+          ) {
+            throw new AppError(
+              409,
+              "transfer_linked",
+              "Unmark the transfer before changing the wallet or the direction of the amount",
+            );
+          }
+
           // The day or currency may have changed: the rates job links the new rate.
           values.rateId = null;
 
@@ -265,9 +354,10 @@ export function createTransactionsService(deps: { db: Database }) {
     async delete(userId: string, id: string): Promise<void> {
       await db.transaction(async (tx) => {
         const repo = createTransactionsRepository(tx);
-        const row = await repo.findForUpdate(userId, id);
+        const { row, counterpart } = await lockWithCounterpart(tx, userId, id);
 
-        if (!row) throw transactionNotFound();
+        // A transfer needs both sides: the other one becomes an ordinary transaction.
+        if (counterpart) await unlinkPair(repo, userId, row, counterpart);
 
         await repo.addAuditEntry({
           userId,
@@ -278,6 +368,109 @@ export function createTransactionsService(deps: { db: Database }) {
 
         if (row.source === "manual") await repo.hardDelete(userId, id);
         else await repo.softDelete(userId, id);
+      });
+    },
+
+    /**
+     * Links two of the user's transactions as the two sides of an internal
+     * transfer (Q12: marked by hand; nothing is matched automatically). The
+     * amounts need not be equal: a fee or a currency conversion makes them differ.
+     */
+    async markTransfer(
+      userId: string,
+      id: string,
+      counterpartId: string,
+    ): Promise<{ transaction: TransactionRow; counterpart: TransactionRow }> {
+      if (id === counterpartId) {
+        throw new AppError(
+          400,
+          "transfer_same_transaction",
+          "A transaction cannot be a transfer to itself",
+        );
+      }
+
+      return db.transaction(async (tx) => {
+        const repo = createTransactionsRepository(tx);
+        const rows = await repo.findManyForUpdate(userId, [id, counterpartId]);
+
+        const first = rows.find((row) => row.id === id);
+        const second = rows.find((row) => row.id === counterpartId);
+
+        if (!first || !second) throw transactionNotFound();
+
+        // Repeating the request is not an error.
+        if (
+          first.transferTransactionId === second.id &&
+          second.transferTransactionId === first.id
+        ) {
+          return { transaction: first, counterpart: second };
+        }
+
+        if (first.transferTransactionId || second.transferTransactionId) {
+          throw new AppError(
+            409,
+            "transaction_already_transfer",
+            "One of the transactions is already part of a transfer",
+          );
+        }
+
+        if (first.walletId === second.walletId) {
+          throw new AppError(
+            400,
+            "transfer_same_wallet",
+            "The two sides of a transfer must be in different wallets",
+          );
+        }
+
+        const firstOut = new Decimal(first.settlementAmount).isNegative();
+        const secondOut = new Decimal(second.settlementAmount).isNegative();
+        const bothNonZero =
+          !new Decimal(first.settlementAmount).isZero() &&
+          !new Decimal(second.settlementAmount).isZero();
+
+        if (!bothNonZero || firstOut === secondOut) {
+          throw new AppError(
+            400,
+            "transfer_directions_must_differ",
+            "One side of a transfer must be money out and the other money in",
+          );
+        }
+
+        const transaction = await repo.update(userId, first.id, {
+          transferTransactionId: second.id,
+        });
+        const counterpart = await repo.update(userId, second.id, {
+          transferTransactionId: first.id,
+        });
+
+        for (const [before, after] of [
+          [first, transaction],
+          [second, counterpart],
+        ] as const) {
+          await repo.addAuditEntry({
+            userId,
+            transactionId: before.id,
+            action: "update",
+            changes: diff(before, after),
+          });
+        }
+
+        return { transaction, counterpart };
+      });
+    },
+
+    /** Unlinks both sides of a transfer. A transaction that is not a transfer is returned as is. */
+    async unmarkTransfer(
+      userId: string,
+      id: string,
+    ): Promise<{ transaction: TransactionRow; counterpart?: TransactionRow }> {
+      return db.transaction(async (tx) => {
+        const repo = createTransactionsRepository(tx);
+        const { row, counterpart } = await lockWithCounterpart(tx, userId, id);
+
+        if (!counterpart) return { transaction: row };
+
+        return unlinkPair(repo, userId, row, counterpart);
       });
     },
   };

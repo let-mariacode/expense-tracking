@@ -29,6 +29,13 @@
       "when": 1796205848643,
       "tag": "0003_exchange_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796290231036,
+      "tag": "0004_analytics_timezone_transfers",
+      "breakpoints": true
     }
   ]
 }

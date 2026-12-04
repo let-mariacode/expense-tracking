@@ -15,6 +15,8 @@ import {
   latestCommittedMigrationMillis,
 } from "../infrastructure/database/migration-status.js";
 import { pingRedis, type RedisClient } from "../infrastructure/redis/client.js";
+import { analyticsRoutes } from "../modules/analytics/analytics.routes.js";
+import { createAnalyticsService } from "../modules/analytics/analytics.service.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { categoriesRoutes } from "../modules/categories/categories.routes.js";
@@ -138,6 +140,8 @@ export async function buildApp(
     ...(deps.now ? { now: deps.now } : {}),
   });
 
+  const analyticsService = createAnalyticsService({ db: deps.db, ratesService });
+
   await app.register(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
@@ -147,6 +151,7 @@ export async function buildApp(
       await api.register(walletsRoutes, { walletsService, ratesService });
       await api.register(categoriesRoutes, { categoriesService });
       await api.register(transactionsRoutes, { transactionsService, ratesService });
+      await api.register(analyticsRoutes, { analyticsService });
     },
     { prefix: "/api/v1" },
   );

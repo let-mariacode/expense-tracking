@@ -3,9 +3,11 @@ import { z } from "zod";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
 import {
   listTransactionsQuerySchema,
+  markTransferBodySchema,
   quickTransactionBodySchema,
   toTransactionResponse,
   transactionResponseSchema,
+  transferResponseSchema,
   updateTransactionBodySchema,
 } from "./transactions.schemas.js";
 import { toHistoricalConversionResponse } from "../currencies/rates.schemas.js";
@@ -63,6 +65,7 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         from: toDate(query.from),
         to: toDate(query.to),
         search: query.search,
+        transfer: query.transfer,
       });
 
       const displayCurrency = query.display_currency;
@@ -164,6 +167,59 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
       await transactionsService.delete(request.userId, request.params.id);
 
       return reply.status(204).send(null);
+    },
+  );
+
+  app.put(
+    "/transactions/:id/transfer",
+    {
+      schema: {
+        ...common,
+        summary: "Mark two transactions as the two sides of an internal transfer",
+        description:
+          "Both must be the user's own, in different wallets, one money out and one money in. " +
+          "Transfers can be left out of analytics with exclude_transfers=true. " +
+          "Repeating the same request changes nothing.",
+        params,
+        body: markTransferBodySchema,
+        response: { 200: transferResponseSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const { transaction, counterpart } = await transactionsService.markTransfer(
+        request.userId,
+        request.params.id,
+        request.body.transfer_transaction_id,
+      );
+
+      return {
+        transaction: toTransactionResponse(transaction),
+        counterpart: toTransactionResponse(counterpart),
+      };
+    },
+  );
+
+  app.delete(
+    "/transactions/:id/transfer",
+    {
+      schema: {
+        ...common,
+        summary: "Stop treating a transaction as part of a transfer",
+        description: "Unlinks both sides. Does nothing when the transaction is not a transfer.",
+        params,
+        response: { 200: transferResponseSchema.partial({ counterpart: true }), ...errors },
+      },
+    },
+    async (request) => {
+      const { transaction, counterpart } = await transactionsService.unmarkTransfer(
+        request.userId,
+        request.params.id,
+      );
+
+      return {
+        transaction: toTransactionResponse(transaction),
+        ...(counterpart ? { counterpart: toTransactionResponse(counterpart) } : {}),
+      };
     },
   );
 };

@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { ApiClient } from "../api/client.ts";
 import { LoginPage } from "../features/auth/LoginPage.tsx";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
+import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
 import { ProfilePage } from "../features/settings/ProfilePage.tsx";
 import { TransactionsPage } from "../features/transactions/TransactionsPage.tsx";
@@ -86,6 +87,12 @@ const transactionsRoute = createRoute({
   component: TransactionsPage,
 });
 
+const analyticsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/analytics",
+  component: AnalyticsPage,
+});
+
 const walletsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/wallets",
@@ -104,6 +111,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     indexRoute,
     transactionsRoute,
+    analyticsRoute,
     walletsRoute,
     categoriesRoute,
     profileRoute,

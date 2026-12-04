@@ -1,4 +1,6 @@
 import type { Database } from "../../infrastructure/database/client.js";
+import type { ExchangeRateRow } from "../../infrastructure/database/schema/index.js";
+import { createPacer, forEachPaced } from "../../shared/async/pacer.js";
 import { isSupportedCurrency } from "../../shared/money/currencies.js";
 import type { RateCache } from "./rate-cache.js";
 import { convertAmount, MissingRateError } from "./conversion.js";
@@ -89,6 +91,45 @@ function worstReason(reasons: UnavailableReason[]): UnavailableReason {
   return reasons.includes("provider_unavailable") ? "provider_unavailable" : "not_published";
 }
 
+/** The currencies that need a rate: each once, without the pivot. */
+const needingRates = (codes: readonly string[]) =>
+  [...new Set(codes)].filter((code) => code !== PIVOT_CURRENCY);
+
+/** The answer for each wanted currency of a day, from that day's stored rows. */
+function storedResults(
+  date: string,
+  wanted: readonly string[],
+  rows: readonly ExchangeRateRow[],
+  failed: boolean,
+): Map<string, RateResult<HistoricalRate>> {
+  const byCurrency = new Map(rows.map((row) => [row.currency, row]));
+  const results = new Map<string, RateResult<HistoricalRate>>();
+
+  for (const currency of wanted) {
+    const row = byCurrency.get(currency);
+
+    results.set(
+      currency,
+      row
+        ? {
+            ok: true,
+            value: {
+              id: row.id,
+              currency,
+              // numeric(24, 12) keeps trailing zeros: "41.250000000000".
+              rate: stripZeros(row.rate),
+              provider: "nbu",
+              date,
+              effectiveDate: row.effectiveDate,
+            },
+          }
+        : { ok: false, reason: failed ? "provider_unavailable" : "not_published" },
+    );
+  }
+
+  return results;
+}
+
 export function createRatesService(deps: RatesServiceDeps) {
   const { db, historical, current, cache, logger } = deps;
   const now = deps.now ?? (() => new Date());
@@ -132,9 +173,8 @@ export function createRatesService(deps: RatesServiceDeps) {
     currencies: readonly string[],
   ): Promise<Map<string, RateResult<HistoricalRate>>> {
     const wanted = [...new Set(currencies)].filter((code) => code !== PIVOT_CURRENCY);
-    const results = new Map<string, RateResult<HistoricalRate>>();
 
-    if (wanted.length === 0) return results;
+    if (wanted.length === 0) return new Map();
 
     let failed = false;
 
@@ -148,32 +188,7 @@ export function createRatesService(deps: RatesServiceDeps) {
       }
     }
 
-    const rows = await repo.findByDate(date, wanted);
-    const byCurrency = new Map(rows.map((row) => [row.currency, row]));
-
-    for (const currency of wanted) {
-      const row = byCurrency.get(currency);
-
-      results.set(
-        currency,
-        row
-          ? {
-              ok: true,
-              value: {
-                id: row.id,
-                currency,
-                // numeric(24, 12) keeps trailing zeros: "41.250000000000".
-                rate: stripZeros(row.rate),
-                provider: "nbu",
-                date,
-                effectiveDate: row.effectiveDate,
-              },
-            }
-          : { ok: false, reason: failed ? "provider_unavailable" : "not_published" },
-      );
-    }
-
-    return results;
+    return storedResults(date, wanted, await repo.findByDate(date, wanted), failed);
   }
 
   /**
@@ -282,64 +297,99 @@ export function createRatesService(deps: RatesServiceDeps) {
       const output = new Map<string, HistoricalConversion>();
       const byDate = new Map<string, typeof items>();
 
-      for (const item of items) {
-        if (item.currency === target) {
-          output.set(item.id, {
-            status: "ok",
-            ...convertAmount({ amount: item.amount, from: target, to: target }),
-            currency: target,
-            rateDate: null,
-          });
+      // Both loops over the items pause now and then, so a long range does not hold up other requests.
+      const pace = createPacer();
 
-          continue;
-        }
+      await forEachPaced(
+        items,
+        (item) => {
+          if (item.currency === target) {
+            output.set(item.id, {
+              status: "ok",
+              ...convertAmount({ amount: item.amount, from: target, to: target }),
+              currency: target,
+              rateDate: null,
+            });
 
-        const date = kyivDate(item.occurredAt);
+            return;
+          }
 
-        byDate.set(date, [...(byDate.get(date) ?? []), item]);
+          const date = kyivDate(item.occurredAt);
+
+          const group = byDate.get(date);
+
+          if (group) group.push(item);
+          else byDate.set(date, [item]);
+        },
+        pace,
+      );
+
+      // What is already stored is read for all the days in one query.
+      const stored = await repo.findByDates(
+        [...byDate.keys()],
+        needingRates([target, ...items.map((item) => item.currency)]),
+      );
+
+      const storedByDate = new Map<string, ExchangeRateRow[]>();
+
+      for (const row of stored) {
+        const day = storedByDate.get(row.rateDate);
+
+        if (day) day.push(row);
+        else storedByDate.set(row.rateDate, [row]);
       }
 
       await mapLimited([...byDate.entries()], DATE_LOOKUP_CONCURRENCY, async ([date, group]) => {
-        const codes = [target, ...group.map((item) => item.currency)];
-        const rates = await getHistorical(date, codes);
+        const wanted = needingRates([target, ...group.map((item) => item.currency)]);
+        const rows = (storedByDate.get(date) ?? []).filter((row) => wanted.includes(row.currency));
 
-        for (const item of group) {
-          const legs = [item.currency, target].filter((code) => code !== PIVOT_CURRENCY);
-          const lacking = legs.filter((code) => !rates.get(code)?.ok);
+        // Only a day with none of these rates stored goes the one-day way, which may fetch it.
+        const rates =
+          rows.length > 0
+            ? storedResults(date, wanted, rows, false)
+            : await getHistorical(date, wanted);
 
-          if (lacking.length > 0) {
-            output.set(item.id, {
-              status: "rate_unavailable",
-              currency: target,
-              reason: worstReason(
-                lacking.map((code) => {
-                  const result = rates.get(code);
+        const rateOf = (code: string) => {
+          const result = rates.get(code);
 
-                  return result && !result.ok ? result.reason : "not_published";
-                }),
-              ),
-              missingCurrencies: lacking,
+          return result?.ok ? result.value.rate : undefined;
+        };
+
+        await forEachPaced(
+          group,
+          (item) => {
+            const legs = [item.currency, target].filter((code) => code !== PIVOT_CURRENCY);
+            const lacking = legs.filter((code) => !rates.get(code)?.ok);
+
+            if (lacking.length > 0) {
+              output.set(item.id, {
+                status: "rate_unavailable",
+                currency: target,
+                reason: worstReason(
+                  lacking.map((code) => {
+                    const result = rates.get(code);
+
+                    return result && !result.ok ? result.reason : "not_published";
+                  }),
+                ),
+                missingCurrencies: lacking,
+              });
+
+              return;
+            }
+
+            const converted = convertAmount({
+              amount: item.amount,
+              from: item.currency,
+              to: target,
+              fromRate: rateOf(item.currency),
+              toRate: rateOf(target),
             });
 
-            continue;
-          }
-
-          const rateOf = (code: string) => {
-            const result = rates.get(code);
-
-            return result?.ok ? result.value.rate : undefined;
-          };
-
-          const converted = convertAmount({
-            amount: item.amount,
-            from: item.currency,
-            to: target,
-            fromRate: rateOf(item.currency),
-            toRate: rateOf(target),
-          });
-
-          output.set(item.id, { status: "ok", ...converted, currency: target, rateDate: date });
-        }
+            output.set(item.id, { status: "ok", ...converted, currency: target, rateDate: date });
+          },
+          pace,
+        );
       });
 
       return output;

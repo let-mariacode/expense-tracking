@@ -1,0 +1,4 @@
+ALTER TABLE "users" ADD COLUMN "timezone" text DEFAULT 'Europe/Kyiv' NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "transactions_transfer_unique" ON "transactions" USING btree ("transfer_transaction_id") WHERE "transactions"."transfer_transaction_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_timezone_not_blank" CHECK (length(btrim("users"."timezone")) > 0);--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_transfer_not_self" CHECK ("transactions"."transfer_transaction_id" IS NULL OR "transactions"."transfer_transaction_id" <> "transactions"."id");
