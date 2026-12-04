@@ -15,6 +15,7 @@ import { LoginPage } from "../features/auth/LoginPage.tsx";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
+import { ImportsPage } from "../features/imports/ImportsPage.tsx";
 import { ProfilePage } from "../features/settings/ProfilePage.tsx";
 import { TransactionsPage } from "../features/transactions/TransactionsPage.tsx";
 import { WalletsPage } from "../features/wallets/WalletsPage.tsx";
@@ -99,6 +100,12 @@ const walletsRoute = createRoute({
   component: WalletsPage,
 });
 
+const importsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/imports",
+  component: ImportsPage,
+});
+
 const categoriesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/categories",
@@ -113,6 +120,7 @@ const routeTree = rootRoute.addChildren([
     transactionsRoute,
     analyticsRoute,
     walletsRoute,
+    importsRoute,
     categoriesRoute,
     profileRoute,
   ]),

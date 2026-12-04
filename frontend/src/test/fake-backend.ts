@@ -9,6 +9,8 @@ export interface RecordedRequest {
   path: string;
   headers: Record<string, string>;
   body: string | undefined;
+  /** The fields of a multipart upload; the file is listed by name. */
+  form?: Record<string, string>;
   credentials: RequestCredentials | undefined;
 }
 
@@ -74,6 +76,75 @@ export function fakeBackend() {
   /** The wallet, category and transaction endpoints; authorization is already checked. */
   function money(method: string, url: URL, payload: Record<string, unknown>): Response {
     const [, , , collection, id] = url.pathname.split("/");
+
+    if (url.pathname === "/api/v1/transactions/import" && method === "POST") {
+      state.uploads += 1;
+
+      if (state.uploadError) {
+        return error(state.uploadError.status, state.uploadError.code, "Upload refused");
+      }
+
+      const item = {
+        id: `import-${(nextId += 1)}`,
+        wallet_id: state.lastForm.wallet_id ?? "",
+        bank_format: state.lastForm.bank_format ?? "privatbank",
+        file_kind: state.lastForm.file_name?.endsWith(".csv") ? "csv" : "xlsx",
+        original_filename: state.lastForm.file_name ?? "statement.xlsx",
+        file_size: 1000,
+        status: "pending",
+        error: null,
+        total_rows: 0,
+        imported_count: 0,
+        duplicates_skipped: 0,
+        skipped_count: 0,
+        error_count: 0,
+        created_at: "2026-12-04T10:00:00.000Z",
+        started_at: null,
+        finished_at: null,
+        errors: [] as unknown[],
+        errors_truncated: false,
+      };
+
+      state.imports = [item, ...state.imports];
+      state.importPolls.set(item.id, 0);
+
+      return json(202, item);
+    }
+
+    if (collection === "imports") {
+      if (method === "GET" && !id) return json(200, { imports: state.imports });
+
+      const item = state.imports.find((row) => row.id === id);
+
+      if (!item) return error(404, "import_not_found", "Import not found");
+
+      if (url.pathname.endsWith("/rows")) {
+        const status = url.searchParams.get("status");
+        const after = Number(url.searchParams.get("after") ?? "0");
+
+        const rows = (state.importRows[item.id] ?? []).filter(
+          (row) => row.status === status && Number(row.row_number) > after,
+        );
+
+        const page = rows.slice(0, state.importRowsPageSize);
+
+        return json(200, {
+          rows: page,
+          next_after: rows.length > page.length ? page.at(-1)?.row_number : null,
+        });
+      }
+
+      // Each poll moves a pending import one step on: processing, then the configured outcome.
+      const polls = (state.importPolls.get(item.id) ?? 0) + 1;
+
+      state.importPolls.set(item.id, polls);
+
+      if (item.status === "pending" && polls > 1) item.status = "processing";
+
+      if (item.status === "processing" && polls > 2) Object.assign(item, state.importOutcome);
+
+      return json(200, item);
+    }
 
     if (collection === "wallets") {
       if (method === "GET") {
@@ -241,6 +312,22 @@ export function fakeBackend() {
 
   const state = {
     wallets: [] as Row[],
+    imports: [] as Row[],
+    importRows: {} as Record<string, Record<string, unknown>[]>,
+    importRowsPageSize: 100,
+    /** What a pending import becomes after it has been polled twice. */
+    importOutcome: {
+      status: "completed",
+      total_rows: 3,
+      imported_count: 3,
+      duplicates_skipped: 0,
+      skipped_count: 0,
+      error_count: 0,
+    } as Record<string, unknown>,
+    importPolls: new Map<string, number>(),
+    uploads: 0,
+    uploadError: null as { status: number; code: string } | null,
+    lastForm: {} as Record<string, string>,
     transactions: [] as Row[],
     pageSize: 50,
     /** Answers of GET /analytics/summary and /trends; the display currency is echoed from the query. */
@@ -286,7 +373,32 @@ export function fakeBackend() {
       );
       const body = typeof init.body === "string" ? init.body : undefined;
 
-      requests.push({ method, path: input, headers, body, credentials: init.credentials });
+      let form: Record<string, string> | undefined;
+
+      if (init.body instanceof FormData) {
+        form = Object.fromEntries(
+          [...init.body.entries()].map(([key, value]) => [
+            key,
+            typeof value === "string" ? value : `file:${value.name}`,
+          ]),
+        );
+
+        state.lastForm = {
+          ...form,
+          file_name:
+            [...init.body.values()].find((value): value is File => typeof value !== "string")
+              ?.name ?? "",
+        };
+      }
+
+      requests.push({
+        method,
+        path: input,
+        headers,
+        body,
+        ...(form ? { form } : {}),
+        credentials: init.credentials,
+      });
 
       if (state.down) throw new TypeError("Failed to fetch");
 
@@ -396,7 +508,9 @@ export function fakeBackend() {
         default: {
           const url = new URL(input, "http://test");
 
-          if (!/^\/api\/v1\/(wallets|categories|transactions|analytics)\b/.test(url.pathname)) {
+          if (
+            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports)\b/.test(url.pathname)
+          ) {
             return error(404, "not_found", "Route not found");
           }
 

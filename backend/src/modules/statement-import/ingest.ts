@@ -1,0 +1,92 @@
+import type { Database } from "../../infrastructure/database/client.js";
+import { transactions } from "../../infrastructure/database/schema/index.js";
+import { normalizeText } from "../../shared/text/normalize.js";
+import type { NormalizedTransaction } from "./types.js";
+
+export interface IngestTarget {
+  userId: string;
+  walletId: string;
+  /** The wallet's currency: the settlement currency of every row. */
+  walletCurrency: string;
+  /** The import (or sync) batch the new rows belong to. */
+  batchId: string;
+}
+
+export interface IngestItem {
+  transaction: NormalizedTransaction;
+  /** From fingerprintStatement, computed over the whole statement. */
+  fingerprint: string;
+}
+
+/** Rows per INSERT: well under PostgreSQL's limit on bound parameters. */
+export const INSERT_CHUNK_SIZE = 400;
+
+/**
+ * The shared ingest step (Imports now, Monobank sync in Phase 5): inserts
+ * normalized transactions, and skips every one whose deduplication key (or the
+ * bank's transaction id) is already stored, in any earlier import, whether the
+ * transaction was since edited, categorized or hidden.
+ *
+ * It is a single INSERT ... ON CONFLICT DO NOTHING per chunk, so it is safe
+ * against concurrent imports of the same rows: the database decides which
+ * insert wins, and the other sees a duplicate. Rows are inserted in key order
+ * so two overlapping imports lock keys in the same order and cannot deadlock.
+ *
+ * Returns, per item, whether it was inserted (true) or was a duplicate (false).
+ * Pass the Drizzle transaction when the caller needs it to be atomic.
+ */
+export async function ingestTransactions(
+  db: Database,
+  target: IngestTarget,
+  items: IngestItem[],
+): Promise<boolean[]> {
+  const inserted = new Set<string>();
+
+  const order = items
+    .map((_, index) => index)
+    .toSorted((a, b) => compare(items[a]?.fingerprint, items[b]?.fingerprint) || a - b);
+
+  for (let start = 0; start < order.length; start += INSERT_CHUNK_SIZE) {
+    const chunk = order
+      .slice(start, start + INSERT_CHUNK_SIZE)
+      .map((index) => items[index] as IngestItem);
+
+    const rows = await db
+      .insert(transactions)
+      .values(
+        chunk.map(({ transaction, fingerprint }) => ({
+          userId: target.userId,
+          walletId: target.walletId,
+          source: "import" as const,
+          batchId: target.batchId,
+          occurredAt: transaction.occurredAt,
+          amount: transaction.amount,
+          currency: transaction.currency,
+          settlementAmount: transaction.settlementAmount,
+          settlementCurrency: target.walletCurrency,
+          description: transaction.description,
+          normalizedDescription: normalizeText(transaction.description),
+          providerTransactionId: transaction.providerTransactionId ?? null,
+          dedupFingerprint: fingerprint,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ fingerprint: transactions.dedupFingerprint });
+
+    for (const row of rows) if (row.fingerprint) inserted.add(row.fingerprint);
+  }
+
+  // Two items with the same key (the same bank id twice in one file): the first one is the new row.
+  const claimed = new Set<string>();
+
+  return items.map(({ fingerprint }) => {
+    if (!inserted.has(fingerprint) || claimed.has(fingerprint)) return false;
+
+    claimed.add(fingerprint);
+
+    return true;
+  });
+}
+
+const compare = (a: string | undefined, b: string | undefined) =>
+  a === b ? 0 : (a ?? "") < (b ?? "") ? -1 : 1;

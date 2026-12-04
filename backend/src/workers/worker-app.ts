@@ -9,7 +9,16 @@ import {
   type QueueSettings,
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
-import { syncNbuRatesJob, syncNbuRatesSchedule } from "../modules/currencies/exchange-rates.job.js";
+import {
+  importRetentionJob,
+  importRetentionSchedule,
+  processImportJob,
+} from "../modules/statement-import/imports.job.js";
+import {
+  SYNC_NBU_RATES_JOB,
+  syncNbuRatesJob,
+  syncNbuRatesSchedule,
+} from "../modules/currencies/exchange-rates.job.js";
 import { createRateCache } from "../modules/currencies/rate-cache.js";
 import { createRatesService, type RatesService } from "../modules/currencies/rates.service.js";
 import { createMonobankProvider } from "../modules/currencies/providers/monobank.provider.js";
@@ -23,6 +32,7 @@ import {
 export const RECURRING_JOBS: readonly RecurringJob[] = [
   refreshTokenCleanupSchedule,
   syncNbuRatesSchedule,
+  importRetentionSchedule,
 ];
 
 export interface WorkerApp {
@@ -39,10 +49,12 @@ export async function startWorkerApp(
 ): Promise<WorkerApp> {
   const maintenance = createQueue(QUEUES.maintenance, settings);
   const rates = createQueue(QUEUES.rates, settings);
+  const imports = createQueue(QUEUES.imports, settings);
 
   const queues = new Map<QueueName, Queue>([
     [QUEUES.maintenance, maintenance],
     [QUEUES.rates, rates],
+    [QUEUES.imports, imports],
   ]);
 
   // The job only needs the stored (historical) rates, so it has no Redis cache.
@@ -62,13 +74,30 @@ export async function startWorkerApp(
   const workers = [
     createWorker(
       QUEUES.maintenance,
-      [refreshTokenCleanupJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) })],
+      [
+        refreshTokenCleanupJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
+        importRetentionJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
+      ],
       { ...settings, logger: deps.logger },
     ),
     createWorker(
       QUEUES.rates,
       [syncNbuRatesJob({ db: deps.db, ratesService, ...(deps.now ? { now: deps.now } : {}) })],
       { ...settings, logger: deps.logger },
+    ),
+    createWorker(
+      QUEUES.imports,
+      [
+        processImportJob({
+          db: deps.db,
+          // Imported rows of past days need their NBU rates: ask for a rates run now
+          // instead of waiting for the next hourly one.
+          afterImport: async () => {
+            await rates.add(SYNC_NBU_RATES_JOB, {});
+          },
+        }),
+      ],
+      { ...settings, logger: deps.logger, concurrency: 2 },
     ),
   ];
 

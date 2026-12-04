@@ -25,6 +25,8 @@ export const QUEUES = {
   maintenance: "maintenance",
   /** Exchange-rate fetching: slow, depends on an external provider. */
   rates: "exchange-rates",
+  /** Parsing and importing uploaded statements: CPU and database heavy, one job per upload. */
+  imports: "statement-import",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

@@ -15,6 +15,7 @@ const NAVIGATION = [
   { to: "/transactions", label: "nav.transactions" },
   { to: "/analytics", label: "nav.analytics" },
   { to: "/wallets", label: "nav.wallets" },
+  { to: "/imports", label: "nav.imports" },
   { to: "/categories", label: "nav.categories" },
   { to: "/profile", label: "nav.profile" },
 ] as const;

@@ -1,0 +1,41 @@
+import type { TranslationKey } from "../../i18n/index.ts";
+
+/**
+ * Why a whole import failed, by the backend's code. The backend's English text
+ * is never shown (it may carry file details); the code picks a message.
+ */
+const FAILURE: Record<string, TranslationKey> = {
+  layout_not_recognized: "imports.failure.layout_not_recognized",
+  mapping_column_not_found: "imports.failure.mapping_column_not_found",
+  invalid_mapping: "imports.failure.invalid_mapping",
+  invalid_xlsx: "imports.failure.invalid_xlsx",
+  malformed_csv: "imports.failure.malformed_csv",
+  too_many_rows: "imports.failure.too_many_rows",
+  parse_failed: "imports.failure.parse_failed",
+  file_missing: "imports.failure.file_missing",
+  wallet_not_found: "imports.failure.wallet_not_found",
+  queue_unavailable: "imports.failure.queue_unavailable",
+  expired: "imports.failure.expired",
+};
+
+/** Why a row was not imported (errors and skipped rows). */
+const ROW: Record<string, TranslationKey> = {
+  invalid_date: "imports.row.invalid_date",
+  invalid_amount: "imports.row.invalid_amount",
+  invalid_currency: "imports.row.invalid_currency",
+  unsupported_currency: "imports.row.unsupported_currency",
+  currency_mismatch: "imports.row.currency_mismatch",
+  sign_mismatch: "imports.row.sign_mismatch",
+  amount_mismatch: "imports.row.amount_mismatch",
+  settlement_required: "imports.row.settlement_required",
+  zero_amount: "imports.row.zero_amount",
+  state_pending: "imports.row.state_pending",
+  state_reverted: "imports.row.state_reverted",
+  state_declined: "imports.row.state_declined",
+};
+
+export const failureKey = (code: string): TranslationKey =>
+  FAILURE[code] ?? "imports.failure.unknown";
+
+export const rowKey = (code: string | null): TranslationKey =>
+  (code ? ROW[code] : undefined) ?? "imports.row.unknown";

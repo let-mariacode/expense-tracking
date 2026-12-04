@@ -45,6 +45,7 @@ export async function createTestApp(
     redis?: RedisClient;
     rateProviders?: AppDependencies["rateProviders"];
     now?: () => Date;
+    enqueueImport?: AppDependencies["enqueueImport"];
   } = {},
 ): Promise<FastifyInstance> {
   const app = await buildApp({
@@ -53,6 +54,7 @@ export async function createTestApp(
     redis: extra.redis,
     rateProviders: extra.rateProviders,
     now: extra.now,
+    enqueueImport: extra.enqueueImport,
   });
 
   await app.ready();

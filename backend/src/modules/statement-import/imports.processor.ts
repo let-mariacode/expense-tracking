@@ -1,0 +1,152 @@
+import { eq } from "drizzle-orm";
+import type { Logger } from "pino";
+import type { Database } from "../../infrastructure/database/client.js";
+import { wallets, type NewImportRowRecord } from "../../infrastructure/database/schema/index.js";
+import { fingerprintStatement } from "./fingerprint.js";
+import { ingestTransactions } from "./ingest.js";
+import { createImportsRepository } from "./imports.repository.js";
+import { getParser } from "./parsers/index.js";
+import { readXlsx } from "./readers/xlsx.reader.js";
+import { readCsv } from "./readers/csv.reader.js";
+import { StatementFileError, type Grid, type RowOutcome } from "./types.js";
+
+/** Rows stored in one database transaction: a failed batch is retried whole. */
+export const ROWS_PER_BATCH = 500;
+
+export type ProcessResult =
+  | { outcome: "completed"; imported: number }
+  | { outcome: "failed"; code: string }
+  | { outcome: "ignored" };
+
+function readGrid(kind: "csv" | "xlsx", bytes: Buffer): Grid {
+  return kind === "xlsx" ? readXlsx(bytes) : readCsv(bytes);
+}
+
+/**
+ * Processes one uploaded statement: parse, normalize, deduplicate, insert,
+ * count. Safe to run again after a crash or a retry:
+ *
+ * - the import is claimed only while pending or processing, so a finished one is not touched;
+ * - each batch stores its transactions and its row outcomes in one database
+ *   transaction, and a row outcome already stored is never overwritten, so a
+ *   batch done before the crash stays as it was and the counts, taken from
+ *   the stored row outcomes at the end, are exact;
+ * - the uploaded bytes are dropped as soon as the import is completed or failed.
+ *
+ * File-level problems fail the import (status failed, with a code); row-level
+ * ones are stored per row and do not stop the rest.
+ */
+export async function processImport(
+  db: Database,
+  importId: string,
+  logger: Pick<Logger, "info" | "warn" | "error">,
+): Promise<ProcessResult> {
+  const repo = createImportsRepository(db);
+  const job = await repo.claim(importId);
+
+  if (!job) return { outcome: "ignored" };
+
+  const fail = async (code: string, message: string): Promise<ProcessResult> => {
+    await repo.fail(importId, { code, message });
+
+    return { outcome: "failed", code };
+  };
+
+  const bytes = await repo.readFile(importId);
+
+  if (!bytes) return fail("file_missing", "The uploaded file is no longer available");
+
+  const [wallet] = await db.select().from(wallets).where(eq(wallets.id, job.walletId)).limit(1);
+
+  if (!wallet || wallet.userId !== job.userId)
+    return fail("wallet_not_found", "The wallet no longer exists");
+
+  let outcomes: RowOutcome[];
+
+  try {
+    const grid = readGrid(job.fileKind, bytes);
+
+    outcomes = getParser(job.format, job.mapping).parse(grid, { walletCurrency: wallet.currency });
+  } catch (err) {
+    if (err instanceof StatementFileError) return fail(err.code, err.message);
+
+    // A parser bug or a file nobody anticipated: not retried (it would fail again), never the file's contents in the log.
+    logger.error(
+      { importId, err: { message: (err as Error).message } },
+      "Statement parsing failed",
+    );
+
+    return fail("parse_failed", "The file could not be read");
+  }
+
+  const transactionRows = outcomes.filter((outcome) => outcome.kind === "transaction");
+
+  const fingerprints = fingerprintStatement(
+    wallet.id,
+    transactionRows.map((outcome) => outcome.transaction),
+  );
+
+  const fingerprintOf = new Map(
+    transactionRows.map((outcome, index) => [outcome.rowNumber, fingerprints[index] as string]),
+  );
+
+  for (let start = 0; start < outcomes.length; start += ROWS_PER_BATCH) {
+    const batch = outcomes.slice(start, start + ROWS_PER_BATCH);
+
+    await db.transaction(async (tx) => {
+      const items = batch.flatMap((outcome) =>
+        outcome.kind === "transaction"
+          ? [
+              {
+                transaction: outcome.transaction,
+                fingerprint: fingerprintOf.get(outcome.rowNumber) as string,
+              },
+            ]
+          : [],
+      );
+
+      const inserted = await ingestTransactions(
+        tx,
+        {
+          userId: job.userId,
+          walletId: wallet.id,
+          walletCurrency: wallet.currency,
+          batchId: importId,
+        },
+        items,
+      );
+
+      let next = 0;
+
+      const rows: NewImportRowRecord[] = batch.map((outcome) => {
+        if (outcome.kind !== "transaction") {
+          return {
+            importId,
+            rowNumber: outcome.rowNumber,
+            status: outcome.kind,
+            errorCode: outcome.code,
+            errorMessage: outcome.message,
+            raw: outcome.raw,
+          };
+        }
+
+        return {
+          importId,
+          rowNumber: outcome.rowNumber,
+          status: inserted[next++] ? "imported" : "duplicate",
+          raw: outcome.raw,
+        };
+      });
+
+      await createImportsRepository(tx).insertRows(rows);
+    });
+  }
+
+  const counts = await repo.counts(importId);
+
+  await repo.complete(importId, counts);
+
+  logger.info({ importId, ...counts }, "Statement imported");
+
+  return { outcome: "completed", imported: counts.imported };
+}

@@ -7,6 +7,10 @@ import {
   categorySchema,
   currenciesResponseSchema,
   errorResponseSchema,
+  importDetailSchema,
+  importListSchema,
+  importRowsSchema,
+  importSchema,
   refreshResponseSchema,
   transactionPageSchema,
   transactionSchema,
@@ -19,6 +23,9 @@ import {
   type CategoryKind,
   type Currency,
   type ErrorDetail,
+  type BankFormat,
+  type GenericMappingInput,
+  type ImportRowStatus,
   type TransactionFilters,
   type TransactionInput,
   type TrendInterval,
@@ -188,12 +195,17 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const headers: Record<string, string> = { accept: "application/json" };
 
       if (useAuth && token) headers.authorization = `Bearer ${token}`;
-      if (opts.body !== undefined) headers["content-type"] = "application/json";
+      // A form (file upload) is sent as it is: the browser sets the multipart content type and boundary.
+      const isForm = opts.body instanceof FormData;
+
+      if (opts.body !== undefined && !isForm) headers["content-type"] = "application/json";
 
       return send(path, {
         method: opts.method ?? "GET",
         headers,
-        ...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) }),
+        ...(opts.body === undefined
+          ? {}
+          : { body: isForm ? (opts.body as FormData) : JSON.stringify(opts.body) }),
       });
     };
 
@@ -351,6 +363,50 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "DELETE",
         schema: transferResponseSchema,
       }),
+
+    /**
+     * Uploads a statement. The answer is the import in the "pending" state: the
+     * file is parsed in the background, poll `getImport` for the result.
+     */
+    uploadStatement(input: {
+      walletId: string;
+      format: BankFormat;
+      file: File;
+      mapping?: GenericMappingInput;
+    }) {
+      const form = new FormData();
+
+      form.append("wallet_id", input.walletId);
+      form.append("bank_format", input.format);
+
+      if (input.mapping) form.append("mapping", JSON.stringify(input.mapping));
+
+      // The file goes last: the server reads the fields first.
+      form.append("file", input.file, input.file.name);
+
+      return request("/api/v1/transactions/import", {
+        method: "POST",
+        body: form,
+        schema: importSchema,
+      });
+    },
+
+    async getImports() {
+      const result = await request("/api/v1/imports?limit=10", { schema: importListSchema });
+
+      return result.imports;
+    },
+
+    getImport: (id: string) => request(resource("imports", id), { schema: importDetailSchema }),
+
+    getImportRows(id: string, status: ImportRowStatus, after: number | null) {
+      const query = new URLSearchParams({
+        status,
+        ...(after === null ? {} : { after: String(after) }),
+      });
+
+      return request(`${resource("imports", id)}/rows?${query}`, { schema: importRowsSchema });
+    },
 
     getAnalyticsSummary: (params: AnalyticsParams) =>
       request(`/api/v1/analytics/summary?${analyticsQuery(params)}`, {

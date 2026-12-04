@@ -245,3 +245,80 @@ export interface AnalyticsParams {
   display_currency: string;
   exclude_transfers: boolean;
 }
+
+export const bankFormatSchema = z.enum(["privatbank", "revolut", "generic"]);
+
+export type BankFormat = z.infer<typeof bankFormatSchema>;
+
+export const importStatusSchema = z.enum(["pending", "processing", "completed", "failed"]);
+
+export type ImportStatus = z.infer<typeof importStatusSchema>;
+
+export const importRowStatusSchema = z.enum(["imported", "duplicate", "skipped", "error"]);
+
+export type ImportRowStatus = z.infer<typeof importRowStatusSchema>;
+
+/** An uploaded statement and, once it is done, its result (docs/phase-4-statement-import.md). */
+export const importSchema = z.object({
+  id: z.string(),
+  wallet_id: z.string(),
+  bank_format: bankFormatSchema,
+  file_kind: z.enum(["csv", "xlsx"]),
+  original_filename: z.string(),
+  file_size: z.number().int(),
+  status: importStatusSchema,
+  error: z.object({ code: z.string(), message: z.string() }).nullable(),
+  total_rows: z.number().int(),
+  imported_count: z.number().int(),
+  duplicates_skipped: z.number().int(),
+  skipped_count: z.number().int(),
+  error_count: z.number().int(),
+  created_at: z.iso.datetime(),
+  started_at: z.iso.datetime().nullable(),
+  finished_at: z.iso.datetime().nullable(),
+});
+
+export type Import = z.infer<typeof importSchema>;
+
+export const importListSchema = z.object({ imports: z.array(importSchema) });
+
+export const importDetailSchema = importSchema.extend({
+  errors: z.array(
+    z.object({ row_number: z.number().int(), code: z.string(), message: z.string() }),
+  ),
+  errors_truncated: z.boolean(),
+});
+
+export type ImportDetail = z.infer<typeof importDetailSchema>;
+
+export const importRowsSchema = z.object({
+  rows: z.array(
+    z.object({
+      row_number: z.number().int(),
+      status: importRowStatusSchema,
+      code: z.string().nullable(),
+      message: z.string().nullable(),
+    }),
+  ),
+  next_after: z.number().int().nullable(),
+});
+
+export type ImportRows = z.infer<typeof importRowsSchema>;
+
+/** Column mapping of the generic format, as the backend takes it. */
+export interface GenericMappingInput {
+  header_row: number;
+  date: string | number;
+  time?: string | number;
+  date_format: "ISO" | "DD.MM.YYYY" | "DD/MM/YYYY" | "MM/DD/YYYY";
+  time_zone: string;
+  description?: string | number;
+  amount?: string | number;
+  debit?: string | number;
+  credit?: string | number;
+  invert_sign?: boolean;
+  currency?: string | number;
+  settlement_amount?: string | number;
+  external_id?: string | number;
+  decimal_separator: "auto" | "." | ",";
+}

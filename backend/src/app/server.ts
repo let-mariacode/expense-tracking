@@ -1,5 +1,8 @@
 import { createDatabase } from "../infrastructure/database/client.js";
 import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
+import { bullmqConnection, QUEUES } from "../infrastructure/jobs/jobs.js";
+import { createQueue } from "../infrastructure/jobs/runtime.js";
+import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createLogger } from "./logger.js";
@@ -21,12 +24,28 @@ const redis = config.redisUrl
 
 if (!redis) logger.warn("REDIS_URL is not set: auth rate limits are kept in process memory");
 
+// The API only queues uploaded statements; the worker process parses them.
+const importQueue = config.redisUrl
+  ? createQueue(QUEUES.imports, { connection: bullmqConnection(config.redisUrl) })
+  : undefined;
+
 const app = await buildApp(
-  { db: database.db, auth: config.auth, redis },
+  {
+    db: database.db,
+    auth: config.auth,
+    redis,
+    enqueueImport: importQueue
+      ? async (importId) => {
+          // The import id as job id: the same import is never queued twice.
+          await importQueue.add(PROCESS_IMPORT_JOB, { importId }, { jobId: importId });
+        }
+      : undefined,
+  },
   { loggerInstance: logger },
 );
 
 app.addHook("onClose", async () => {
+  await importQueue?.close();
   await database.close();
 
   if (redis) await closeRedis(redis);

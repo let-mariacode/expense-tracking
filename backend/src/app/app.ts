@@ -31,6 +31,11 @@ import type {
   HistoricalRateProvider,
 } from "../modules/currencies/rates.types.js";
 import { currenciesRoutes } from "../modules/currencies/currencies.routes.js";
+import { importsRoutes } from "../modules/statement-import/imports.routes.js";
+import {
+  createImportsService,
+  type EnqueueImport,
+} from "../modules/statement-import/imports.service.js";
 import { transactionsRoutes } from "../modules/transactions/transactions.routes.js";
 import { createTransactionsService } from "../modules/transactions/transactions.service.js";
 import { createUsersService } from "../modules/users/users.service.js";
@@ -52,6 +57,11 @@ export interface AppDependencies {
   redis?: RedisClient | undefined;
   /** Exchange-rate sources. Tests pass fakes; by default the NBU and Monobank are called. */
   rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
+  /**
+   * Hands an uploaded statement to the background worker. Without it (no Redis)
+   * uploads are refused with 503: files are never parsed inside the request.
+   */
+  enqueueImport?: EnqueueImport | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -142,6 +152,15 @@ export async function buildApp(
 
   const analyticsService = createAnalyticsService({ db: deps.db, ratesService });
 
+  const importsService = createImportsService({
+    db: deps.db,
+    enqueue:
+      deps.enqueueImport ??
+      (async () => {
+        throw new Error("Background processing is not configured");
+      }),
+  });
+
   await app.register(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
@@ -152,6 +171,7 @@ export async function buildApp(
       await api.register(categoriesRoutes, { categoriesService });
       await api.register(transactionsRoutes, { transactionsService, ratesService });
       await api.register(analyticsRoutes, { analyticsService });
+      await api.register(importsRoutes, { importsService });
     },
     { prefix: "/api/v1" },
   );

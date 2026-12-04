@@ -25,7 +25,8 @@
     "transactions": "Transactions",
     "wallets": "Wallets",
     "categories": "Categories",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "imports": "Import"
   },
   "auth": {
     "email": "Email",
@@ -147,6 +148,143 @@
       "bank_card": "Bank card",
       "cash": "Cash",
       "ewallet": "E-wallet"
+    }
+  },
+  "imports": {
+    "title": "Import statements",
+    "intro": "Upload a bank statement (CSV or XLSX, up to 10 MB). Transactions that are already in your wallet are skipped, so overlapping statements are safe to upload.",
+    "needWallet": "Create a wallet first: a statement is imported into one of your wallets.",
+    "uploadTitle": "Upload a statement",
+    "wallet": "Wallet",
+    "format": "Bank format",
+    "formats": {
+      "privatbank": "PrivatBank",
+      "revolut": "Revolut",
+      "generic": "Other bank (choose the columns)"
+    },
+    "formatHints": {
+      "privatbank": "The card statement from Privat24 as an Excel file (XLSX), with the table in columns A to I.",
+      "revolut": "The CSV or Excel statement of one Revolut currency account. This format has not been checked against a real statement yet.",
+      "generic": "Any CSV or XLSX file: say which column holds the date, the description and the amount."
+    },
+    "currencyNote": "The statement must be in the currency of the wallet ({{currency}}). Rows in another currency are reported, not imported.",
+    "file": "Statement file",
+    "fileHint": "CSV or XLSX, up to 10 MB. The file is not kept after it has been read.",
+    "upload": "Upload and import",
+    "uploading": "Uploading…",
+    "fileRequired": "Choose a file to upload.",
+    "fileTypeInvalid": "Only .csv and .xlsx files can be imported.",
+    "fileEmpty": "The file is empty.",
+    "fileTooLarge": "The file is larger than 10 MB.",
+    "loadError": "Could not load the import.",
+    "loadingOne": "Loading the import…",
+    "resultTitle": "Import result",
+    "status": {
+      "pending": "Waiting to be processed…",
+      "processing": "Reading the statement…",
+      "completed": "The import is finished.",
+      "failed": "The import failed."
+    },
+    "counts": {
+      "total": "Rows read",
+      "imported": "Imported",
+      "duplicates": "Already there",
+      "skipped": "Skipped",
+      "errors": "Errors"
+    },
+    "allDuplicates": "Every transaction in this statement was already in your wallet, so nothing was added.",
+    "errorsTitle": "Rows that could not be imported",
+    "skippedTitle": "Skipped rows",
+    "duplicatesTitle": "Rows that were already imported",
+    "rowNumber": "Row in the file",
+    "reason": "Reason",
+    "showAllErrors": "Show all rows with errors",
+    "recentTitle": "Recent imports",
+    "summary": "{{imported}} imported, {{duplicates}} already there, {{errors}} errors",
+    "details": "Show result",
+    "errors": {
+      "file_too_large": "The file is larger than 10 MB.",
+      "unsupported_file_type": "Only .csv and .xlsx files can be imported.",
+      "file_content_mismatch": "The content of the file does not match its type. Export the statement again as CSV or XLSX.",
+      "pdf_not_supported": "PDF statements cannot be imported yet. Export the statement as CSV or XLSX.",
+      "mapping_invalid": "The column settings are not valid. Check them and try again.",
+      "queue_unavailable": "The import could not be started. Try again in a few minutes.",
+      "invalid_upload": "The upload was not understood. Choose the file again and retry."
+    },
+    "failure": {
+      "layout_not_recognized": "The file does not look like a statement in the chosen format. Check the bank format.",
+      "mapping_column_not_found": "A column you named is not in the header row of the file.",
+      "invalid_mapping": "The column settings are not valid.",
+      "invalid_xlsx": "The Excel file could not be read.",
+      "malformed_csv": "The CSV file is damaged: a quoted value is never closed.",
+      "too_many_rows": "The file has too many rows.",
+      "parse_failed": "The file could not be read.",
+      "file_missing": "The uploaded file is no longer available. Upload it again.",
+      "wallet_not_found": "The wallet no longer exists.",
+      "queue_unavailable": "The import could not be started. Upload the file again.",
+      "expired": "The import was not processed in time. Upload the file again.",
+      "unknown": "The file could not be imported."
+    },
+    "row": {
+      "invalid_date": "The date is missing or not valid.",
+      "invalid_amount": "The amount is missing or not valid.",
+      "invalid_currency": "The currency is missing or not valid.",
+      "unsupported_currency": "This currency is not supported.",
+      "currency_mismatch": "The row is in a different currency than the wallet.",
+      "sign_mismatch": "The amounts have different signs.",
+      "amount_mismatch": "The two amounts are in the same currency but differ.",
+      "settlement_required": "The amount charged to the wallet is needed for a row in another currency.",
+      "zero_amount": "The amount is zero.",
+      "state_pending": "The payment is still pending. It is imported by a later statement.",
+      "state_reverted": "The payment was reverted.",
+      "state_declined": "The payment was declined.",
+      "duplicate": "Already in your wallet.",
+      "unknown": "The row could not be imported."
+    },
+    "mapping": {
+      "title": "Columns of the file",
+      "intro": "Write a column as the text of its header, or as its number (the first column is 1).",
+      "headerRow": "Header row",
+      "headerRowHint": "The row number of the header; 0 if the file has none.",
+      "headerRowInvalid": "The header row must be a whole number from 0 to 100.",
+      "date": "Date column",
+      "dateRequired": "Name the date column.",
+      "dateFormat": "Date format",
+      "dateFormats": {
+        "iso": "2026-11-03 (year first)",
+        "dotDayFirst": "03.11.2026",
+        "slashDayFirst": "03/11/2026 (day first)",
+        "slashMonthFirst": "11/03/2026 (month first)"
+      },
+      "time": "Time column (optional)",
+      "timeHint": "Only if the time is in a column of its own.",
+      "timeZone": "Time zone of the file",
+      "timeZoneHint": "For example Europe/Kyiv.",
+      "timeZoneInvalid": "The time zone must be a name such as Europe/Kyiv or UTC.",
+      "description": "Description column (optional)",
+      "amountMode": "Amounts are in",
+      "amountSingle": "One column, money out is negative",
+      "amountSplit": "Two columns: money out and money in",
+      "amount": "Amount column",
+      "amountHint": "Negative for money out.",
+      "amountRequired": "Name the amount column.",
+      "invertSign": "Expenses are positive in this file",
+      "debit": "Money out column",
+      "credit": "Money in column",
+      "debitCreditRequired": "Name both the money out and the money in column.",
+      "currency": "Currency column (optional)",
+      "currencyHint": "Without it every row is in the wallet currency.",
+      "settlement": "Charged to the wallet column (optional)",
+      "settlementHint": "Needed for rows in another currency.",
+      "externalId": "Bank transaction id column (optional)",
+      "externalIdHint": "Makes repeated imports exact when the bank gives a unique id.",
+      "decimalSeparator": "Decimal separator",
+      "separators": {
+        "auto": "Detect",
+        "dot": "Dot (12.50)",
+        "comma": "Comma (12,50)"
+      },
+      "namesNeedHeader": "Without a header row, columns can only be given as numbers."
     }
   },
   "categories": {
