@@ -27,6 +27,8 @@ export const QUEUES = {
   rates: "exchange-rates",
   /** Parsing and importing uploaded statements: CPU and database heavy, one job per upload. */
   imports: "statement-import",
+  /** Bank synchronization: paced by the provider's rate limit. */
+  monobank: "monobank-sync",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

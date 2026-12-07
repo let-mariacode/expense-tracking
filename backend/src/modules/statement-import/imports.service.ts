@@ -135,6 +135,15 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
       if (wallet.archivedAt) throw new AppError(409, "wallet_archived", "The wallet is archived");
 
+      // A file's rows carry no bank ids, so they would repeat synced movements.
+      if (wallet.source === "monobank") {
+        throw new AppError(
+          409,
+          "wallet_synced",
+          "This wallet is filled by Monobank synchronization",
+        );
+      }
+
       const row = await repo.insert({
         userId,
         walletId: wallet.id,

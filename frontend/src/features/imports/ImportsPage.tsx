@@ -65,7 +65,7 @@ export function ImportsPage() {
     );
   }
 
-  const active = wallets.data.filter((wallet) => !wallet.archived);
+  const active = wallets.data.filter((wallet) => !wallet.archived && wallet.source !== "monobank");
 
   if (active.length === 0) {
     return (

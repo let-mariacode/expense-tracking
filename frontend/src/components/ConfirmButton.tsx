@@ -7,6 +7,8 @@ export function ConfirmButton(props: {
   label: string;
   question: string;
   disabled?: boolean;
+  /** The confirming button; "Delete" when left out. */
+  confirmLabel?: string;
   onConfirm(): void;
 }) {
   const { t } = useTranslation();
@@ -40,7 +42,7 @@ export function ConfirmButton(props: {
           props.onConfirm();
         }}
       >
-        {t("common.delete")}
+        {props.confirmLabel ?? t("common.delete")}
       </Button>
 
       <Button type="button" variant="outline" size="sm" onClick={() => setAsking(false)}>

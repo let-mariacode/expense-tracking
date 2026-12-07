@@ -10,19 +10,23 @@ export interface IngestTarget {
   walletCurrency: string;
   /** The import (or sync) batch the new rows belong to. */
   batchId: string;
+  /** Where the rows come from. Defaults to a statement import. */
+  source?: "import" | "monobank";
 }
 
 export interface IngestItem {
   transaction: NormalizedTransaction;
   /** From fingerprintStatement, computed over the whole statement. */
   fingerprint: string;
+  /** Four-digit merchant category code, when the source has one. */
+  mcc?: string | undefined;
 }
 
 /** Rows per INSERT: well under PostgreSQL's limit on bound parameters. */
 export const INSERT_CHUNK_SIZE = 400;
 
 /**
- * The shared ingest step (Imports now, Monobank sync in Phase 5): inserts
+ * The shared ingest step (statement imports and Monobank sync): inserts
  * normalized transactions, and skips every one whose deduplication key (or the
  * bank's transaction id) is already stored, in any earlier import, whether the
  * transaction was since edited, categorized or hidden.
@@ -54,10 +58,10 @@ export async function ingestTransactions(
     const rows = await db
       .insert(transactions)
       .values(
-        chunk.map(({ transaction, fingerprint }) => ({
+        chunk.map(({ transaction, fingerprint, mcc }) => ({
           userId: target.userId,
           walletId: target.walletId,
-          source: "import" as const,
+          source: target.source ?? ("import" as const),
           batchId: target.batchId,
           occurredAt: transaction.occurredAt,
           amount: transaction.amount,
@@ -68,6 +72,7 @@ export async function ingestTransactions(
           normalizedDescription: normalizeText(transaction.description),
           providerTransactionId: transaction.providerTransactionId ?? null,
           dedupFingerprint: fingerprint,
+          mcc: mcc ?? null,
         })),
       )
       .onConflictDoNothing()

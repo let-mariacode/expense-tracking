@@ -26,7 +26,8 @@
     "wallets": "Wallets",
     "categories": "Categories",
     "analytics": "Analytics",
-    "imports": "Import"
+    "imports": "Import",
+    "monobank": "Monobank"
   },
   "auth": {
     "email": "Email",
@@ -441,6 +442,48 @@
       "title": "Transactions not included in these totals: {{count}}",
       "explanation": "There is no exchange rate for their day, so they are left out instead of being converted at another day's rate.",
       "line": "{{currency}}: {{count}}"
+    }
+  },
+  "monobank": {
+    "title": "Monobank",
+    "intro": "Connect your Monobank accounts to add their movements automatically.",
+    "loadError": "Could not load the Monobank connection.",
+    "unavailable": "Monobank is not set up on this server.",
+    "connectTitle": "Connect an account",
+    "token": "Personal token",
+    "tokenHint": "From api.monobank.ua. It is stored encrypted and never shown again.",
+    "history": "History to load",
+    "historyHint": "Older movements arrive slowly: Monobank allows one request a minute.",
+    "historyOptions": {
+      "0": "From now on",
+      "1": "1 month",
+      "3": "3 months",
+      "6": "6 months",
+      "12": "1 year",
+      "24": "2 years",
+      "120": "Everything available"
+    },
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "syncNow": "Synchronize now",
+    "disconnect": "Disconnect",
+    "disconnectQuestion": "Delete the token? Wallets and transactions stay.",
+    "live": "New movements arrive as they happen, with an hourly check.",
+    "scheduled": "New movements are checked every hour.",
+    "tokenRevoked": "Monobank no longer accepts the token. Connect again with a new one.",
+    "bankBalance": "Balance at the bank: {{amount}}",
+    "creditLimit": "Includes a credit limit of {{amount}}",
+    "syncing": "Synchronizing…",
+    "lastSynced": "Last synchronized {{time}}",
+    "loadingHistory": "Loading older history, reached {{time}}",
+    "archived": "Wallet archived: not synchronized",
+    "accountError": "The last attempt failed. It will be tried again.",
+    "errors": {
+      "token_required": "Enter the token.",
+      "invalid_token": "Monobank did not accept this token.",
+      "rate_limited": "Monobank asks to wait a minute.",
+      "unavailable": "Monobank is not available. Try again later.",
+      "queue_unavailable": "Synchronization is not available right now."
     }
   }
 }

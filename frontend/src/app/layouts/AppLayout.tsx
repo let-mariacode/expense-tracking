@@ -16,6 +16,7 @@ const NAVIGATION = [
   { to: "/analytics", label: "nav.analytics" },
   { to: "/wallets", label: "nav.wallets" },
   { to: "/imports", label: "nav.imports" },
+  { to: "/monobank", label: "nav.monobank" },
   { to: "/categories", label: "nav.categories" },
   { to: "/profile", label: "nav.profile" },
 ] as const;
@@ -50,7 +51,7 @@ export function AppLayout() {
               {t("common.appName")}
             </Link>
 
-            <nav aria-label={t("nav.main")} className="flex gap-4 text-sm">
+            <nav aria-label={t("nav.main")} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {NAVIGATION.map((item) => (
                 <Link
                   key={item.to}

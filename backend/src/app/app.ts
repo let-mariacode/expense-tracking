@@ -21,6 +21,12 @@ import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { categoriesRoutes } from "../modules/categories/categories.routes.js";
 import { createCategoriesService } from "../modules/categories/categories.service.js";
+import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
+import {
+  monobankRoutes,
+  monobankWebhookRoutes,
+} from "../modules/bank-integrations/monobank/routes.js";
+import { createMonobankService } from "../modules/bank-integrations/monobank/service.js";
 import { createRateCache, redisRateStore } from "../modules/currencies/rate-cache.js";
 import { createRatesService } from "../modules/currencies/rates.service.js";
 import { ratesRoutes } from "../modules/currencies/rates.routes.js";
@@ -62,6 +68,10 @@ export interface AppDependencies {
    * uploads are refused with 503: files are never parsed inside the request.
    */
   enqueueImport?: EnqueueImport | undefined;
+  /** Monobank integration; without it its endpoints answer 503. */
+  monobank?: MonobankSetup | undefined;
+  /** Asks the worker to synchronize now. */
+  enqueueMonobankSync?: (() => Promise<void>) | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -161,6 +171,16 @@ export async function buildApp(
       }),
   });
 
+  const monobankService = deps.monobank
+    ? createMonobankService({
+        db: deps.db,
+        ...deps.monobank,
+        enqueueSync: deps.enqueueMonobankSync,
+        logger: app.log,
+        now: deps.now,
+      })
+    : undefined;
+
   await app.register(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
@@ -172,6 +192,11 @@ export async function buildApp(
       await api.register(transactionsRoutes, { transactionsService, ratesService });
       await api.register(analyticsRoutes, { analyticsService });
       await api.register(importsRoutes, { importsService });
+      await api.register(monobankRoutes, {
+        service: monobankService,
+        rateLimited: deps.auth.rateLimit !== false,
+      });
+      await api.register(monobankWebhookRoutes, { service: monobankService });
     },
     { prefix: "/api/v1" },
   );

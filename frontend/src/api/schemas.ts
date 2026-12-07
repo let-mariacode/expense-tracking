@@ -305,6 +305,31 @@ export const importRowsSchema = z.object({
 
 export type ImportRows = z.infer<typeof importRowsSchema>;
 
+/** The Monobank connection (docs/phase-5-monobank.md). The token is never sent back. */
+export const monobankStatusSchema = z.object({
+  available: z.boolean(),
+  connected: z.boolean(),
+  status: z.enum(["active", "invalid_token"]).nullable(),
+  webhook_registered: z.boolean(),
+  accounts: z.array(
+    z.object({
+      wallet_id: z.string(),
+      wallet_name: z.string(),
+      currency: currencyCode,
+      bank_balance: decimalString,
+      credit_limit: decimalString,
+      history_from: z.iso.datetime(),
+      last_synced_at: z.iso.datetime().nullable(),
+      syncing: z.boolean(),
+      loading_history: z.boolean(),
+      archived: z.boolean(),
+      error_code: z.string().nullable(),
+    }),
+  ),
+});
+
+export type MonobankStatus = z.infer<typeof monobankStatusSchema>;
+
 /** Column mapping of the generic format, as the backend takes it. */
 export interface GenericMappingInput {
   header_row: number;

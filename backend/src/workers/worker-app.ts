@@ -9,6 +9,13 @@ import {
   type QueueSettings,
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
+import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
+import {
+  monobankRetentionJob,
+  monobankRetentionSchedule,
+  monobankSyncJob,
+  monobankSyncSchedule,
+} from "../modules/bank-integrations/monobank/jobs.js";
 import {
   importRetentionJob,
   importRetentionSchedule,
@@ -33,6 +40,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   refreshTokenCleanupSchedule,
   syncNbuRatesSchedule,
   importRetentionSchedule,
+  monobankRetentionSchedule,
 ];
 
 export interface WorkerApp {
@@ -44,14 +52,23 @@ export interface WorkerApp {
 
 /** Opens the queues, registers the recurring jobs and starts the workers. */
 export async function startWorkerApp(
-  deps: { db: Database; logger: Logger; now?: () => Date; ratesService?: RatesService },
+  deps: {
+    db: Database;
+    logger: Logger;
+    now?: () => Date;
+    ratesService?: RatesService;
+    monobank?: MonobankSetup | undefined;
+  },
   settings: QueueSettings,
 ): Promise<WorkerApp> {
   const maintenance = createQueue(QUEUES.maintenance, settings);
   const rates = createQueue(QUEUES.rates, settings);
   const imports = createQueue(QUEUES.imports, settings);
 
+  const monobank = createQueue(QUEUES.monobank, settings);
+
   const queues = new Map<QueueName, Queue>([
+    [QUEUES.monobank, monobank],
     [QUEUES.maintenance, maintenance],
     [QUEUES.rates, rates],
     [QUEUES.imports, imports],
@@ -69,7 +86,11 @@ export async function startWorkerApp(
       ...(deps.now ? { now: deps.now } : {}),
     });
 
-  await upsertRecurringJobs(queues, RECURRING_JOBS);
+  // The sync tick runs only when the integration is configured.
+  await upsertRecurringJobs(
+    queues,
+    deps.monobank ? [...RECURRING_JOBS, monobankSyncSchedule] : RECURRING_JOBS,
+  );
 
   const workers = [
     createWorker(
@@ -77,6 +98,7 @@ export async function startWorkerApp(
       [
         refreshTokenCleanupJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
         importRetentionJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
+        monobankRetentionJob({ db: deps.db, now: deps.now }),
       ],
       { ...settings, logger: deps.logger },
     ),
@@ -100,6 +122,25 @@ export async function startWorkerApp(
       { ...settings, logger: deps.logger, concurrency: 2 },
     ),
   ];
+
+  if (deps.monobank) {
+    workers.push(
+      createWorker(
+        QUEUES.monobank,
+        [
+          monobankSyncJob({
+            db: deps.db,
+            ...deps.monobank,
+            now: deps.now,
+            afterImport: async () => {
+              await rates.add(SYNC_NBU_RATES_JOB, {});
+            },
+          }),
+        ],
+        { ...settings, logger: deps.logger },
+      ),
+    );
+  }
 
   return {
     queues,

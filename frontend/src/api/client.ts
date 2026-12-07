@@ -10,6 +10,7 @@ import {
   importDetailSchema,
   importListSchema,
   importRowsSchema,
+  monobankStatusSchema,
   importSchema,
   refreshResponseSchema,
   transactionPageSchema,
@@ -407,6 +408,25 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
       return request(`${resource("imports", id)}/rows?${query}`, { schema: importRowsSchema });
     },
+
+    getMonobank: () => request("/api/v1/integrations/monobank", { schema: monobankStatusSchema }),
+
+    connectMonobank: (token: string, historyMonths: number) =>
+      request("/api/v1/integrations/monobank", {
+        method: "POST",
+        body: { token, history_months: historyMonths },
+        schema: monobankStatusSchema,
+      }),
+
+    syncMonobank: (historyMonths: number) =>
+      request("/api/v1/integrations/monobank/sync", {
+        method: "POST",
+        body: { history_months: historyMonths },
+        schema: monobankStatusSchema,
+      }),
+
+    disconnectMonobank: () =>
+      request("/api/v1/integrations/monobank", { method: "DELETE", schema: noContent }),
 
     getAnalyticsSummary: (params: AnalyticsParams) =>
       request(`/api/v1/analytics/summary?${analyticsQuery(params)}`, {

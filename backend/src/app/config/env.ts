@@ -1,4 +1,16 @@
 import { z } from "zod";
+import { parseTokenKeys } from "../../modules/bank-integrations/monobank/token-cipher.js";
+
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
+const isTokenKeys = (text: string) => {
+  try {
+    return parseTokenKeys(text).size > 0;
+  } catch {
+    return false;
+  }
+};
 
 const envSchema = z
   .object({
@@ -19,6 +31,18 @@ const envSchema = z
     REFRESH_COOKIE_SECURE: z.stringbool().default(true),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+    // See docs/phase-5-monobank.md. "fake" never calls the bank.
+    MONOBANK_MODE: optional(z.enum(["disabled", "fake", "live"])),
+    // "1:<base64 of 32 bytes>[,2:...]". Without it the integration is off.
+    MONOBANK_TOKEN_KEYS: optional(
+      z.string().refine(isTokenKeys, "Expected version:base64 pairs with 32-byte keys"),
+    ),
+    // Public HTTPS address of this API, for webhooks.
+    PUBLIC_BASE_URL: optional(z.url({ protocol: /^https$/ })),
+  })
+  .refine((env) => env.NODE_ENV !== "production" || env.MONOBANK_MODE !== "fake", {
+    path: ["MONOBANK_MODE"],
+    message: "The fake bank cannot be used in production",
   })
   .refine((env) => env.NODE_ENV !== "production" || env.REDIS_URL !== undefined, {
     path: ["REDIS_URL"],
@@ -34,6 +58,13 @@ export interface AppConfig {
   databaseUrl: string;
   redisUrl: string | undefined;
   auth: AuthConfig;
+  monobank: MonobankConfig;
+}
+
+export interface MonobankConfig {
+  mode: "disabled" | "fake" | "live";
+  tokenKeys: string | undefined;
+  publicBaseUrl: string | undefined;
 }
 
 export interface AuthConfig {
@@ -66,6 +97,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     port: env.PORT,
     databaseUrl: env.DATABASE_URL,
     redisUrl: env.REDIS_URL,
+    monobank: {
+      mode: env.MONOBANK_MODE ?? (env.NODE_ENV === "production" ? "disabled" : "fake"),
+      tokenKeys: env.MONOBANK_TOKEN_KEYS,
+      publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/+$/, ""),
+    },
     auth: {
       jwtAccessSecret: env.JWT_ACCESS_SECRET,
       accessTokenTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,

@@ -43,6 +43,13 @@
       "when": 1796368670957,
       "tag": "0005_statement_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796635746481,
+      "tag": "0006_monobank",
+      "breakpoints": true
     }
   ]
 }

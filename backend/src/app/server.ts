@@ -3,6 +3,8 @@ import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js
 import { bullmqConnection, QUEUES } from "../infrastructure/jobs/jobs.js";
 import { createQueue } from "../infrastructure/jobs/runtime.js";
 import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
+import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
+import { MONOBANK_SYNC_JOB } from "../modules/bank-integrations/monobank/jobs.js";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createLogger } from "./logger.js";
@@ -29,11 +31,25 @@ const importQueue = config.redisUrl
   ? createQueue(QUEUES.imports, { connection: bullmqConnection(config.redisUrl) })
   : undefined;
 
+const monobank = createMonobankSetup(config.monobank);
+
+if (!monobank) logger.warn("Monobank integration is off: disabled or no encryption key");
+
+const monobankQueue = config.redisUrl
+  ? createQueue(QUEUES.monobank, { connection: bullmqConnection(config.redisUrl) })
+  : undefined;
+
 const app = await buildApp(
   {
     db: database.db,
     auth: config.auth,
     redis,
+    monobank,
+    enqueueMonobankSync: monobankQueue
+      ? async () => {
+          await monobankQueue.add(MONOBANK_SYNC_JOB, {});
+        }
+      : undefined,
     enqueueImport: importQueue
       ? async (importId) => {
           // The import id as job id: the same import is never queued twice.
@@ -46,6 +62,7 @@ const app = await buildApp(
 
 app.addHook("onClose", async () => {
   await importQueue?.close();
+  await monobankQueue?.close();
   await database.close();
 
   if (redis) await closeRedis(redis);

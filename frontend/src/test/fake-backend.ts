@@ -77,6 +77,55 @@ export function fakeBackend() {
   function money(method: string, url: URL, payload: Record<string, unknown>): Response {
     const [, , , collection, id] = url.pathname.split("/");
 
+    if (collection === "integrations") {
+      const status = () => ({
+        available: state.monobankAvailable,
+        connected: state.monobankConnected,
+        status: state.monobankConnected ? "active" : null,
+        webhook_registered: false,
+        accounts: state.monobankConnected
+          ? [
+              {
+                wallet_id: "wallet-mono",
+                wallet_name: "Monobank black *1234",
+                currency: "UAH",
+                bank_balance: "25400.00",
+                credit_limit: "10000.00",
+                history_from: "2026-12-07T09:00:00.000Z",
+                last_synced_at: state.monobankPolls > 1 ? "2026-12-07T09:01:00.000Z" : null,
+                syncing: state.monobankPolls <= 1,
+                loading_history: false,
+                archived: false,
+                error_code: null,
+              },
+            ]
+          : [],
+      });
+
+      if (method === "GET") {
+        state.monobankPolls += 1;
+
+        return json(200, status());
+      }
+
+      if (method === "DELETE") {
+        state.monobankConnected = false;
+
+        return new Response(null, { status: 204 });
+      }
+
+      if (url.pathname.endsWith("/sync")) return json(202, status());
+
+      if (!String(payload.token).startsWith("fake-")) {
+        return error(400, "invalid_monobank_token", "Refused");
+      }
+
+      state.monobankConnected = true;
+      state.monobankPolls = 0;
+
+      return json(201, status());
+    }
+
     if (url.pathname === "/api/v1/transactions/import" && method === "POST") {
       state.uploads += 1;
 
@@ -312,6 +361,9 @@ export function fakeBackend() {
 
   const state = {
     wallets: [] as Row[],
+    monobankAvailable: true,
+    monobankConnected: false,
+    monobankPolls: 0,
     imports: [] as Row[],
     importRows: {} as Record<string, Record<string, unknown>[]>,
     importRowsPageSize: 100,
@@ -509,7 +561,9 @@ export function fakeBackend() {
           const url = new URL(input, "http://test");
 
           if (
-            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports)\b/.test(url.pathname)
+            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports|integrations)\b/.test(
+              url.pathname,
+            )
           ) {
             return error(404, "not_found", "Route not found");
           }
