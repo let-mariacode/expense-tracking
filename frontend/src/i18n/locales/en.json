@@ -245,7 +245,7 @@
     "formats": {
       "privatbank": "PrivatBank",
       "revolut": "Revolut",
-      "generic": "Other bank (choose the columns)"
+      "generic": "Other bank"
     },
     "formatHints": {
       "privatbank": "The card statement from Privat24 as an Excel file (XLSX), with the table in columns A to I.",
@@ -268,7 +268,8 @@
       "pending": "Waiting to be processed…",
       "processing": "Reading the statement…",
       "completed": "The import is finished.",
-      "failed": "The import failed."
+      "failed": "The import failed.",
+      "label": "Status"
     },
     "counts": {
       "total": "Rows read",
@@ -370,6 +371,47 @@
         "comma": "Comma (12,50)"
       },
       "namesNeedHeader": "Without a header row, columns can only be given as numbers."
+    },
+    "introShort": "CSV or XLSX up to 10 MB. Transactions that already exist are skipped.",
+    "fileEmptyTitle": "Choose or drop a statement file",
+    "fileEmptyHint": "CSV or XLSX, up to 10 MB",
+    "fileNote": "{{size}} · the file is not kept after it has been read",
+    "choose": "Choose a file",
+    "replace": "Replace",
+    "sizeKb": "{{n}} KB",
+    "sizeMb": "{{n}} MB",
+    "resultTitleShort": "Result",
+    "statusShort": {
+      "completed": "Done"
+    },
+    "importAnother": "Import another statement",
+    "toTransactions": "To transactions",
+    "tag": {
+      "error": "Error",
+      "skipped": "Skipped",
+      "duplicate": "Already there"
+    },
+    "rowLabel": "Row {{n}}",
+    "tipsTitle": "Import tips",
+    "tips": {
+      "full": {
+        "title": "Take the statement for a whole month",
+        "text": "It is easier to check the balance, and duplicates in that period are skipped."
+      },
+      "currency": {
+        "title": "The statement currency must match the wallet",
+        "text": "Rows in another currency end up in the errors and are not imported."
+      },
+      "categories": {
+        "title": "Categories are picked automatically",
+        "text": "After the import, check the unrecognised operations in the Categories section."
+      }
+    },
+    "mappingMore": "More options",
+    "placeholders": {
+      "date": "A · Date",
+      "description": "C · Details",
+      "amount": "E · Amount"
     }
   },
   "categories": {

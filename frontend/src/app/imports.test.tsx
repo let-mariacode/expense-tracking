@@ -85,11 +85,11 @@ describe("import page", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Columns of the file")).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Bank format"), "revolut");
+    await user.click(screen.getByRole("radio", { name: "Revolut" }));
 
     expect(screen.getByText(/not been checked against a real statement yet/)).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Bank format"), "generic");
+    await user.click(screen.getByRole("radio", { name: "Other bank" }));
 
     expect(screen.getByText("Columns of the file")).toBeInTheDocument();
   });
@@ -206,8 +206,8 @@ describe("import page", () => {
       .map((row) => row.textContent);
 
     expect(rows).toEqual([
-      "8The date is missing or not valid.",
-      "10The row is in a different currency than the wallet.",
+      "8The date is missing or not valid.Error",
+      "10The row is in a different currency than the wallet.Error",
     ]);
 
     // The server's own wording is never shown.
@@ -309,7 +309,7 @@ describe("import page", () => {
   it("sends the column mapping of the generic format", async () => {
     const user = renderImports();
 
-    await user.selectOptions(await screen.findByLabelText("Bank format"), "generic");
+    await user.click(await screen.findByRole("radio", { name: "Other bank" }));
 
     await chooseFile(user, new File(["a,b"], "bank.csv", { type: "text/csv" }));
 
@@ -376,6 +376,39 @@ describe("import page", () => {
 
     expect(await screen.findByRole("heading", { name: "Import result" })).toBeInTheDocument();
     expect(count("Imported")).toBe("4");
+  });
+
+  it("shows the chosen file with its size, and a way back to the form after an import", async () => {
+    const user = renderImports();
+
+    expect(await screen.findByText("Choose or drop a statement file")).toBeInTheDocument();
+
+    await chooseFile(user, xlsx("november.xlsx", 84 * 1024));
+
+    expect(screen.getByText("november.xlsx")).toBeInTheDocument();
+    expect(
+      screen.getByText("84 KB · the file is not kept after it has been read"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Upload and import" }));
+    await screen.findByText("The import is finished.");
+
+    expect(screen.queryByRole("button", { name: "Upload and import" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "To transactions" })).toHaveAttribute(
+      "href",
+      "/transactions",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Import another statement" }));
+
+    expect(await screen.findByRole("button", { name: "Upload and import" })).toBeInTheDocument();
+  });
+
+  it("lists the import tips", async () => {
+    renderImports();
+
+    expect(await screen.findByRole("heading", { name: "Import tips" })).toBeInTheDocument();
+    expect(screen.getByText("Take the statement for a whole month")).toBeInTheDocument();
   });
 
   it("is available in Ukrainian", async () => {
