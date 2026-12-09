@@ -330,6 +330,13 @@
       "interest": "Interest",
       "gifts_received": "Gifts received",
       "other_income": "Other income"
+    },
+    "rules": {
+      "title": "Merchant rules",
+      "empty": "No rules yet. Change a transaction's category to create one.",
+      "deleteConfirm": "Delete the rule? Transactions keep their categories.",
+      "rerun": "Recategorize all (keeps your manual choices)",
+      "updated": "Transactions changed: {{total}}"
     }
   },
   "transactions": {
@@ -383,6 +390,18 @@
       "counterpart": "The other side of the transfer",
       "choose": "Choose a transaction…",
       "confirm": "Confirm transfer"
+    },
+    "categorySources": {
+      "manual": "Chosen by you",
+      "mcc": "By MCC",
+      "merchant_rule": "By your rule",
+      "llm": "By AI"
+    },
+    "reclassify": "Recategorize",
+    "rule": {
+      "question": "Always use “{{category}}” for “{{merchant}}”?",
+      "apply": "Apply to this merchant",
+      "onlyThis": "Only this one"
     }
   },
   "conversion": {

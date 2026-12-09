@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { categoryName } from "./category-names.ts";
+import { MerchantRules } from "./MerchantRules.tsx";
 import { categoriesQueryKey, categoriesQueryOptions } from "./queries.ts";
 
 export function CategoriesPage() {
@@ -40,6 +41,8 @@ export function CategoriesPage() {
       <h1 className="text-xl font-semibold">{t("categories.title")}</h1>
 
       <NewCategoryForm />
+
+      <MerchantRules categories={categories.data} />
 
       <div className="grid items-start gap-4 sm:grid-cols-2">
         {categoryKindSchema.options.toReversed().map((kind) => (
@@ -162,6 +165,7 @@ function CategoryRow({ category }: { category: Category }) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: categoriesQueryKey }),
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
+        queryClient.invalidateQueries({ queryKey: ["merchant-rules"] }),
       ]),
   });
 

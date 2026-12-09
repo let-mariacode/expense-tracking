@@ -1,6 +1,7 @@
 import type { Database } from "../../infrastructure/database/client.js";
 import { transactions } from "../../infrastructure/database/schema/index.js";
 import { normalizeText } from "../../shared/text/normalize.js";
+import { applyCategoriesById } from "../categorization/apply.js";
 import type { NormalizedTransaction } from "./types.js";
 
 export interface IngestTarget {
@@ -76,9 +77,15 @@ export async function ingestTransactions(
         })),
       )
       .onConflictDoNothing()
-      .returning({ fingerprint: transactions.dedupFingerprint });
+      .returning({ id: transactions.id, fingerprint: transactions.dedupFingerprint });
 
     for (const row of rows) if (row.fingerprint) inserted.add(row.fingerprint);
+
+    // New rows arrive categorized by everything that needs no network.
+    await applyCategoriesById(
+      db,
+      rows.map((row) => row.id),
+    );
   }
 
   // Two items with the same key (the same bank id twice in one file): the first one is the new row.

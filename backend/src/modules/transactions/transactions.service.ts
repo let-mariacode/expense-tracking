@@ -8,6 +8,7 @@ import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { serializeMoney } from "../../shared/money/money.js";
 import { normalizeText } from "../../shared/text/normalize.js";
+import { applyCategories } from "../categorization/apply.js";
 import { createCategoriesRepository } from "../categories/categories.repository.js";
 import { categoryNotFound } from "../categories/categories.service.js";
 import { createWalletsRepository } from "../wallets/wallets.repository.js";
@@ -236,7 +237,9 @@ export function createTransactionsService(deps: { db: Database }) {
           changes: diff(null, row),
         });
 
-        return row;
+        await applyCategories(tx, [row]);
+
+        return (await repo.find(userId, row.id)) as TransactionRow;
       });
     },
 
@@ -331,7 +334,14 @@ export function createTransactionsService(deps: { db: Database }) {
 
         if (Object.keys(values).length === 0) return before;
 
-        const after = await repo.update(userId, id, values);
+        let after = await repo.update(userId, id, values);
+
+        // A new description or direction may mean another category.
+        if (editsSourceData) {
+          await applyCategories(tx, [after]);
+          after = (await repo.find(userId, id)) as TransactionRow;
+        }
+
         const audited = diff(before, after);
 
         if (Object.keys(audited).length > 0) {

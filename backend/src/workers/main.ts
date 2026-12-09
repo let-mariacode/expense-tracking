@@ -5,6 +5,7 @@ import { createLogger } from "../app/logger.js";
 import { createDatabase } from "../infrastructure/database/client.js";
 import { bullmqConnection } from "../infrastructure/jobs/jobs.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
+import { createClassifier } from "../modules/categorization/config.js";
 import { startWorkerApp } from "./worker-app.js";
 
 try {
@@ -24,7 +25,12 @@ if (!config.redisUrl) {
 const database = createDatabase(config.databaseUrl);
 
 const app = await startWorkerApp(
-  { db: database.db, logger, monobank: createMonobankSetup(config.monobank) },
+  {
+    db: database.db,
+    logger,
+    monobank: createMonobankSetup(config.monobank),
+    classifier: createClassifier(config.llm),
+  },
   { connection: bullmqConnection(config.redisUrl) },
 );
 

@@ -37,12 +37,24 @@ const envSchema = z
     MONOBANK_TOKEN_KEYS: optional(
       z.string().refine(isTokenKeys, "Expected version:base64 pairs with 32-byte keys"),
     ),
+    // See docs/phase-6-categorization.md. Without a key the model layer is off.
+    LLM_MODE: optional(z.enum(["disabled", "fake", "gemini"])),
+    GEMINI_API_KEY: optional(z.string().min(1)),
+    GEMINI_MODEL: optional(z.string().regex(/^[a-z0-9.-]+$/)),
     // Public HTTPS address of this API, for webhooks.
     PUBLIC_BASE_URL: optional(z.url({ protocol: /^https$/ })),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.MONOBANK_MODE !== "fake", {
     path: ["MONOBANK_MODE"],
     message: "The fake bank cannot be used in production",
+  })
+  .refine((env) => env.NODE_ENV !== "production" || env.LLM_MODE !== "fake", {
+    path: ["LLM_MODE"],
+    message: "The fake classifier cannot be used in production",
+  })
+  .refine((env) => env.LLM_MODE !== "gemini" || env.GEMINI_API_KEY !== undefined, {
+    path: ["GEMINI_API_KEY"],
+    message: "Required when LLM_MODE is gemini",
   })
   .refine((env) => env.NODE_ENV !== "production" || env.REDIS_URL !== undefined, {
     path: ["REDIS_URL"],
@@ -59,6 +71,13 @@ export interface AppConfig {
   redisUrl: string | undefined;
   auth: AuthConfig;
   monobank: MonobankConfig;
+  llm: LlmConfig;
+}
+
+export interface LlmConfig {
+  mode: "disabled" | "fake" | "gemini";
+  apiKey: string | undefined;
+  model: string | undefined;
 }
 
 export interface MonobankConfig {
@@ -101,6 +120,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       mode: env.MONOBANK_MODE ?? (env.NODE_ENV === "production" ? "disabled" : "fake"),
       tokenKeys: env.MONOBANK_TOKEN_KEYS,
       publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/+$/, ""),
+    },
+    llm: {
+      mode: env.LLM_MODE ?? (env.GEMINI_API_KEY ? "gemini" : "disabled"),
+      apiKey: env.GEMINI_API_KEY,
+      model: env.GEMINI_MODEL,
     },
     auth: {
       jwtAccessSecret: env.JWT_ACCESS_SECRET,

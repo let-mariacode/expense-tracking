@@ -259,6 +259,25 @@ export function fakeBackend() {
       });
     }
 
+    if (collection === "merchant-rules" && method === "GET") {
+      return json(200, { rules: state.merchantRules });
+    }
+
+    if (collection === "transactions" && url.pathname.endsWith("/merchant-rule")) {
+      const row = state.transactions.find((t) => t.id === id);
+
+      const rule = {
+        id: `rule-${(nextId += 1)}`,
+        merchant_key: row?.merchant_key,
+        kind: "expense",
+        category_id: row?.category_id,
+      };
+
+      state.merchantRules.push(rule);
+
+      return json(200, { rule, updated_count: 0 });
+    }
+
     if (collection === "transactions" && url.pathname.endsWith("/transfer")) {
       const row = state.transactions.find((t) => t.id === id);
 
@@ -361,6 +380,7 @@ export function fakeBackend() {
 
   const state = {
     wallets: [] as Row[],
+    merchantRules: [] as Record<string, unknown>[],
     monobankAvailable: true,
     monobankConnected: false,
     monobankPolls: 0,
@@ -561,7 +581,7 @@ export function fakeBackend() {
           const url = new URL(input, "http://test");
 
           if (
-            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports|integrations)\b/.test(
+            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports|integrations|merchant-rules)\b/.test(
               url.pathname,
             )
           ) {

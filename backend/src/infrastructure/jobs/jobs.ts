@@ -29,6 +29,8 @@ export const QUEUES = {
   imports: "statement-import",
   /** Bank synchronization: paced by the provider's rate limit. */
   monobank: "monobank-sync",
+  /** Automatic categorization: may wait on a language model. */
+  categorization: "categorization",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

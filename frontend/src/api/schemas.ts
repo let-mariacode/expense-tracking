@@ -132,12 +132,33 @@ export const transactionSchema = z.object({
   description: z.string(),
   merchant_name: z.string().nullable(),
   category_id: z.string().nullable(),
+  /** Which layer chose the category. */
+  category_source: z.enum(["manual", "mcc", "merchant_rule", "llm"]).nullable().default(null),
+  merchant_key: z.string().nullable().default(null),
   /** The other side of an internal transfer between the user's wallets. */
   transfer_transaction_id: z.string().nullable().default(null),
   converted: historicalConversionSchema.optional(),
 });
 
 export type Transaction = z.infer<typeof transactionSchema>;
+
+export const merchantRuleSchema = z.object({
+  id: z.string(),
+  merchant_key: z.string(),
+  kind: z.enum(["income", "expense"]),
+  category_id: z.string(),
+});
+
+export type MerchantRule = z.infer<typeof merchantRuleSchema>;
+
+export const merchantRuleListSchema = z.object({ rules: z.array(merchantRuleSchema) });
+
+export const ruleCreatedSchema = z.object({
+  rule: merchantRuleSchema,
+  updated_count: z.number(),
+});
+
+export const reclassifiedSchema = z.object({ updated_count: z.number() });
 
 export const transactionPageSchema = z.object({
   transactions: z.array(transactionSchema),

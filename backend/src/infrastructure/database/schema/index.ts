@@ -6,3 +6,4 @@ export * from "./transactions.js";
 export * from "./exchange-rates.js";
 export * from "./imports.js";
 export * from "./monobank.js";
+export * from "./categorization.js";

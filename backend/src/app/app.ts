@@ -19,6 +19,8 @@ import { analyticsRoutes } from "../modules/analytics/analytics.routes.js";
 import { createAnalyticsService } from "../modules/analytics/analytics.service.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
+import { categorizationRoutes } from "../modules/categorization/routes.js";
+import { createCategorizationService } from "../modules/categorization/service.js";
 import { categoriesRoutes } from "../modules/categories/categories.routes.js";
 import { createCategoriesService } from "../modules/categories/categories.service.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
@@ -72,6 +74,8 @@ export interface AppDependencies {
   monobank?: MonobankSetup | undefined;
   /** Asks the worker to synchronize now. */
   enqueueMonobankSync?: (() => Promise<void>) | undefined;
+  /** Asks the worker to categorize now. */
+  enqueueCategorization?: (() => Promise<void>) | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -151,6 +155,11 @@ export async function buildApp(
   const categoriesService = createCategoriesService({ db: deps.db });
   const transactionsService = createTransactionsService({ db: deps.db });
 
+  const categorizationService = createCategorizationService({
+    db: deps.db,
+    enqueue: deps.enqueueCategorization,
+  });
+
   const ratesService = createRatesService({
     db: deps.db,
     historical: deps.rateProviders?.historical ?? createNbuProvider(),
@@ -190,6 +199,7 @@ export async function buildApp(
       await api.register(walletsRoutes, { walletsService, ratesService });
       await api.register(categoriesRoutes, { categoriesService });
       await api.register(transactionsRoutes, { transactionsService, ratesService });
+      await api.register(categorizationRoutes, { service: categorizationService });
       await api.register(analyticsRoutes, { analyticsService });
       await api.register(importsRoutes, { importsService });
       await api.register(monobankRoutes, {

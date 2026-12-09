@@ -77,6 +77,10 @@ export const transactionResponseSchema = z.object({
   description: z.string(),
   merchant_name: z.string().nullable(),
   mcc: z.string().nullable(),
+  merchant_key: z
+    .string()
+    .nullable()
+    .describe("What merchant rules match on; empty or null when there is no merchant"),
   category_id: z.uuid().nullable(),
   category_source: z.enum(CATEGORY_SOURCES).nullable(),
   transfer_transaction_id: z
@@ -109,6 +113,7 @@ export function toTransactionResponse(row: TransactionRow): TransactionResponse 
     description: row.description,
     merchant_name: row.merchantName,
     mcc: row.mcc,
+    merchant_key: row.merchantKey,
     category_id: row.categoryId,
     category_source: row.categorySource,
     transfer_transaction_id: row.transferTransactionId,

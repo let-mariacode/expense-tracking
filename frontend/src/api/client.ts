@@ -14,6 +14,9 @@ import {
   importSchema,
   refreshResponseSchema,
   transactionPageSchema,
+  merchantRuleListSchema,
+  reclassifiedSchema,
+  ruleCreatedSchema,
   transactionSchema,
   transferResponseSchema,
   userSchema,
@@ -350,6 +353,32 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     deleteTransaction: (id: string) =>
       request(resource("transactions", id), { method: "DELETE", schema: noContent }),
+
+    getMerchantRules: async () =>
+      (await request("/api/v1/merchant-rules", { schema: merchantRuleListSchema })).rules,
+
+    deleteMerchantRule: (id: string) =>
+      request(resource("merchant-rules", id), { method: "DELETE", schema: noContent }),
+
+    /** "Always use this transaction's category for its merchant". */
+    createMerchantRule: (transactionId: string) =>
+      request(`${resource("transactions", transactionId)}/merchant-rule`, {
+        method: "PUT",
+        schema: ruleCreatedSchema,
+      }),
+
+    reclassifyTransaction: (id: string) =>
+      request(`${resource("transactions", id)}/reclassify`, {
+        method: "POST",
+        schema: transactionSchema,
+      }),
+
+    reclassifyAll: () =>
+      request("/api/v1/transactions/reclassify", {
+        method: "POST",
+        body: {},
+        schema: reclassifiedSchema,
+      }),
 
     /** Marks two of the user's transactions as the two sides of an internal transfer. */
     markTransfer: (id: string, counterpartId: string) =>

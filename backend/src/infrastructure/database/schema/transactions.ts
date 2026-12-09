@@ -61,6 +61,12 @@ export const transactions = pgTable(
     normalizedDescription: text("normalized_description").notNull().default(""),
     merchantName: text("merchant_name"),
     mcc: char("mcc", { length: 4 }),
+    /**
+     * The description cleaned of card numbers, ids and cities, used to
+     * recognise a merchant. Null until categorization has looked at the row,
+     * empty when the description names no merchant.
+     */
+    merchantKey: text("merchant_key"),
     providerTransactionId: text("provider_transaction_id"),
     /** Set by the ingest pipeline (Phase 4); manual rows have none. */
     dedupFingerprint: char("dedup_fingerprint", { length: 64 }),
@@ -103,6 +109,11 @@ export const transactions = pgTable(
     index("transactions_rate_unresolved_idx")
       .on(t.occurredAt)
       .where(sql`${t.rateId} IS NULL`),
+    index("transactions_user_merchant_idx").on(t.userId, t.merchantKey),
+    // Rows categorization has not looked at yet.
+    index("transactions_uncategorized_pending_idx")
+      .on(t.createdAt)
+      .where(sql`${t.merchantKey} IS NULL`),
     // A transaction is the other side of at most one transfer.
     uniqueIndex("transactions_transfer_unique")
       .on(t.transferTransactionId)

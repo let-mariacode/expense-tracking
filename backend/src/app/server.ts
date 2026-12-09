@@ -2,6 +2,7 @@ import { createDatabase } from "../infrastructure/database/client.js";
 import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
 import { bullmqConnection, QUEUES } from "../infrastructure/jobs/jobs.js";
 import { createQueue } from "../infrastructure/jobs/runtime.js";
+import { CATEGORIZE_JOB } from "../modules/categorization/job.js";
 import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { MONOBANK_SYNC_JOB } from "../modules/bank-integrations/monobank/jobs.js";
@@ -39,6 +40,10 @@ const monobankQueue = config.redisUrl
   ? createQueue(QUEUES.monobank, { connection: bullmqConnection(config.redisUrl) })
   : undefined;
 
+const categorizationQueue = config.redisUrl
+  ? createQueue(QUEUES.categorization, { connection: bullmqConnection(config.redisUrl) })
+  : undefined;
+
 const app = await buildApp(
   {
     db: database.db,
@@ -48,6 +53,11 @@ const app = await buildApp(
     enqueueMonobankSync: monobankQueue
       ? async () => {
           await monobankQueue.add(MONOBANK_SYNC_JOB, {});
+        }
+      : undefined,
+    enqueueCategorization: categorizationQueue
+      ? async () => {
+          await categorizationQueue.add(CATEGORIZE_JOB, {});
         }
       : undefined,
     enqueueImport: importQueue
@@ -63,6 +73,7 @@ const app = await buildApp(
 app.addHook("onClose", async () => {
   await importQueue?.close();
   await monobankQueue?.close();
+  await categorizationQueue?.close();
   await database.close();
 
   if (redis) await closeRedis(redis);

@@ -10,6 +10,12 @@ import {
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
+import type { CategoryClassifier } from "../modules/categorization/classifier.js";
+import {
+  CATEGORIZE_JOB,
+  categorizeJob,
+  categorizeSchedule,
+} from "../modules/categorization/job.js";
 import {
   monobankRetentionJob,
   monobankRetentionSchedule,
@@ -41,6 +47,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   syncNbuRatesSchedule,
   importRetentionSchedule,
   monobankRetentionSchedule,
+  categorizeSchedule,
 ];
 
 export interface WorkerApp {
@@ -58,6 +65,8 @@ export async function startWorkerApp(
     now?: () => Date;
     ratesService?: RatesService;
     monobank?: MonobankSetup | undefined;
+    /** The model layer of categorization; without it only the local layers run. */
+    classifier?: CategoryClassifier | undefined;
   },
   settings: QueueSettings,
 ): Promise<WorkerApp> {
@@ -67,7 +76,10 @@ export async function startWorkerApp(
 
   const monobank = createQueue(QUEUES.monobank, settings);
 
+  const categorization = createQueue(QUEUES.categorization, settings);
+
   const queues = new Map<QueueName, Queue>([
+    [QUEUES.categorization, categorization],
     [QUEUES.monobank, monobank],
     [QUEUES.maintenance, maintenance],
     [QUEUES.rates, rates],
@@ -116,12 +128,22 @@ export async function startWorkerApp(
           // instead of waiting for the next hourly one.
           afterImport: async () => {
             await rates.add(SYNC_NBU_RATES_JOB, {});
+            await categorization.add(CATEGORIZE_JOB, {});
           },
         }),
       ],
       { ...settings, logger: deps.logger, concurrency: 2 },
     ),
   ];
+
+  // After the others: tests rely on the maintenance worker being first.
+  workers.push(
+    createWorker(
+      QUEUES.categorization,
+      [categorizeJob({ db: deps.db, classifier: deps.classifier })],
+      { ...settings, logger: deps.logger },
+    ),
+  );
 
   if (deps.monobank) {
     workers.push(

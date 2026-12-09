@@ -8,6 +8,8 @@ import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { CategoryOptions } from "@/features/categories/CategoryOptions.tsx";
+import { categoryName } from "@/features/categories/category-names.ts";
+import { merchantRulesQueryKey } from "@/features/categories/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
@@ -30,10 +32,45 @@ export function TransactionRow({
   const [editing, setEditing] = useState(false);
   const [pickingTransfer, setPickingTransfer] = useState(false);
 
+  /** The category just chosen by hand, while asking whether to make it a rule. */
+  const [offered, setOffered] = useState<Category>();
+
   const recategorize = useMutation({
     mutationFn: (categoryId: string | null) =>
       api.updateTransaction(transaction.id, { category_id: categoryId }),
-    onSuccess: () => invalidateMoney(queryClient),
+
+    onSuccess: (updated, categoryId) => {
+      const kind = transaction.settlement_amount.startsWith("-") ? "expense" : "income";
+      const category = categories.find((c) => c.id === categoryId && c.kind === kind);
+
+      // A rule is only ever created when the user says so.
+      setOffered(updated.merchant_key ? category : undefined);
+
+      return invalidateMoney(queryClient);
+    },
+  });
+
+  const makeRule = useMutation({
+    mutationFn: () => api.createMerchantRule(transaction.id),
+
+    onSuccess: () => {
+      setOffered(undefined);
+
+      return Promise.all([
+        invalidateMoney(queryClient),
+        queryClient.invalidateQueries({ queryKey: merchantRulesQueryKey }),
+      ]);
+    },
+  });
+
+  const reclassify = useMutation({
+    mutationFn: () => api.reclassifyTransaction(transaction.id),
+
+    onSuccess: () => {
+      setOffered(undefined);
+
+      return invalidateMoney(queryClient);
+    },
   });
 
   const remove = useMutation({
@@ -48,7 +85,8 @@ export function TransactionRow({
 
   const wallet = wallets.find((candidate) => candidate.id === transaction.wallet_id);
   const title = transaction.description.trim() || t("transactions.noDescription");
-  const failure = recategorize.error ?? remove.error ?? unmark.error;
+  const failure =
+    recategorize.error ?? makeRule.error ?? reclassify.error ?? remove.error ?? unmark.error;
   const isTransfer = transaction.transfer_transaction_id !== null;
 
   const money = (amount: string, currency: string) =>
@@ -130,6 +168,23 @@ export function TransactionRow({
           />
         </NativeSelect>
 
+        {transaction.category_id && transaction.category_source ? (
+          <span className="text-xs text-muted-foreground">
+            {t(`transactions.categorySources.${transaction.category_source}`)}
+          </span>
+        ) : null}
+
+        {transaction.merchant_key ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={reclassify.isPending}
+            onClick={() => reclassify.mutate()}
+          >
+            {t("transactions.reclassify")}
+          </Button>
+        ) : null}
+
         {transaction.source === "manual" ? (
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
             {t("common.edit")}
@@ -158,6 +213,25 @@ export function TransactionRow({
           onConfirm={() => remove.mutate()}
         />
       </div>
+
+      {offered ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p>
+            {t("transactions.rule.question", {
+              category: categoryName(offered, t),
+              merchant: transaction.merchant_key,
+            })}
+          </p>
+
+          <Button size="sm" disabled={makeRule.isPending} onClick={() => makeRule.mutate()}>
+            {t("transactions.rule.apply")}
+          </Button>
+
+          <Button variant="outline" size="sm" onClick={() => setOffered(undefined)}>
+            {t("transactions.rule.onlyThis")}
+          </Button>
+        </div>
+      ) : null}
 
       {pickingTransfer && !isTransfer ? (
         <TransferPicker
