@@ -254,22 +254,23 @@ describe("categories", () => {
   it("adds, rejects a duplicate and deletes an own category", async () => {
     const user = renderApp("/categories");
 
-    expect(await screen.findByText("Groceries")).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText("Name"), "Pets");
+    await user.click(await screen.findByRole("button", { name: "+ New category" }));
+    await user.type(await screen.findByLabelText("Name"), "Pets");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(await screen.findByText("Pets")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pets" })).toBeInTheDocument();
     expect(sentBody("POST", "/api/v1/categories")).toEqual({ name: "Pets", kind: "expense" });
 
-    await user.type(screen.getByLabelText("Name"), "Pets");
+    await user.click(screen.getByRole("button", { name: "+ New category" }));
+    await user.type(await screen.findByLabelText("Name"), "Pets");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Delete category" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(screen.queryByText("Pets")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Pets" })).toBeNull());
   });
 });

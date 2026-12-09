@@ -246,6 +246,15 @@ export function fakeBackend() {
         return json(201, category);
       }
 
+      if (method === "PATCH") {
+        categories = categories.map((c) => (c.id === id ? { ...c, name: payload.name } : c));
+
+        return json(
+          200,
+          categories.find((c) => c.id === id),
+        );
+      }
+
       if (method === "DELETE") {
         categories = categories.filter((c) => c.id !== id);
 
@@ -270,6 +279,12 @@ export function fakeBackend() {
 
     if (collection === "merchant-rules" && method === "GET") {
       return json(200, { rules: state.merchantRules });
+    }
+
+    if (collection === "merchant-rules" && method === "DELETE") {
+      state.merchantRules = state.merchantRules.filter((rule) => rule.id !== id);
+
+      return new Response(null, { status: 204 });
     }
 
     if (collection === "transactions" && url.pathname.endsWith("/merchant-rule")) {

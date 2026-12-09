@@ -459,10 +459,80 @@
     },
     "rules": {
       "title": "Merchant rules",
-      "empty": "No rules yet. Change a transaction's category to create one.",
+      "empty": "No rules yet. The category is decided by the MCC code or the model.",
       "deleteConfirm": "Delete the rule? Transactions keep their categories.",
       "rerun": "Recategorize all (keeps your manual choices)",
       "updated": "Transactions changed: {{total}}"
+    },
+    "subtitle": "New transactions get a category automatically. Your own choice is never overwritten.",
+    "colCategory": "Category",
+    "colRules": "Rules",
+    "origin": {
+      "system": "Built-in",
+      "own": "Mine"
+    },
+    "transactions_one": "{{count}} transaction",
+    "transactions_other": "{{count}} transactions",
+    "transactions_few": "{{count}} transactions",
+    "transactions_many": "{{count}} transactions",
+    "rulesCount_one": "{{count}} rule",
+    "rulesCount_other": "{{count}} rules",
+    "rulesCount_few": "{{count}} rules",
+    "rulesCount_many": "{{count}} rules",
+    "withoutRules": "no rules",
+    "listLabel": "Categories",
+    "back": "Back to categories",
+    "spendShare": "{{count}} · {{percent}}% of expenses",
+    "incomeShare": "{{count}} · {{percent}}% of income",
+    "detail": {
+      "rulesTitle": "Merchant rules",
+      "noRules": "No rules yet. The category is decided by the MCC code or the model.",
+      "note": "Deleting a rule does not change categories that are already assigned.",
+      "deleteRule": "Delete rule",
+      "deleteRuleTitle": "Delete the rule?",
+      "expense": "expenses",
+      "income": "income",
+      "rename": "Rename",
+      "delete": "Delete category",
+      "deleteTitle": "Delete the category?",
+      "deleteDescription": "Its transactions will stay, without a category."
+    },
+    "dialog": {
+      "title": "New category"
+    },
+    "guide": {
+      "title": "How a category is chosen",
+      "manual": {
+        "title": "Your own choice",
+        "text": "Never overwritten"
+      },
+      "rule": {
+        "title": "Merchant rule",
+        "text": "Your rules, the highest priority after your own choice"
+      },
+      "mcc": {
+        "title": "MCC code",
+        "text": "Expenses only, from the list of known codes"
+      },
+      "cache": {
+        "title": "Saved model answer",
+        "text": "For merchants that were already classified"
+      },
+      "model": {
+        "title": "Gemini model",
+        "text": "In the background after an import, without amounts or dates"
+      }
+    },
+    "example": {
+      "label": "Example prompt after a category change",
+      "question": "Always use “Groceries” for “Silpo”?",
+      "always": "Yes, always",
+      "once": "Just this time",
+      "onceShort": "Just once"
+    },
+    "empty": {
+      "title": "No categories yet",
+      "text": "Create your first category to sort your spending."
     }
   },
   "transactions": {
