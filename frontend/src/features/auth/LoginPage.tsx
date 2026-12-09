@@ -1,16 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { getRouteApi, Link, useRouter } from "@tanstack/react-router";
+import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/app/api-context.ts";
 import { safeRedirect } from "@/app/session.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
-import { AuthCard, FieldError } from "./AuthCard.tsx";
+import { AuthField, AuthHeader, AuthLayout, AuthLink, AuthSwitch } from "./AuthCard.tsx";
 import { meQueryKey } from "./queries.ts";
 import { issuesByField, loginFormSchema } from "./validation.ts";
 
@@ -52,54 +50,50 @@ export function LoginPage() {
     login.mutate(parsed.data);
   }
 
+  const message = (key: TranslationKey | undefined) => (key ? t(key) : undefined);
+
   return (
-    <AuthCard title={t("auth.login.title")} description={t("auth.login.description")}>
-      <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+    <AuthLayout>
+      <AuthHeader title={t("auth.login.title")} description={t("auth.login.description")} />
+
+      <form className="flex flex-col gap-4.5" onSubmit={onSubmit} noValidate>
         {login.isError ? (
           <Alert variant="destructive">
             <AlertDescription>{t(errorMessageKey(login.error))}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="login-email">{t("auth.email")}</Label>
-          <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={errors.email ? true : undefined}
-            aria-describedby={errors.email ? "login-email-error" : undefined}
-          />
-          <FieldError id="login-email-error" messageKey={errors.email} />
-        </div>
+        <AuthField
+          id="login-email"
+          label={t("auth.email")}
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          error={message(errors.email)}
+        />
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="login-password">{t("auth.password")}</Label>
-          <Input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={errors.password ? "login-password-error" : undefined}
-          />
-          <FieldError id="login-password-error" messageKey={errors.password} />
-        </div>
+        <AuthField
+          id="login-password"
+          label={t("auth.password")}
+          aside={<AuthLink to="/forgot-password">{t("auth.login.forgot")}</AuthLink>}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={message(errors.password)}
+        />
 
-        <Button type="submit" disabled={login.isPending}>
+        <Button type="submit" size="lg" className="h-13 font-extrabold" disabled={login.isPending}>
           {login.isPending ? t("auth.login.submitting") : t("auth.login.submit")}
         </Button>
 
-        <p className="text-center text-sm text-muted-foreground">
-          {t("auth.login.noAccount")}{" "}
-          <Link to="/register" className="font-medium text-foreground underline underline-offset-4">
-            {t("auth.login.createAccount")}
-          </Link>
-        </p>
+        <AuthSwitch
+          text={t("auth.login.noAccount")}
+          to="/register"
+          label={t("auth.login.createAccount")}
+        />
       </form>
-    </AuthCard>
+    </AuthLayout>
   );
 }

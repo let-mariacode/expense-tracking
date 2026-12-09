@@ -42,21 +42,38 @@
     "password": "Password",
     "login": {
       "title": "Log in",
-      "description": "Track spending across all your wallets.",
+      "description": "Good to see you again.",
       "submit": "Log in",
       "submitting": "Logging in…",
       "noAccount": "No account yet?",
-      "createAccount": "Create one"
+      "createAccount": "Sign up",
+      "forgot": "Forgot password?"
     },
     "register": {
       "title": "Create an account",
-      "description": "Totals are shown in your base currency.",
-      "passwordHint": "8 to 128 characters.",
+      "description": "A few seconds and you can add your first transactions.",
+      "passwordHint": "At least 8 characters.",
       "baseCurrency": "Base currency",
       "submit": "Create account",
       "submitting": "Creating account…",
-      "haveAccount": "Already registered?",
-      "logIn": "Log in"
+      "haveAccount": "Already have an account?",
+      "logIn": "Log in",
+      "confirmPassword": "Repeat password"
+    },
+    "reset": {
+      "title": "Reset password",
+      "description": "Enter your email and we will send a link to set a new password.",
+      "submit": "Send link",
+      "remember": "Remembered your password?",
+      "back": "Back to log in",
+      "notice": "If this address is registered, we have sent a password reset link to it."
+    },
+    "promo": {
+      "headline": "All your money in one place",
+      "point1": "Wallets in hryvnia, dollars and euros with the NBU rate",
+      "point2": "Automatic import from Monobank and bank statements",
+      "point3": "Categories that assign themselves, and clear analytics",
+      "footer": "Your data is encrypted and belongs only to you."
     }
   },
   "validation": {
@@ -74,7 +91,8 @@
     "balanceInvalid": "Enter a valid balance, for example 1500.50 or -200",
     "walletRequired": "Choose a wallet",
     "dateInvalid": "Enter a valid date and time",
-    "timezoneInvalid": "Choose a time zone from the list"
+    "timezoneInvalid": "Choose a time zone from the list",
+    "passwordMismatch": "Passwords do not match"
   },
   "profile": {
     "title": "Profile",
@@ -555,5 +573,38 @@
     "themeDark": "Dark theme",
     "themeLight": "Light theme",
     "profileCard": "Profile and settings"
+  },
+  "onboarding": {
+    "back": "Back",
+    "next": "Next",
+    "finish": "Go to the app",
+    "wallet": {
+      "title": "Create your first wallet",
+      "description": "A wallet is a card, cash or an account. You can add others later.",
+      "name": "Name",
+      "namePlaceholder": "Main card",
+      "currency": "Currency",
+      "balance": "Current balance"
+    },
+    "methods": {
+      "title": "How will you add transactions?",
+      "description": "Pick several ways or skip this step.",
+      "monobank": {
+        "title": "Monobank",
+        "description": "Transactions are pulled in automatically, 12 months of history."
+      },
+      "imports": {
+        "title": "Statement import",
+        "description": "Upload a CSV or XLSX from your bank, duplicates are skipped."
+      },
+      "manual": {
+        "title": "Manually",
+        "description": "Add expenses and income yourself, the category is picked automatically."
+      }
+    },
+    "done": {
+      "title": "All set",
+      "text": "Wallet “{{name}}” has been created. Add your first transaction and analytics will appear here."
+    }
   }
 }

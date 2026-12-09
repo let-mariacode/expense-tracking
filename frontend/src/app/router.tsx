@@ -11,7 +11,12 @@ import {
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import type { ApiClient } from "../api/client.ts";
+import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage.tsx";
 import { LoginPage } from "../features/auth/LoginPage.tsx";
+import { meQueryOptions } from "../features/auth/queries.ts";
+import { isOnboardingDone } from "../features/onboarding/onboarding-flag.ts";
+import { OnboardingPage } from "../features/onboarding/OnboardingPage.tsx";
+import { walletsQueryOptions } from "../features/wallets/queries.ts";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
@@ -51,11 +56,44 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  beforeLoad: redirectToApp,
+  component: ForgotPasswordPage,
+});
+
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
   beforeLoad: redirectToApp,
   component: RegisterPage,
+});
+
+/**
+ * First-run welcome flow, outside the app layout. Signed-in only; a user who
+ * finished it, or already has a wallet, goes straight to the app.
+ */
+const welcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/welcome",
+  beforeLoad: async ({ context, location }) => {
+    if (!(await context.session.isAuthenticated())) {
+      throw redirect({ to: "/login", search: { redirect: location.href } });
+    }
+
+    const me = await context.queryClient.ensureQueryData(meQueryOptions(context.api));
+
+    if (isOnboardingDone(me.id)) throw redirect({ to: "/transactions" });
+
+    const wallets = await context.queryClient.fetchQuery({
+      ...walletsQueryOptions(context.api),
+      staleTime: 0,
+    });
+
+    if (wallets.length > 0) throw redirect({ to: "/transactions" });
+  },
+  component: OnboardingPage,
 });
 
 const appRoute = createRoute({
@@ -122,6 +160,8 @@ const categoriesRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
+  forgotPasswordRoute,
+  welcomeRoute,
   appRoute.addChildren([
     indexRoute,
     transactionsRoute,

@@ -52,6 +52,7 @@
   --radius-card: var(--radius-card);
   --radius-panel: var(--radius-panel);
   --background-image-gradient-accent: var(--gradient-accent);
+  --background-image-gradient-promo: var(--gradient-promo);
 
   /* Sizes from the mockup, as names so components never need arbitrary values. */
   --radius-5: 5px;
@@ -77,6 +78,14 @@
   --text-20: 20px;
   --text-18: 18px;
   --text-22: 22px;
+  --text-26: 26px;
+  --text-40: 40px;
+
+  --tracking-display: -0.03em;
+
+  --leading-display: 1.1;
+  --leading-copy: 1.55;
+  --leading-note: 1.45;
 
   --color-on-gradient: var(--on-gradient);
   --color-border-strong: var(--border-strong);

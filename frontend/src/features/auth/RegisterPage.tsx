@@ -1,16 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/app/api-context.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
-import { AuthCard, FieldError } from "./AuthCard.tsx";
+import { AuthField, AuthHeader, AuthLayout, AuthSwitch, FieldError } from "./AuthCard.tsx";
 import { meQueryKey } from "./queries.ts";
 import { issuesByField, registerFormSchema } from "./validation.ts";
 
@@ -25,6 +23,7 @@ export function RegisterPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [baseCurrency, setBaseCurrency] = useState(DEFAULT_BASE_CURRENCY);
   const [errors, setErrors] = useState<Record<string, TranslationKey>>({});
 
@@ -35,7 +34,7 @@ export function RegisterPage() {
     onSuccess: async (user) => {
       queryClient.setQueryData(meQueryKey, user);
 
-      await router.navigate({ to: "/transactions" });
+      await router.navigate({ to: "/welcome" });
     },
 
     onError: (error) => setErrors(fieldErrorKeys(error)),
@@ -50,8 +49,13 @@ export function RegisterPage() {
       base_currency: baseCurrency,
     });
 
-    if (!parsed.success) {
-      setErrors(issuesByField(parsed.error));
+    const found: Record<string, TranslationKey> = parsed.success ? {} : issuesByField(parsed.error);
+
+    // Checked here only; the backend never sees the repeated password.
+    if (password !== confirm) found["confirm"] = "validation.passwordMismatch";
+
+    if (!parsed.success || Object.keys(found).length > 0) {
+      setErrors(found);
 
       return;
     }
@@ -63,50 +67,58 @@ export function RegisterPage() {
   // Field-level messages are shown next to the fields; the banner covers the rest.
   const showBanner = register.isError && Object.keys(fieldErrorKeys(register.error)).length === 0;
 
+  const message = (key: TranslationKey | undefined) => (key ? t(key) : undefined);
+
   return (
-    <AuthCard title={t("auth.register.title")} description={t("auth.register.description")}>
-      <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+    <AuthLayout>
+      <AuthHeader title={t("auth.register.title")} description={t("auth.register.description")} />
+
+      <form className="flex flex-col gap-4.5" onSubmit={onSubmit} noValidate>
         {showBanner ? (
           <Alert variant="destructive">
             <AlertDescription>{t(errorMessageKey(register.error))}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="register-email">{t("auth.email")}</Label>
-          <Input
-            id="register-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={errors.email ? true : undefined}
-            aria-describedby={errors.email ? "register-email-error" : undefined}
-          />
-          <FieldError id="register-email-error" messageKey={errors.email} />
-        </div>
+        <AuthField
+          id="register-email"
+          label={t("auth.email")}
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          error={message(errors.email)}
+        />
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="register-password">{t("auth.password")}</Label>
-          <Input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={
-              errors.password ? "register-password-error" : "register-password-hint"
-            }
-          />
-          <p id="register-password-hint" className="text-xs text-muted-foreground">
-            {t("auth.register.passwordHint")}
-          </p>
-          <FieldError id="register-password-error" messageKey={errors.password} />
-        </div>
+        <AuthField
+          id="register-password"
+          label={t("auth.password")}
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          hint={t("auth.register.passwordHint")}
+          error={message(errors.password)}
+        />
 
+        <AuthField
+          id="register-confirm"
+          label={t("auth.register.confirmPassword")}
+          type="password"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+          error={message(errors["confirm"])}
+        />
+
+        {/* Not in the mockup, but the API needs a base currency: kept, defaulting to UAH. */}
         <div className="grid gap-1.5">
-          <Label htmlFor="register-currency">{t("auth.register.baseCurrency")}</Label>
+          <label
+            htmlFor="register-currency"
+            className="text-13 font-semibold text-muted-foreground"
+          >
+            {t("auth.register.baseCurrency")}
+          </label>
           <CurrencySelect
             id="register-currency"
             value={baseCurrency}
@@ -117,17 +129,21 @@ export function RegisterPage() {
           <FieldError id="register-currency-error" messageKey={errors.base_currency} />
         </div>
 
-        <Button type="submit" disabled={register.isPending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="h-13 font-extrabold"
+          disabled={register.isPending}
+        >
           {register.isPending ? t("auth.register.submitting") : t("auth.register.submit")}
         </Button>
 
-        <p className="text-center text-sm text-muted-foreground">
-          {t("auth.register.haveAccount")}{" "}
-          <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
-            {t("auth.register.logIn")}
-          </Link>
-        </p>
+        <AuthSwitch
+          text={t("auth.register.haveAccount")}
+          to="/login"
+          label={t("auth.register.logIn")}
+        />
       </form>
-    </AuthCard>
+    </AuthLayout>
   );
 }

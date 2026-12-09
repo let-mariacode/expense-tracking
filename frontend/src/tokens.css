@@ -13,6 +13,8 @@
   --accent-from: #2dd4bf;
   --accent-to: #6d74ff;
   --gradient-accent: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+  /* Brand panel of the auth screens; the panel is always dark (data-theme="dark" on it). */
+  --gradient-promo: radial-gradient(120% 140% at 0% 0%, #1b2a44 0%, #141a2b 55%, #15183a 100%);
 
   /* Radii: controls, cards, large panels. */
   --radius: 12px;

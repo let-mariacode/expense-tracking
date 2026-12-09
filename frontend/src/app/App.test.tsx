@@ -122,11 +122,17 @@ describe("login", () => {
   });
 });
 
-async function fillRegistration(email: string, password: string, currency?: string) {
+async function fillRegistration(
+  email: string,
+  password: string,
+  currency?: string,
+  repeat: string = password,
+) {
   const user = userEvent.setup();
 
   await user.type(await screen.findByLabelText("Email"), email);
   await user.type(screen.getByLabelText("Password"), password);
+  await user.type(screen.getByLabelText("Repeat password"), repeat);
 
   if (currency) {
     await waitFor(() => expect(screen.getByLabelText("Base currency")).toBeEnabled());
@@ -137,11 +143,15 @@ async function fillRegistration(email: string, password: string, currency?: stri
 }
 describe("registration", () => {
   it("creates an account with the chosen base currency", async () => {
-    renderApp("/register");
+    const { router } = renderApp("/register");
 
     await fillRegistration("new@example.com", "long enough password", "EUR");
 
-    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeInTheDocument();
+    // A new account lands on the welcome flow, not the app.
+    expect(
+      await screen.findByRole("heading", { name: "Create your first wallet" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/welcome");
     expect(JSON.parse(backend.lastRequest("POST", "/api/v1/auth/register")?.body ?? "")).toEqual({
       email: "new@example.com",
       password: "long enough password",
