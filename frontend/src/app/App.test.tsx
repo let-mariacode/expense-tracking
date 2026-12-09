@@ -249,6 +249,26 @@ describe("profile", () => {
 });
 
 describe("logout", () => {
+  it("shows language, theme and display currency next to log out on the profile page", async () => {
+    backend.hasRefreshCookie = true;
+
+    renderApp("/profile");
+
+    const card =
+      (await screen.findByRole("heading", { name: "Preferences" })).closest(
+        "div[data-slot=card]",
+      ) ?? document.body;
+
+    expect(
+      within(card as HTMLElement).getByRole("button", { name: "Українська" }),
+    ).toBeInTheDocument();
+    expect(within(card as HTMLElement).getByRole("button", { name: "Light" })).toBeInTheDocument();
+    expect(within(card as HTMLElement).getByLabelText("Show in")).toBeInTheDocument();
+    expect(
+      within(card as HTMLElement).getByRole("button", { name: "Log out" }),
+    ).toBeInTheDocument();
+  });
+
   it("revokes the session and protects the app again", async () => {
     backend.hasRefreshCookie = true;
 

@@ -27,7 +27,7 @@ function Page() {
 function makeRouter(layout: ShellLayout) {
   const root = createRootRoute({
     component: () => (
-      <AppShell layout={layout} user={USER} onLogout={() => undefined} loggingOut={false}>
+      <AppShell layout={layout} user={USER}>
         <Outlet />
       </AppShell>
     ),

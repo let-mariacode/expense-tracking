@@ -88,7 +88,8 @@ describe("display currency", () => {
       rate_date: "2026-11-30",
     });
 
-    const user = renderApp("/transactions");
+    // The display currency is chosen on the profile page, then applies to the list.
+    const user = renderApp("/profile");
 
     const select = await screen.findByLabelText("Show in");
 
@@ -96,6 +97,7 @@ describe("display currency", () => {
     await screen.findByRole("option", { name: "USD" });
 
     await user.selectOptions(select, "USD");
+    await user.click(screen.getByRole("link", { name: "Transactions" }));
 
     expect(await screen.findByText(/≈.*11\.00/)).toBeInTheDocument();
     expect(requests("/api/v1/transactions").at(-1)).toBe(

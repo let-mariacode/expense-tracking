@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { User } from "@/api/schemas.ts";
@@ -17,7 +18,10 @@ import { meQueryKey, meQueryOptions } from "@/features/auth/queries.ts";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { analyticsQueryKey } from "@/features/analytics/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
+import { DisplayCurrencySwitcher } from "@/features/currencies/display-currency.tsx";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
+import { LanguageSwitcher } from "@/i18n/LanguageSwitcher.tsx";
+import { ThemeSwitcher } from "@/theme/ThemeSwitcher.tsx";
 
 export function ProfilePage() {
   const api = useApi();
@@ -30,14 +34,18 @@ export function ProfilePage() {
 
   if (me.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription className="flex items-center gap-3">
-          {t("profile.loadError")} {t(errorMessageKey(me.error))}
-          <Button variant="outline" size="sm" onClick={() => void me.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <div className="grid gap-6">
+        <Alert variant="destructive">
+          <AlertDescription className="flex items-center gap-3">
+            {t("profile.loadError")} {t(errorMessageKey(me.error))}
+            <Button variant="outline" size="sm" onClick={() => void me.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+
+        <PreferencesCard />
+      </div>
     );
   }
 
@@ -66,7 +74,54 @@ export function ProfilePage() {
       <BaseCurrencyForm user={me.data} />
 
       <TimeZoneForm user={me.data} />
+
+      <PreferencesCard />
     </div>
+  );
+}
+
+/** Language, theme and display currency, plus log out; they used to sit in the app header. */
+function PreferencesCard() {
+  const api = useApi();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function logout() {
+    setLoggingOut(true);
+
+    await api.logout();
+    queryClient.clear();
+
+    await router.navigate({ to: "/login" });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("profile.preferences.title")}</h2>
+        </CardTitle>
+      </CardHeader>
+
+      <CardContent className="grid gap-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <LanguageSwitcher />
+
+          <ThemeSwitcher />
+
+          <DisplayCurrencySwitcher />
+        </div>
+
+        <div>
+          <Button variant="outline" onClick={() => void logout()} disabled={loggingOut}>
+            {loggingOut ? t("nav.loggingOut") : t("nav.logout")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

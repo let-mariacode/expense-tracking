@@ -186,13 +186,13 @@ describe("analytics page", () => {
     expect(screen.getByText(/limited to 366 days/)).toBeInTheDocument();
   });
 
-  it("uses the display currency chosen in the header", async () => {
-    const user = renderApp();
+  it("uses the display currency chosen on the profile page", async () => {
+    const user = renderApp("/profile");
 
-    await screen.findByText(/705\.00/);
     await screen.findByRole("option", { name: "USD" });
 
     await user.selectOptions(screen.getByLabelText("Show in"), "USD");
+    await user.click(screen.getByRole("link", { name: "Analytics" }));
 
     await waitFor(() => expect(lastQuery("summary")).toMatchObject({ display_currency: "USD" }));
   });

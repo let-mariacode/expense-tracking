@@ -14,7 +14,6 @@ import {
   AnalyticsIcon,
 } from "./nav-icons.tsx";
 import { NAV_ITEMS } from "./nav-items.ts";
-import { ShellToolbar } from "./ShellToolbar.tsx";
 import type { ShellLayout } from "./use-layout.ts";
 
 export interface ShellUser {
@@ -25,8 +24,6 @@ export interface ShellUser {
 export interface AppShellProps {
   layout: ShellLayout;
   user: ShellUser | undefined;
-  onLogout(): void;
-  loggingOut: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -236,18 +233,12 @@ function MobileHeader({ user }: { user: ShellUser | undefined }) {
  * bottom bar with a header (mobile). Pages render inside as `children`.
  */
 export function AppShell(props: AppShellProps) {
-  const toolbar = <ShellToolbar onLogout={props.onLogout} loggingOut={props.loggingOut} />;
-
   if (props.layout === "mobile") {
     return (
       <div className={cn("min-h-svh bg-background pb-24 text-foreground", props.className)}>
         <MobileHeader user={props.user} />
 
-        <main className="px-5 pt-4">
-          {toolbar}
-
-          {props.children}
-        </main>
+        <main className="px-5 pt-4">{props.children}</main>
 
         <BottomNav />
       </div>
@@ -259,11 +250,7 @@ export function AppShell(props: AppShellProps) {
       {props.layout === "desktop" ? <Sidebar user={props.user} /> : <Rail user={props.user} />}
 
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="mx-auto max-w-4xl">
-          {toolbar}
-
-          {props.children}
-        </div>
+        <div className="mx-auto max-w-4xl">{props.children}</div>
       </main>
     </div>
   );

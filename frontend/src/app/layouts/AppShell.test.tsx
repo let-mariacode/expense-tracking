@@ -17,12 +17,7 @@ import type { ShellLayout } from "./use-layout.ts";
 async function renderShell(layout: ShellLayout) {
   const root = createRootRoute({
     component: () => (
-      <AppShell
-        layout={layout}
-        user={{ name: "nick" }}
-        onLogout={() => undefined}
-        loggingOut={false}
-      >
+      <AppShell layout={layout} user={{ name: "nick" }}>
         <Outlet />
       </AppShell>
     ),
@@ -115,13 +110,13 @@ describe("AppShell", () => {
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 
-  it("keeps language, theme and log out reachable in every layout", async () => {
+  it("has no toolbar strip: language, theme and log out live on the profile page", async () => {
     for (const layout of ["desktop", "tablet", "mobile"] as const) {
       await renderShell(layout);
 
-      expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Українська" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Українська" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Light" })).not.toBeInTheDocument();
 
       document.body.innerHTML = "";
     }

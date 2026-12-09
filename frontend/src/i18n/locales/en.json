@@ -94,6 +94,9 @@
       "description": "Daily and monthly totals in Analytics use the days of this time zone.",
       "label": "Time zone",
       "updated": "Time zone updated to {{timezone}}."
+    },
+    "preferences": {
+      "title": "Preferences"
     }
   },
   "currencies": {
