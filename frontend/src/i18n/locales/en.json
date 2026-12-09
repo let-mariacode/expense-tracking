@@ -180,7 +180,60 @@
       "bank_card": "Bank card",
       "cash": "Cash",
       "ewallet": "E-wallet"
-    }
+    },
+    "kinds": {
+      "bank_card": "Card",
+      "cash": "Cash",
+      "ewallet": "E-wallet"
+    },
+    "subtitle": {
+      "wallets_one": "{{count}} wallet",
+      "wallets_few": "{{count}} wallets",
+      "wallets_many": "{{count}} wallets",
+      "wallets_other": "{{count}} wallets",
+      "currencies_one": "{{count}} currency",
+      "currencies_few": "{{count}} currencies",
+      "currencies_many": "{{count}} currencies",
+      "currencies_other": "{{count}} currencies",
+      "in": "in",
+      "total": "total"
+    },
+    "newWallet": "New wallet",
+    "addWallet": "Add wallet",
+    "totals": {
+      "UAH": "In hryvnia",
+      "USD": "In dollars",
+      "EUR": "In euros",
+      "other": "In {{code}}"
+    },
+    "source": {
+      "label": "Data source",
+      "manual": "Manual",
+      "monobank": "Monobank",
+      "import": "Statement import",
+      "monobankHint": "The account will be linked to Monobank. The balance and transactions will be pulled in automatically."
+    },
+    "sources": {
+      "manual": "Manual",
+      "monobank": "Monobank"
+    },
+    "sync": {
+      "manual": "Edited by hand",
+      "monobank": "Synced 5 min ago",
+      "monobankShort": "Synced 5 min ago",
+      "manualShort": "Manual"
+    },
+    "operations": "{{name}}: recent operations",
+    "noOperations": "No operations in this wallet yet.",
+    "mobileTotal": "Total",
+    "emptyTitle": "Create your first wallet",
+    "emptyText": "A wallet is a card, cash or an account. You add transactions to it or import statements.",
+    "connectMonobank": "Connect Monobank",
+    "cancel": "Cancel",
+    "submit": "Create",
+    "cashLabel": "Type",
+    "editTitle": "Edit wallet",
+    "edit": "Edit"
   },
   "imports": {
     "title": "Import statements",

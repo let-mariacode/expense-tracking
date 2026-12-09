@@ -220,6 +220,15 @@ export function fakeBackend() {
 
         return json(201, wallet);
       }
+
+      if (method === "PATCH" && id) {
+        state.wallets = state.wallets.map((w) => (w.id === id ? { ...w, ...payload } : w));
+
+        return json(
+          200,
+          state.wallets.find((w) => w.id === id),
+        );
+      }
     }
 
     if (collection === "categories") {

@@ -180,7 +180,60 @@
       "bank_card": "Банківська картка",
       "cash": "Готівка",
       "ewallet": "Електронний гаманець"
-    }
+    },
+    "kinds": {
+      "bank_card": "Картка",
+      "cash": "Готівка",
+      "ewallet": "Е-гаманець"
+    },
+    "subtitle": {
+      "wallets_one": "{{count}} гаманець",
+      "wallets_few": "{{count}} гаманці",
+      "wallets_many": "{{count}} гаманців",
+      "wallets_other": "{{count}} гаманця",
+      "currencies_one": "{{count}} валюті",
+      "currencies_few": "{{count}} валютах",
+      "currencies_many": "{{count}} валютах",
+      "currencies_other": "{{count}} валютах",
+      "in": "у",
+      "total": "разом"
+    },
+    "newWallet": "Новий гаманець",
+    "addWallet": "Додати гаманець",
+    "totals": {
+      "UAH": "У гривні",
+      "USD": "У доларах",
+      "EUR": "У євро",
+      "other": "У {{code}}"
+    },
+    "source": {
+      "label": "Джерело даних",
+      "manual": "Вручну",
+      "monobank": "Monobank",
+      "import": "Імпорт виписок",
+      "monobankHint": "Рахунок буде прив'язано до Monobank. Баланс і транзакції підтягнуться автоматично."
+    },
+    "sources": {
+      "manual": "Вручну",
+      "monobank": "Monobank"
+    },
+    "sync": {
+      "manual": "Редагується вручну",
+      "monobank": "Синхронізовано 5 хв тому",
+      "monobankShort": "Синхр. 5 хв тому",
+      "manualShort": "Вручну"
+    },
+    "operations": "{{name}}: останні операції",
+    "noOperations": "У цьому гаманці ще немає операцій.",
+    "mobileTotal": "Усього",
+    "emptyTitle": "Створіть перший гаманець",
+    "emptyText": "Гаманець це картка, готівка чи рахунок. У нього ви додаєте транзакції або імпортуєте виписки.",
+    "connectMonobank": "Підключити Monobank",
+    "cancel": "Скасувати",
+    "submit": "Створити",
+    "cashLabel": "Тип",
+    "editTitle": "Змінити гаманець",
+    "edit": "Змінити"
   },
   "imports": {
     "title": "Імпорт виписок",

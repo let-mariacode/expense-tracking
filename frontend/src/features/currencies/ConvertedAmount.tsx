@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { HistoricalConversion, LiveConversion } from "@/api/schemas.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { cn } from "@/lib/utils.ts";
 
 /**
  * An amount converted to the display currency: "≈ $109.09" with the rate as a
@@ -15,6 +16,10 @@ export function ConvertedAmount(props: {
   conversion: HistoricalConversion | LiveConversion;
   originalCurrency: string;
   live?: boolean;
+  /** Classes of the amount line, to change its size or colour. */
+  className?: string;
+  /** Just "≈ amount": no sign and no age (the stale warning stays). For tight cards. */
+  plain?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const { conversion } = props;
@@ -52,13 +57,15 @@ export function ConvertedAmount(props: {
 
   return (
     <>
-      <p className="text-xs text-muted-foreground tabular-nums" title={hint}>
+      <p className={cn("text-xs text-muted-foreground tabular-nums", props.className)} title={hint}>
         ≈{" "}
         {formatMoney(conversion.amount, conversion.currency, {
           locale: i18n.language,
-          signDisplay: "exceptZero",
+          signDisplay: props.plain ? "auto" : "exceptZero",
         })}
-        {props.live && when ? ` · ${t("conversion.asOf", { time: formatted(when) })}` : null}
+        {props.live && !props.plain && when
+          ? ` · ${t("conversion.asOf", { time: formatted(when) })}`
+          : null}
       </p>
 
       {stale ? (

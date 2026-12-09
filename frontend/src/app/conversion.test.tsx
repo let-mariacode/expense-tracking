@@ -158,7 +158,7 @@ describe("display currency", () => {
     expect((await list()).queryByText(/≈/)).not.toBeInTheDocument();
   });
 
-  it("shows wallet balances at current rates with their age, and warns when stale", async () => {
+  it("shows wallet balances at current rates, and warns when stale", async () => {
     backend.wallets = [eurWallet];
 
     backend.convertWallet = (_row, currency) => ({
@@ -173,7 +173,7 @@ describe("display currency", () => {
 
     renderApp("/wallets");
 
-    expect(await screen.findByText(/≈.*4.?800\.00.*as of/)).toBeInTheDocument();
+    expect(await screen.findByText(/≈.*4.?800\.00/)).toBeInTheDocument();
     expect(screen.getByText(/last known rate from/)).toBeInTheDocument();
   });
 });

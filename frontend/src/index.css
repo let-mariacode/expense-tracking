@@ -53,6 +53,7 @@
   --radius-panel: var(--radius-panel);
   --background-image-gradient-accent: var(--gradient-accent);
   --background-image-gradient-promo: var(--gradient-promo);
+  --background-image-gradient-wallet: var(--gradient-wallet);
 
   /* Sizes from the mockup, as names so components never need arbitrary values. */
   --radius-5: 5px;

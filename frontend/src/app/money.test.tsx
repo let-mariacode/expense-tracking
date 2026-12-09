@@ -47,15 +47,19 @@ describe("wallets", () => {
   it("creates a wallet from a typed balance with a decimal comma", async () => {
     const user = renderApp("/wallets");
 
-    expect(await screen.findByText(/You have no wallets yet/)).toBeInTheDocument();
+    expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Name"), "Cash");
-    await user.selectOptions(screen.getByLabelText("Type"), "cash");
+    await user.click(
+      within(screen.getByRole("group", { name: "Type" })).getByRole("button", { name: "Cash" }),
+    );
     await user.clear(screen.getByLabelText("Initial balance"));
     await user.type(screen.getByLabelText("Initial balance"), "1 500,50");
-    await user.click(screen.getByRole("button", { name: "Create wallet" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
 
-    expect(await screen.findByRole("heading", { name: "Cash" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Cash: recent operations" }),
+    ).toBeInTheDocument();
     expect(sentBody("POST", "/api/v1/wallets")).toEqual({
       name: "Cash",
       type: "cash",

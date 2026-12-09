@@ -17,6 +17,8 @@ interface CurrencySelectProps {
   /** Only the code in the options, for tight places such as the header. */
   compact?: boolean;
   className?: string;
+  /** Classes of the select itself, for a form-field look. */
+  fieldClassName?: string;
 }
 
 /**
@@ -38,6 +40,7 @@ export function CurrencySelect(props: CurrencySelectProps) {
       <NativeSelect
         id={props.id}
         className={props.className ?? "w-full"}
+        {...(props.fieldClassName ? { fieldClassName: props.fieldClassName } : {})}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
         disabled={props.disabled === true || currencies.isPending}
