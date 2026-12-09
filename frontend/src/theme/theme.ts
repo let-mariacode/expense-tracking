@@ -23,9 +23,25 @@ export function readStoredTheme(): Theme {
   }
 }
 
+const listeners = new Set<() => void>();
+
+/** For useSyncExternalStore: called when the theme changes. */
+export function subscribeTheme(listener: () => void): () => void {
+  listeners.add(listener);
+
+  return () => listeners.delete(listener);
+}
+
+/** The theme currently on <html>; dark when none is set. */
+export function currentTheme(): Theme {
+  return document.documentElement.dataset["theme"] === "light" ? "light" : "dark";
+}
+
 /** Sets <html data-theme> and remembers the choice. */
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset["theme"] = theme;
+
+  for (const listener of listeners) listener();
 
   try {
     globalThis.localStorage?.setItem(THEME_STORAGE_KEY, theme);

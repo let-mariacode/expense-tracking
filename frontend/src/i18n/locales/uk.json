@@ -31,8 +31,11 @@
     "wallets": "Гаманці",
     "categories": "Категорії",
     "analytics": "Аналітика",
-    "imports": "Імпорт",
-    "monobank": "Monobank"
+    "imports": "Імпорт виписок",
+    "monobank": "Monobank",
+    "home": "Головна",
+    "operations": "Операції",
+    "more": "Ще"
   },
   "auth": {
     "email": "Електронна пошта",
@@ -540,5 +543,14 @@
     "next": "Наступний місяць",
     "reset": "Скинути",
     "apply": "Застосувати"
+  },
+  "shell": {
+    "brand": "Tally",
+    "greeting": "Добрий день",
+    "notifications": "Сповіщення",
+    "addTransaction": "Додати транзакцію",
+    "themeDark": "Темна тема",
+    "themeLight": "Світла тема",
+    "profileCard": "Профіль і налаштування"
   }
 }

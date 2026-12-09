@@ -57,6 +57,7 @@
   --radius-5: 5px;
   --radius-9: 9px;
   --radius-10: 10px;
+  --radius-11: 11px;
   --radius-12: 12px;
   --radius-13: 13px;
   --radius-14: 14px;
@@ -72,6 +73,8 @@
   --text-13: 13px;
   --text-14: 14px;
   --text-15: 15px;
+  --text-16: 16px;
+  --text-20: 20px;
   --text-18: 18px;
   --text-22: 22px;
 
@@ -98,6 +101,10 @@
   --color-indigo: var(--indigo);
   --shadow-dialog: var(--elev-dialog);
   --shadow-panel: var(--elev-panel);
+
+  --tracking-brand: -0.02em;
+
+  --color-card-alt: var(--card-alt);
 
   --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
 

@@ -57,7 +57,7 @@
   --sidebar-primary-foreground: #0b0e17;
   --sidebar-accent: #1a2033;
   --sidebar-accent-foreground: #e8ecf6;
-  --sidebar-border: #232b40;
+  --sidebar-border: #1e2538;
   --sidebar-ring: #2dd4bf;
   /* Phase 2 primitives */
   --accent-text: #2dd4bf;
@@ -78,6 +78,7 @@
   --row-selected: #1a2133;
   --segment-active: #2a3350;
   --skeleton: #1e2538;
+  --card-alt: #141a2b;
   --overlay: rgb(7 10 18 / 65%);
   --elev-dialog: 0 30px 80px rgb(0 0 0 / 50%);
   --elev-panel: 0 20px 50px rgb(0 0 0 / 50%);
@@ -119,13 +120,13 @@
   --chart-4: #b03a5e;
   --chart-5: #0b6e9e;
 
-  --sidebar: #ffffff;
+  --sidebar: #f1f4fa;
   --sidebar-foreground: #141a2b;
   --sidebar-primary: #2dd4bf;
   --sidebar-primary-foreground: #0b0e17;
   --sidebar-accent: #e6ebf5;
   --sidebar-accent-foreground: #141a2b;
-  --sidebar-border: #dde3ef;
+  --sidebar-border: #e8ecf4;
   --sidebar-ring: #2dd4bf;
 
   /* Phase 2 primitives */
@@ -150,6 +151,7 @@
   --row-selected: #e6ebf5;
   --segment-active: #dde3f5;
   --skeleton: #e8ecf4;
+  --card-alt: #ecf0ff;
   --overlay: rgb(7 10 18 / 65%);
   /* derived: soft shadows tinted with the text colour */
   --elev-dialog: 0 30px 80px rgb(20 26 43 / 18%);

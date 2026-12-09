@@ -32,7 +32,10 @@
     "categories": "Categories",
     "analytics": "Analytics",
     "imports": "Import",
-    "monobank": "Monobank"
+    "monobank": "Monobank",
+    "home": "Home",
+    "operations": "Operations",
+    "more": "More"
   },
   "auth": {
     "email": "Email",
@@ -540,5 +543,14 @@
     "next": "Next month",
     "reset": "Reset",
     "apply": "Apply"
+  },
+  "shell": {
+    "brand": "Tally",
+    "greeting": "Good day",
+    "notifications": "Notifications",
+    "addTransaction": "Add transaction",
+    "themeDark": "Dark theme",
+    "themeLight": "Light theme",
+    "profileCard": "Profile and settings"
   }
 }
