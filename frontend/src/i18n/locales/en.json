@@ -17,6 +17,11 @@
     "en": "English",
     "uk": "Українська"
   },
+  "theme": {
+    "label": "Theme",
+    "dark": "Dark",
+    "light": "Light"
+  },
   "nav": {
     "main": "Main navigation",
     "profile": "Profile",
@@ -504,5 +509,36 @@
       "unavailable": "Monobank is not available. Try again later.",
       "queue_unavailable": "Synchronization is not available right now."
     }
+  },
+  "ui": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirmationLabel": "Confirmation",
+    "confirmationWord": "DELETE",
+    "confirmationMismatch": "Type {{word}} exactly to confirm",
+    "sampleDeleteTitle": "Delete wallet?",
+    "sampleDeleteText": "The wallet and its transactions will be removed. This cannot be undone.",
+    "sampleDeleteAction": "Delete",
+    "sampleEmptyWalletsTitle": "No wallets yet",
+    "sampleEmptyWalletsText": "Add a wallet to start tracking your money.",
+    "sampleEmptyTransactionsTitle": "No transactions",
+    "sampleEmptyTransactionsText": "Import a statement or add a transaction by hand.",
+    "sampleErrorTitle": "Could not load data",
+    "sampleErrorText": "Check your connection and try again.",
+    "sampleRetry": "Try again",
+    "sampleLabel": "Name",
+    "sampleSave": "Save",
+    "sampleFieldError": "Enter a name",
+    "sampleCategories": "Categories"
+  },
+  "calendar": {
+    "thisMonth": "This month",
+    "lastMonth": "Last month",
+    "threeMonths": "3 mo.",
+    "year": "Year",
+    "previous": "Previous month",
+    "next": "Next month",
+    "reset": "Reset",
+    "apply": "Apply"
   }
 }

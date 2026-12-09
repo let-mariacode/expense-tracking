@@ -9,6 +9,7 @@ import {
 } from "@/features/currencies/display-currency.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher.tsx";
+import { ThemeSwitcher } from "@/theme/ThemeSwitcher.tsx";
 import { useApi } from "../api-context.ts";
 
 const NAVIGATION = [
@@ -44,7 +45,7 @@ export function AppLayout() {
     <DisplayCurrencyProvider
       baseCurrency={me.data?.base_currency ?? (me.isError ? "UAH" : undefined)}
     >
-      <div className="min-h-svh bg-muted/40">
+      <div className="min-h-svh bg-background">
         <header className="border-b bg-background">
           <div className="mx-auto flex min-h-14 max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
             <Link to="/transactions" className="font-semibold">
@@ -70,6 +71,8 @@ export function AppLayout() {
               <DisplayCurrencySwitcher />
 
               <LanguageSwitcher />
+
+              <ThemeSwitcher />
 
               <Button
                 variant="outline"

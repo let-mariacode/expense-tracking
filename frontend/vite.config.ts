@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -12,7 +13,20 @@ const env = loadEnv("development", fileURLToPath(new URL(".", import.meta.url)),
 const backendUrl = env.BACKEND_URL || "http://127.0.0.1:3000";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      // public/mockServiceWorker.js belongs to the dev mocks; keep it out of the build.
+      name: "exclude-msw-worker",
+      apply: "build",
+      closeBundle() {
+        rmSync(fileURLToPath(new URL("./dist/mockServiceWorker.js", import.meta.url)), {
+          force: true,
+        });
+      },
+    },
+  ],
   resolve: {
     // "@/..." points at src/, as shadcn/ui components expect.
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

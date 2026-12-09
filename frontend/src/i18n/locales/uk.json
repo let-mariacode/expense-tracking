@@ -17,6 +17,11 @@
     "en": "English",
     "uk": "Українська"
   },
+  "theme": {
+    "label": "Тема",
+    "dark": "Темна",
+    "light": "Світла"
+  },
   "nav": {
     "main": "Основна навігація",
     "profile": "Профіль",
@@ -422,7 +427,7 @@
     "presets": "Період",
     "ranges": {
       "thisMonth": "Цей місяць",
-      "lastMonth": "Минулий місяць",
+      "lastMonth": "Минулий",
       "last30": "Останні 30 днів",
       "thisYear": "Цей рік"
     },
@@ -504,5 +509,36 @@
       "unavailable": "Monobank недоступний. Спробуйте пізніше.",
       "queue_unavailable": "Синхронізація зараз недоступна."
     }
+  },
+  "ui": {
+    "close": "Закрити",
+    "cancel": "Скасувати",
+    "confirmationLabel": "Підтвердження",
+    "confirmationWord": "ВИДАЛИТИ",
+    "confirmationMismatch": "Введіть {{word}} точно, щоб підтвердити",
+    "sampleDeleteTitle": "Видалити гаманець?",
+    "sampleDeleteText": "Гаманець і його транзакції буде видалено. Цю дію не можна скасувати.",
+    "sampleDeleteAction": "Видалити",
+    "sampleEmptyWalletsTitle": "Гаманців ще немає",
+    "sampleEmptyWalletsText": "Додайте гаманець, щоб почати облік коштів.",
+    "sampleEmptyTransactionsTitle": "Транзакцій немає",
+    "sampleEmptyTransactionsText": "Імпортуйте виписку або додайте транзакцію вручну.",
+    "sampleErrorTitle": "Не вдалося завантажити дані",
+    "sampleErrorText": "Перевірте з'єднання та спробуйте ще раз.",
+    "sampleRetry": "Спробувати ще раз",
+    "sampleLabel": "Назва",
+    "sampleSave": "Зберегти",
+    "sampleFieldError": "Введіть назву",
+    "sampleCategories": "Категорії"
+  },
+  "calendar": {
+    "thisMonth": "Цей місяць",
+    "lastMonth": "Минулий",
+    "threeMonths": "3 міс.",
+    "year": "Рік",
+    "previous": "Попередній місяць",
+    "next": "Наступний місяць",
+    "reset": "Скинути",
+    "apply": "Застосувати"
   }
 }

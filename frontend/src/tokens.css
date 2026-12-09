@@ -1,0 +1,157 @@
+/*
+ * Design tokens. Dark is the default theme; the light theme applies under
+ * <html data-theme="light"> (or any element with that attribute, which scopes the theme to it). Components read these variables through the
+ * Tailwind names mapped in index.css (bg-card, text-muted-foreground, ...), so a
+ * colour is only ever written here. See docs/design-phase-1.md.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Brand accent: teal to indigo. */
+  --accent-from: #2dd4bf;
+  --accent-to: #6d74ff;
+  --gradient-accent: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+
+  /* Radii: controls, cards, large panels. */
+  --radius: 12px;
+  --radius-card: 14px;
+  --radius-panel: 24px;
+
+  /* Surfaces */
+  --background: #0b0e17;
+  --card: #131826;
+  --card-foreground: #e8ecf6;
+  --popover: #131826;
+  --popover-foreground: #e8ecf6;
+  --field: #0e1220;
+  --border: #232b40;
+  --input: #232b40;
+
+  /* Text */
+  --foreground: #e8ecf6;
+  --muted: #1a2033;
+  --muted-foreground: #9aa4c0;
+
+  /* Actions */
+  --primary: #2dd4bf;
+  --primary-foreground: #0b0e17;
+  --secondary: #1a2033;
+  --secondary-foreground: #e8ecf6;
+  --accent: #1a2033;
+  --accent-foreground: #e8ecf6;
+  --destructive: #f87171;
+  --ring: #2dd4bf;
+
+  /* Chart series: the first is the accent. */
+  --chart-1: #2dd4bf;
+  --chart-2: #6d74ff;
+  --chart-3: #f2b84b;
+  --chart-4: #f59fb0;
+  --chart-5: #4fb8e8;
+
+  --sidebar: #0e1220;
+  --sidebar-foreground: #e8ecf6;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #0b0e17;
+  --sidebar-accent: #1a2033;
+  --sidebar-accent-foreground: #e8ecf6;
+  --sidebar-border: #232b40;
+  --sidebar-ring: #2dd4bf;
+  /* Phase 2 primitives */
+  --accent-text: #2dd4bf;
+  --accent-icon: #2dd4bf;
+  --indigo: #6d74ff;
+  --on-gradient: #0b0e17;
+  --border-strong: #2f3a58;
+  --border-hover: #3a4666;
+  --hover-soft: rgb(255 255 255 / 4%);
+  --hover-strong: rgb(255 255 255 / 9%);
+  --danger-foreground: #fca5a5;
+  --danger-solid: #d14343;
+  --danger-solid-foreground: #ffffff;
+  --chip-foreground: #c5cce0;
+  --selected-foreground: #ffffff;
+  --muted-soft: #8993af;
+  --row-hover: #161c2e;
+  --row-selected: #1a2133;
+  --segment-active: #2a3350;
+  --skeleton: #1e2538;
+  --overlay: rgb(7 10 18 / 65%);
+  --elev-dialog: 0 30px 80px rgb(0 0 0 / 50%);
+  --elev-panel: 0 20px 50px rgb(0 0 0 / 50%);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /*
+   * Light values are the mockup's direct mapping of the dark theme. Tokens with
+   * no mockup counterpart are marked "derived" and listed in docs/design-phase-2.md.
+   */
+  --background: #f4f6fb;
+  --card: #ffffff;
+  --card-foreground: #141a2b;
+  --popover: #ffffff;
+  --popover-foreground: #141a2b;
+  --field: #f1f4fa;
+  --border: #dde3ef;
+  --input: #dde3ef;
+
+  --foreground: #141a2b;
+  --muted: #e6ebf5;
+  --muted-foreground: #5b6785;
+
+  /* Teal fills, borders and focus stay #2dd4bf with dark text; only teal text is darker (--accent-text). */
+  --primary: #2dd4bf;
+  --primary-foreground: #0b0e17;
+  --secondary: #e6ebf5;
+  --secondary-foreground: #141a2b;
+  --accent: #e6ebf5;
+  --accent-foreground: #141a2b;
+  --destructive: #d14343;
+  --ring: #2dd4bf;
+
+  --chart-1: #0f9f90;
+  --chart-2: #4048d8;
+  --chart-3: #8a5a00;
+  --chart-4: #b03a5e;
+  --chart-5: #0b6e9e;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #141a2b;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #0b0e17;
+  --sidebar-accent: #e6ebf5;
+  --sidebar-accent-foreground: #141a2b;
+  --sidebar-border: #dde3ef;
+  --sidebar-ring: #2dd4bf;
+
+  /* Phase 2 primitives */
+  --accent-text: #0b7a70;
+  --accent-icon: #0f9f90;
+  --indigo: #4048d8;
+  --on-gradient: #0b0e17;
+  --border-strong: #cbd3e6;
+  /* derived: darker than the strong border */
+  --border-hover: #b8c2dc;
+  --hover-soft: rgb(20 26 43 / 4%);
+  /* derived: the soft overlay doubled */
+  --hover-strong: rgb(20 26 43 / 8%);
+  --danger-foreground: #b42323;
+  --danger-solid: #d14343;
+  --danger-solid-foreground: #ffffff;
+  --chip-foreground: #3a4560;
+  --selected-foreground: #141a2b;
+  --muted-soft: #5f6a88;
+  /* derived: the mockup's card alt */
+  --row-hover: #ecf0ff;
+  --row-selected: #e6ebf5;
+  --segment-active: #dde3f5;
+  --skeleton: #e8ecf4;
+  --overlay: rgb(7 10 18 / 65%);
+  /* derived: soft shadows tinted with the text colour */
+  --elev-dialog: 0 30px 80px rgb(20 26 43 / 18%);
+  --elev-panel: 0 20px 50px rgb(20 26 43 / 16%);
+}

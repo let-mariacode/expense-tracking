@@ -9,11 +9,12 @@ import {
 } from "@/components/ui/card.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher.tsx";
+import { ThemeSwitcher } from "@/theme/ThemeSwitcher.tsx";
 
 /** Centered card used by the login and registration pages. */
 export function AuthCard(props: { title: string; description: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-4 bg-muted/40 p-4">
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>
@@ -25,7 +26,11 @@ export function AuthCard(props: { title: string; description: string; children: 
         <CardContent>{props.children}</CardContent>
       </Card>
 
-      <LanguageSwitcher />
+      <div className="flex items-center gap-3">
+        <LanguageSwitcher />
+
+        <ThemeSwitcher />
+      </div>
     </main>
   );
 }
