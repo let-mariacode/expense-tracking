@@ -35,6 +35,7 @@ beforeEach(async () => {
   ];
 });
 
+/** Picks a category for the imported row in the edit dialog; the rule question follows in the same dialog. */
 async function chooseCategory() {
   const instance = createAppInstance({
     api: { fetch: backend.fetch, locks: null },
@@ -46,18 +47,18 @@ async function chooseCategory() {
   render(<App instance={instance} />);
 
   const user = userEvent.setup();
-  const row = (await screen.findByText("SILPO 12")).closest("li") as HTMLElement;
-  const select = within(row).getByRole("combobox");
+  const list = within(await screen.findByRole("region", { name: "Transaction list" }));
 
-  await waitFor(() => expect(within(select).getAllByRole("option").length).toBeGreaterThan(1));
+  await user.click(await list.findByText("SILPO 12"));
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
 
-  const option = within(select)
-    .getAllByRole<HTMLOptionElement>("option")
-    .find((candidate) => candidate.closest("optgroup")?.label.includes("Expense"));
+  const root = await screen.findByRole("dialog");
+  const dialog = within(root);
 
-  await user.selectOptions(select, option as HTMLOptionElement);
+  await user.click(await dialog.findByRole("button", { name: "Groceries" }));
+  await user.click(dialog.getByRole("button", { name: "Save" }));
 
-  return { user, row };
+  return { user, row: root };
 }
 
 describe("merchant rules", () => {

@@ -67,9 +67,15 @@ function Button({
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >
-      {loading && !asChild ? <span aria-hidden>⟳</span> : null}
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {loading ? <span aria-hidden>⟳</span> : null}
 
-      {children}
+          {children}
+        </>
+      )}
     </Comp>
   );
 }

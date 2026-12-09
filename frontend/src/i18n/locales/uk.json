@@ -92,7 +92,9 @@
     "walletRequired": "Виберіть гаманець",
     "dateInvalid": "Введіть правильні дату й час",
     "timezoneInvalid": "Виберіть часовий пояс зі списку",
-    "passwordMismatch": "Паролі не збігаються"
+    "passwordMismatch": "Паролі не збігаються",
+    "transferWalletRequired": "Оберіть гаманець, на який надходять гроші",
+    "transferCurrencyMismatch": "Перекази між гаманцями в різних валютах поки не підтримуються"
   },
   "profile": {
     "title": "Профіль",
@@ -406,7 +408,32 @@
       "allTypes": "Доходи та витрати",
       "from": "Від",
       "to": "До",
-      "clear": "Скинути фільтри"
+      "clear": "Скинути фільтри",
+      "searchPlaceholder": "Пошук за назвою або нотаткою",
+      "searchShort": "Пошук",
+      "all": "Усі",
+      "kinds": {
+        "expense": "Витрати",
+        "income": "Доходи"
+      },
+      "categories": "Категорії",
+      "walletChip": "Гаманець",
+      "categoryChip": "Категорія",
+      "wallets": "Гаманці",
+      "typeLabel": "Тип",
+      "period": "Період",
+      "presets": {
+        "thisMonth": "Цей місяць",
+        "lastMonth": "Минулий",
+        "threeMonths": "3 міс."
+      },
+      "customRange": "Свій діапазон",
+      "reset": "Скинути",
+      "resetAll": "Скинути фільтри",
+      "show_one": "Показати {{count}} операцію",
+      "show_few": "Показати {{count}} операції",
+      "show_many": "Показати {{count}} операцій",
+      "show_other": "Показати {{count}} операції"
     },
     "transfer": {
       "badge": "Переказ",
@@ -431,7 +458,63 @@
       "question": "Завжди «{{category}}» для «{{merchant}}»?",
       "apply": "Застосувати до цього продавця",
       "onlyThis": "Лише ця"
-    }
+    },
+    "today": "Сьогодні",
+    "yesterday": "Вчора",
+    "and": "і",
+    "addShort": "Додати",
+    "importStatement": "Імпорт виписки",
+    "emptyTitle": "Транзакцій поки немає",
+    "emptyText": "Додайте першу вручну або завантажте виписку з банку. Усе, що вже є в гаманці, не продублюється.",
+    "nothingFound": "Нічого не знайдено",
+    "deleteTitle": "Видалити транзакцію?",
+    "deleteText": "{{name}}, {{amount}}, {{date}}. Баланс гаманця «{{wallet}}» зміниться. Цю дію не можна скасувати.",
+    "subtitle": {
+      "count_one": "{{shown}} операція",
+      "count_few": "{{shown}} операції",
+      "count_many": "{{shown}} операцій",
+      "count_other": "{{shown}} операції",
+      "sources": "дані з Monobank, імпорту та вручну"
+    },
+    "summary": {
+      "income": "Доходи",
+      "expenses": "Витрати",
+      "net": "Різниця за період"
+    },
+    "detail": {
+      "title": "Деталі",
+      "category": "Категорія",
+      "wallet": "Гаманець",
+      "source": "Джерело",
+      "note": "Нотатка",
+      "noNote": "Без нотатки",
+      "edit": "Змінити",
+      "delete": "Видалити",
+      "rateNote": "курс НБУ на дату операції",
+      "rule": {
+        "merchant_rule": "Категорію визначено за правилом: «{{name}}» → {{category}}.",
+        "mcc": "Категорію визначено за кодом MCC: {{category}}.",
+        "llm": "Категорію визначено моделлю: {{category}}."
+      }
+    },
+    "dialog": {
+      "addTitle": "Нова транзакція",
+      "editTitle": "Змінити транзакцію",
+      "modes": {
+        "expense": "Витрата",
+        "income": "Дохід",
+        "transfer": "Переказ"
+      },
+      "submit": {
+        "expense": "Додати витрату",
+        "income": "Додати дохід",
+        "transfer": "Створити переказ"
+      },
+      "toWallet": "На гаманець",
+      "transferHint": "Переказ між гаманцями не входить у витрати й доходи.",
+      "categoryHint": "Не обрали? Категорію визначимо автоматично за правилом, кодом MCC або моделлю."
+    },
+    "listLabel": "Список транзакцій"
   },
   "conversion": {
     "unavailable": "Курс до {{currency}} недоступний",

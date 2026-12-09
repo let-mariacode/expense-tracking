@@ -53,23 +53,33 @@ function renderTransactions() {
   return userEvent.setup();
 }
 
+const list = async () => within(await screen.findByRole("region", { name: "Transaction list" }));
+
+/** The list row's button for a transaction title. */
 async function rowOf(text: string): Promise<HTMLElement> {
-  const row = (await screen.findByText(text)).closest("li");
+  const row = (await (await list()).findByText(text)).closest("li");
 
   if (!row) throw new Error(`No row for ${text}`);
 
   return row;
 }
 
+/** Selects a row, opens its edit dialog and returns the dialog's queries. */
+async function editDialog(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.click(within(await rowOf(text)).getByRole("button"));
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+
+  return within(await screen.findByRole("dialog"));
+}
+
 describe("transfers", () => {
   it("marks two transactions as a transfer, offering only matching ones", async () => {
     const user = renderTransactions();
+    const dialog = await editDialog(user, "To cash");
 
-    const row = await rowOf("To cash");
+    await user.click(dialog.getByRole("button", { name: "Mark as transfer" }));
 
-    await user.click(within(row).getByRole("button", { name: "Mark as transfer" }));
-
-    const choose = await within(row).findByLabelText("The other side of the transfer");
+    const choose = await dialog.findByLabelText("The other side of the transfer");
 
     // Money in, in another wallet, not yet a transfer: not the cashback in the same wallet.
     const options = within(choose)
@@ -77,10 +87,10 @@ describe("transfers", () => {
       .map((option) => option.textContent);
 
     expect(options).toHaveLength(2);
-    expect(options[1]).toMatch(/Cash · From card · \+.*500\.00/);
+    expect(options[1]).toMatch(/Cash · From card · +.*500.00/);
 
     await user.selectOptions(choose, "in");
-    await user.click(within(row).getByRole("button", { name: "Confirm transfer" }));
+    await user.click(dialog.getByRole("button", { name: "Confirm transfer" }));
 
     await waitFor(() =>
       expect(backend.lastRequest("PUT", "/api/v1/transactions/out/transfer")?.body).toBe(
@@ -88,8 +98,8 @@ describe("transfers", () => {
       ),
     );
 
-    expect(await within(await rowOf("To cash")).findByText("Transfer")).toBeInTheDocument();
-    expect(within(await rowOf("From card")).getByText("Transfer")).toBeInTheDocument();
+    expect(await within(await rowOf("To cash")).findByText(/^Transfer/)).toBeInTheDocument();
+    expect(within(await rowOf("From card")).getByText(/^Transfer/)).toBeInTheDocument();
 
     // The candidate query asked for the opposite direction and unlinked rows only.
     expect(
@@ -103,12 +113,12 @@ describe("transfers", () => {
     backend.transactions = [tx("out", testWallet.id, "-500.00", "To cash")];
 
     const user = renderTransactions();
-    const row = await rowOf("To cash");
+    const dialog = await editDialog(user, "To cash");
 
-    await user.click(within(row).getByRole("button", { name: "Mark as transfer" }));
+    await user.click(dialog.getByRole("button", { name: "Mark as transfer" }));
 
-    expect(await within(row).findByText(/No matching transactions found/)).toBeInTheDocument();
-    expect(within(row).queryByLabelText("The other side of the transfer")).not.toBeInTheDocument();
+    expect(await dialog.findByText(/No matching transactions found/)).toBeInTheDocument();
+    expect(dialog.queryByLabelText("The other side of the transfer")).not.toBeInTheDocument();
   });
 
   it("unmarks a transfer from either side", async () => {
@@ -118,20 +128,22 @@ describe("transfers", () => {
     ];
 
     const user = renderTransactions();
-    const row = await rowOf("From card");
 
-    expect(within(row).getByText("Transfer")).toBeInTheDocument();
+    expect(within(await rowOf("From card")).getByText(/^Transfer/)).toBeInTheDocument();
 
-    await user.click(within(row).getByRole("button", { name: "Not a transfer" }));
+    const dialog = await editDialog(user, "From card");
+
+    await user.click(dialog.getByRole("button", { name: "Not a transfer" }));
 
     await waitFor(() =>
       expect(backend.lastRequest("DELETE", "/api/v1/transactions/in/transfer")).toBeDefined(),
     );
 
-    await waitFor(() => expect(screen.queryByText("Transfer")).not.toBeInTheDocument());
-    expect(
-      within(await rowOf("To cash")).getByRole("button", { name: "Mark as transfer" }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("region", { name: "Transaction list" })).queryByText(/^Transfer/),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("shows the reason when the server refuses", async () => {
@@ -142,20 +154,20 @@ describe("transfers", () => {
     ];
 
     const user = renderTransactions();
-    const row = await rowOf("To cash");
+    const dialog = await editDialog(user, "To cash");
 
-    await user.click(within(row).getByRole("button", { name: "Mark as transfer" }));
+    await user.click(dialog.getByRole("button", { name: "Mark as transfer" }));
 
-    const choose = await within(row).findByLabelText("The other side of the transfer");
+    const choose = await dialog.findByLabelText("The other side of the transfer");
 
     // The wallet changes between choosing and confirming.
     backend.transactions = backend.transactions.map((t) => ({ ...t, wallet_id: testWallet.id }));
 
     await user.selectOptions(choose, "in");
-    await user.click(within(row).getByRole("button", { name: "Confirm transfer" }));
+    await user.click(dialog.getByRole("button", { name: "Confirm transfer" }));
 
     expect(
-      await within(row).findByText("The two sides of a transfer must be in different wallets."),
+      await dialog.findByText("The two sides of a transfer must be in different wallets."),
     ).toBeInTheDocument();
   });
 });

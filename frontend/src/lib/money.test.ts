@@ -4,11 +4,17 @@ import { compareAmounts, formatMoney, isDecimalString, sumAmounts } from "./mone
 // Intl output uses narrow/non-breaking spaces in some locales; compare loosely.
 const plain = (text: string) => text.replaceAll(/\s/gu, " ");
 
+const uk = (amount: string, currency: string, extra = {}) =>
+  plain(formatMoney(amount, currency, { locale: "uk", ...extra }));
+
+const en = (amount: string, currency: string, extra = {}) =>
+  formatMoney(amount, currency, { locale: "en", ...extra });
+
 describe("formatMoney", () => {
   it("formats with the currency's usual digits", () => {
     expect(formatMoney("1234.5", "USD", { locale: "en-US" })).toBe("$1,234.50");
     expect(formatMoney("1200", "JPY", { locale: "en-US" })).toBe("¥1,200");
-    expect(plain(formatMoney("-1234.5", "UAH", { locale: "uk-UA" }))).toBe("-1 234,50 ₴");
+    expect(plain(formatMoney("-1234.5", "UAH", { locale: "uk-UA" }))).toBe("−1 234,50 ₴");
   });
 
   it("is exact beyond float64 precision", () => {
@@ -26,7 +32,35 @@ describe("formatMoney", () => {
   it("shows zero without a sign, and signs on request", () => {
     expect(formatMoney("-0.00", "USD", { locale: "en-US" })).toBe("$0.00");
     expect(formatMoney("5", "USD", { locale: "en-US", signDisplay: "always" })).toBe("+$5.00");
-    expect(formatMoney("-5", "USD", { locale: "en-US" })).toBe("-$5.00");
+    expect(formatMoney("-5", "USD", { locale: "en-US" })).toBe("−$5.00");
+  });
+
+  it("follows the design in Ukrainian: hryvnia after the number, dollar and euro before it", () => {
+    expect(uk("-842.5", "UAH")).toBe("−842,50 ₴");
+    expect(uk("62000", "UAH", { signDisplay: "exceptZero" })).toBe("+62 000,00 ₴");
+    expect(uk("144680.4", "UAH")).toBe("144 680,40 ₴");
+    expect(uk("-15.49", "USD")).toBe("−$15,49");
+    expect(uk("1240", "USD")).toBe("$1 240,00");
+    expect(uk("860", "EUR")).toBe("€860,00");
+    expect(uk("1200", "PLN")).toBe("1 200,00 PLN");
+  });
+
+  it("follows the design in English: symbol first, dot decimals", () => {
+    expect(en("-842.5", "UAH")).toBe("−₴842.50");
+    expect(en("62000", "UAH", { signDisplay: "exceptZero" })).toBe("+₴62,000.00");
+    expect(en("-15.49", "USD")).toBe("−$15.49");
+  });
+
+  it("drops the decimals of a whole total only when asked, keeping fractions", () => {
+    expect(
+      plain(
+        formatMoney("64320", "UAH", { locale: "uk", signDisplay: "exceptZero", trimWhole: true }),
+      ),
+    ).toBe("+64 320 ₴");
+    expect(plain(formatMoney("-38420.5", "UAH", { locale: "uk", trimWhole: true }))).toBe(
+      "−38 420,50 ₴",
+    );
+    expect(plain(formatMoney("64320", "UAH", { locale: "uk" }))).toBe("64 320,00 ₴");
   });
 
   it.each([["1e3"], ["12.5 "], [""], ["NaN"], ["1,000"]])("rejects %j", (input) => {

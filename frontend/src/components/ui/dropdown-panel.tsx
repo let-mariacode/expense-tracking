@@ -16,6 +16,8 @@ export function MultiSelectDropdown(props: {
   values: readonly string[];
   onValuesChange(values: string[]): void;
   disabled?: boolean;
+  /** A leading item that clears the choice, for example "All wallets". */
+  allLabel?: string;
 }) {
   const { options, values } = props;
 
@@ -44,6 +46,26 @@ export function MultiSelectDropdown(props: {
           sideOffset={8}
           className="z-50 w-60 max-w-70 min-w-60 rounded-18 border border-border-strong bg-card p-2 text-card-foreground shadow-panel outline-hidden"
         >
+          {props.allLabel ? (
+            <DropdownMenu.CheckboxItem
+              checked={values.length === 0}
+              onCheckedChange={() => props.onValuesChange([])}
+              onSelect={(event) => event.preventDefault()}
+              className="group/item flex cursor-pointer items-center gap-3 rounded-10 px-3 py-2.5 text-14 outline-hidden focus-visible:bg-row-hover data-highlighted:bg-row-hover data-[state=checked]:bg-row-selected data-[state=checked]:font-bold"
+            >
+              <span
+                aria-hidden
+                className="flex size-4.5 shrink-0 items-center justify-center rounded-5 border-thick border-border-hover group-data-[state=checked]/item:border-primary group-data-[state=checked]/item:bg-primary"
+              >
+                <DropdownMenu.ItemIndicator>
+                  <Check className="size-3 text-primary-foreground" strokeWidth={3} />
+                </DropdownMenu.ItemIndicator>
+              </span>
+
+              <span className="flex-1">{props.allLabel}</span>
+            </DropdownMenu.CheckboxItem>
+          ) : null}
+
           {options.map((option) => (
             <DropdownMenu.CheckboxItem
               key={option.value}

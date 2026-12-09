@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils.ts";
 import { activeLanguage } from "@/i18n/index.ts";
+import { useTransactionDialog } from "@/features/transactions/TransactionDialog.tsx";
 import { useTheme } from "@/theme/useTheme.ts";
 import {
   BellIcon,
@@ -158,6 +159,7 @@ const TAB =
 /** Mobile: the bottom bar with a centre action button. */
 function BottomNav() {
   const { t } = useTranslation();
+  const { openAdd } = useTransactionDialog();
 
   return (
     <nav
@@ -174,8 +176,9 @@ function BottomNav() {
         {t("nav.operations")}
       </Link>
 
-      <Link
-        to="/transactions"
+      <button
+        type="button"
+        onClick={openAdd}
         aria-label={t("shell.addTransaction")}
         className={cn(
           "-mt-4.5 flex size-13 items-center justify-center rounded-full bg-gradient-accent text-on-gradient",
@@ -183,7 +186,7 @@ function BottomNav() {
         )}
       >
         <PlusIcon className="size-6" strokeWidth={2.6} />
-      </Link>
+      </button>
 
       <Link to="/analytics" className={cn(TAB, FOCUS)}>
         <AnalyticsIcon className="size-5.5 group-data-[status=active]:text-accent-icon" />

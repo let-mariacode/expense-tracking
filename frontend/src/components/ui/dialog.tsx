@@ -14,9 +14,13 @@ export const OVERLAY_CLASS =
 /** Modal panel: max 520 wide, 28 padding, 24 radius, with a ✕ at the top right. */
 function DialogContent({
   className,
+  closeClassName,
   children,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  /** Classes of the built-in close button, for a different size or place. */
+  closeClassName?: string;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -34,7 +38,10 @@ function DialogContent({
 
         <DialogPrimitive.Close
           aria-label={t("ui.close")}
-          className="absolute top-5 right-5 flex size-8 items-center justify-center rounded-10 text-muted-foreground outline-hidden hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className={cn(
+            "absolute top-5 right-5 flex size-8 items-center justify-center rounded-10 text-muted-foreground outline-hidden hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
+            closeClassName,
+          )}
         >
           <X aria-hidden className="size-4" />
         </DialogPrimitive.Close>

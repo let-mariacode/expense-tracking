@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 
 export type ShellLayout = "mobile" | "tablet" | "desktop";
 
@@ -33,7 +33,13 @@ function snapshot(): ShellLayout {
   return desktop.matches ? "desktop" : "tablet";
 }
 
+/** Forces a layout regardless of the window, so Storybook can show all three side by side. */
+export const LayoutOverride = createContext<ShellLayout | undefined>(undefined);
+
 /** Which of the three shell layouts fits the window. Only one is ever rendered. */
 export function useLayout(): ShellLayout {
-  return useSyncExternalStore(subscribe, snapshot, () => "desktop");
+  const forced = useContext(LayoutOverride);
+  const measured = useSyncExternalStore<ShellLayout>(subscribe, snapshot, () => "desktop");
+
+  return forced ?? measured;
 }

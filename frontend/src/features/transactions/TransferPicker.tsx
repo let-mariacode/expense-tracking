@@ -126,11 +126,16 @@ export function TransferPicker(props: {
       {link.isError ? <ErrorNotice message={errorMessageKey(link.error)} /> : null}
 
       <div className="flex gap-2">
-        <Button size="sm" disabled={!choice || link.isPending} onClick={() => link.mutate()}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!choice || link.isPending}
+          onClick={() => link.mutate()}
+        >
           {t("transactions.transfer.confirm")}
         </Button>
 
-        <Button size="sm" variant="ghost" onClick={props.onDone}>
+        <Button type="button" size="sm" variant="ghost" onClick={props.onDone}>
           {t("common.cancel")}
         </Button>
       </div>

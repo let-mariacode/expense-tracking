@@ -13,6 +13,8 @@ export function Segmented<T extends string>(props: {
   options: readonly SegmentedOption<T>[];
   "aria-label": string;
   className?: string;
+  /** Classes of each item, to override its size. */
+  itemClassName?: string;
 }) {
   return (
     <ToggleGroup.Root
@@ -29,7 +31,10 @@ export function Segmented<T extends string>(props: {
         <ToggleGroup.Item
           key={option.value}
           value={option.value}
-          className="h-10 flex-1 rounded-9 text-14 font-semibold text-muted-foreground transition-colors outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=on]:bg-segment-active data-[state=on]:font-bold data-[state=on]:text-selected-foreground"
+          className={cn(
+            "h-10 flex-1 rounded-9 text-14 font-semibold text-muted-foreground transition-colors outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=on]:bg-segment-active data-[state=on]:font-bold data-[state=on]:text-selected-foreground",
+            props.itemClassName,
+          )}
         >
           {option.label}
         </ToggleGroup.Item>

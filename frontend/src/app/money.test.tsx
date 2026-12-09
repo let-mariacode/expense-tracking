@@ -65,24 +65,35 @@ describe("wallets", () => {
   });
 });
 
+/** Opens the add dialog from the page header (the empty state repeats the button). */
+async function openAdd(user: ReturnType<typeof userEvent.setup>) {
+  await user.click((await screen.findAllByRole("button", { name: "Add" }))[0] as HTMLElement);
+
+  return within(await screen.findByRole("dialog"));
+}
+
+const list = async () => within(await screen.findByRole("region", { name: "Transaction list" }));
+
 describe("transactions", () => {
   it("asks for a wallet first", async () => {
-    renderApp("/transactions");
+    const user = renderApp("/transactions");
+    const dialog = await openAdd(user);
 
-    expect(await screen.findByRole("link", { name: "Go to wallets" })).toBeInTheDocument();
+    expect(await dialog.findByRole("link", { name: "Go to wallets" })).toBeInTheDocument();
   });
 
   it("sends an expense as a negative decimal string", async () => {
     backend.wallets = [testWallet];
 
     const user = renderApp("/transactions");
+    const dialog = await openAdd(user);
 
-    await user.type(await screen.findByLabelText("Amount"), "250,5");
-    await user.selectOptions(screen.getByLabelText("Category"), "cat-groceries");
-    await user.type(screen.getByLabelText("Description"), "Silpo");
-    await user.click(screen.getByRole("button", { name: "Add transaction" }));
+    await user.type(await dialog.findByLabelText("Amount"), "250,5");
+    await user.click(dialog.getByRole("button", { name: "Groceries" }));
+    await user.type(dialog.getByLabelText("Description"), "Silpo");
+    await user.click(dialog.getByRole("button", { name: "Add expense" }));
 
-    expect(await screen.findByText("Silpo")).toBeInTheDocument();
+    expect(await (await list()).findByText("Silpo")).toBeInTheDocument();
     expect(sentBody("POST", "/api/v1/transactions/quick")).toEqual({
       wallet_id: testWallet.id,
       amount: "-250.5",
@@ -90,24 +101,25 @@ describe("transactions", () => {
       description: "Silpo",
       category_id: "cat-groceries",
     });
-    expect(screen.getByLabelText("Amount")).toHaveValue("");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("asks what the wallet was charged for another currency", async () => {
     backend.wallets = [testWallet];
 
     const user = renderApp("/transactions");
-    const currency = await screen.findByLabelText("Currency");
+    const dialog = await openAdd(user);
+    const currency = await dialog.findByLabelText("Currency");
 
     await waitFor(() => expect(currency).toBeEnabled());
     await user.selectOptions(currency, "USD");
-    await user.type(screen.getByLabelText("Amount"), "10");
-    await user.click(screen.getByRole("button", { name: "Add transaction" }));
+    await user.type(dialog.getByLabelText("Amount"), "10");
+    await user.click(dialog.getByRole("button", { name: "Add expense" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter the amount charged to the wallet");
+    expect(dialog.getByRole("alert")).toHaveTextContent("Enter the amount charged to the wallet");
 
-    await user.type(screen.getByLabelText("Charged to wallet (UAH)"), "415.25");
-    await user.click(screen.getByRole("button", { name: "Add transaction" }));
+    await user.type(dialog.getByLabelText("Charged to wallet (UAH)"), "415.25");
+    await user.click(dialog.getByRole("button", { name: "Add expense" }));
 
     await waitFor(() =>
       expect(sentBody("POST", "/api/v1/transactions/quick")).toMatchObject({
@@ -122,45 +134,53 @@ describe("transactions", () => {
     backend.wallets = [testWallet];
 
     const user = renderApp("/transactions");
+    const dialog = await openAdd(user);
 
-    await user.type(await screen.findByLabelText("Amount"), "0");
-    await user.click(screen.getByRole("button", { name: "Add transaction" }));
+    await user.type(await dialog.findByLabelText("Amount"), "0");
+    await user.click(dialog.getByRole("button", { name: "Add expense" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("greater than zero");
+    expect(dialog.getByRole("alert")).toHaveTextContent("greater than zero");
     expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(0);
   });
 
-  it("loads more, changes a category inline and deletes after a confirmation", async () => {
+  it("loads more, changes a category and deletes after a confirmation", async () => {
     backend.wallets = [testWallet];
     backend.transactions = [existing("t1", "-10.00", "First"), existing("t2", "-20.00", "Second")];
     backend.pageSize = 1;
 
     const user = renderApp("/transactions");
 
-    expect(await screen.findByText("First")).toBeInTheDocument();
-    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+    expect(await (await list()).findByText("First")).toBeInTheDocument();
+    expect((await list()).queryByText("Second")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Load more" }));
 
-    expect(await screen.findByText("Second")).toBeInTheDocument();
+    expect(await (await list()).findByText("Second")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Category of First"), "cat-groceries");
+    // The first row is preselected: change its category in the edit dialog.
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+
+    await user.click(await dialog.findByRole("button", { name: "Groceries" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(sentBody("PATCH", "/api/v1/transactions/t1")).toEqual({
+      expect(sentBody("PATCH", "/api/v1/transactions/t1")).toMatchObject({
         category_id: "cat-groceries",
       }),
     );
 
-    const row = screen.getByText("First").closest("li");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    if (!row) throw new Error("No row");
+    // Deleting asks first, and only the confirmation deletes.
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    await user.click(within(row).getByRole("button", { name: "Delete" }));
+    const confirm = within(await screen.findByRole("alertdialog"));
 
     expect(backend.count("DELETE", "/api/v1/transactions/t1")).toBe(0);
 
-    await user.click(within(row).getByRole("button", { name: "Delete" }));
+    await user.click(confirm.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(screen.queryByText("First")).not.toBeInTheDocument());
   });
@@ -173,13 +193,13 @@ describe("transactions", () => {
 
     await user.click(await screen.findByRole("button", { name: "Edit" }));
 
-    const form = screen.getByRole("heading", { name: "Edit transaction" }).closest("li");
+    const form = within(await screen.findByRole("dialog"));
 
-    if (!form) throw new Error("No form");
+    expect(form.getByRole("heading", { name: "Edit transaction" })).toBeInTheDocument();
 
-    await user.clear(within(form).getByLabelText("Amount"));
-    await user.type(within(form).getByLabelText("Amount"), "12");
-    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await user.clear(form.getByLabelText("Amount"));
+    await user.type(form.getByLabelText("Amount"), "12");
+    await user.click(form.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(sentBody("PATCH", "/api/v1/transactions/t1")).toEqual({
@@ -193,23 +213,36 @@ describe("transactions", () => {
 
   it("filters through the API", async () => {
     backend.wallets = [testWallet];
+    backend.transactions = [existing("t1", "-10.00", "Tea")];
 
     const user = renderApp("/transactions");
 
-    await user.selectOptions(await screen.findByLabelText("Filter by type"), "income");
+    await user.click(await screen.findByRole("radio", { name: "Income" }));
 
-    expect(await screen.findByText("No transactions match these filters.")).toBeInTheDocument();
-    expect(backend.count("GET", "/api/v1/transactions?type=income&display_currency=UAH")).toBe(1);
+    expect(await screen.findByText("Nothing found")).toBeInTheDocument();
+    // Along with the default period (the current month) the type goes to the API.
+    expect(
+      backend.transactionQueries.filter(
+        (params) => params.get("type") === "income" && params.has("from") && params.has("to"),
+      ),
+    ).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Reset filters" }));
+
+    expect(await (await list()).findByText("Tea")).toBeInTheDocument();
   });
 
   it("is translated into Ukrainian, including system categories", async () => {
     backend.wallets = [testWallet];
 
-    renderApp("/transactions", "uk");
+    const user = renderApp("/transactions", "uk");
 
     expect(await screen.findByRole("heading", { name: "Транзакції" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Гаманці" })).toBeInTheDocument();
-    expect(screen.getAllByRole("option", { name: "Продукти" })).not.toHaveLength(0);
+
+    await user.click((await screen.findAllByRole("button", { name: "Додати" }))[0] as HTMLElement);
+
+    expect(await screen.findByRole("button", { name: "Продукти" })).toBeInTheDocument();
   });
 });
 

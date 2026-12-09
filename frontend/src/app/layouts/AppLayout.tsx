@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
 import { DisplayCurrencyProvider } from "@/features/currencies/display-currency.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
+import { TransactionDialogProvider } from "@/features/transactions/TransactionDialog.tsx";
 import { useApi } from "../api-context.ts";
 import { AppShell } from "./AppShell.tsx";
 import { useLayout } from "./use-layout.ts";
@@ -18,9 +19,11 @@ export function AppLayout() {
     <DisplayCurrencyProvider
       baseCurrency={me.data?.base_currency ?? (me.isError ? "UAH" : undefined)}
     >
-      <AppShell layout={layout} user={user}>
-        <Outlet />
-      </AppShell>
+      <TransactionDialogProvider>
+        <AppShell layout={layout} user={user}>
+          <Outlet />
+        </AppShell>
+      </TransactionDialogProvider>
     </DisplayCurrencyProvider>
   );
 }

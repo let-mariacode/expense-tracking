@@ -92,7 +92,9 @@
     "walletRequired": "Choose a wallet",
     "dateInvalid": "Enter a valid date and time",
     "timezoneInvalid": "Choose a time zone from the list",
-    "passwordMismatch": "Passwords do not match"
+    "passwordMismatch": "Passwords do not match",
+    "transferWalletRequired": "Choose the wallet the money goes to",
+    "transferCurrencyMismatch": "Transfers between wallets in different currencies are not supported yet"
   },
   "profile": {
     "title": "Profile",
@@ -406,7 +408,32 @@
       "allTypes": "Income and expenses",
       "from": "From",
       "to": "To",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "searchPlaceholder": "Search by name or note",
+      "searchShort": "Search",
+      "all": "All",
+      "kinds": {
+        "expense": "Expenses",
+        "income": "Income"
+      },
+      "categories": "Categories",
+      "walletChip": "Wallet",
+      "categoryChip": "Category",
+      "wallets": "Wallets",
+      "typeLabel": "Type",
+      "period": "Period",
+      "presets": {
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "threeMonths": "3 months"
+      },
+      "customRange": "Custom range",
+      "reset": "Reset",
+      "resetAll": "Reset filters",
+      "show_one": "Show {{count}} operation",
+      "show_other": "Show {{count}} operations",
+      "show_few": "Show {{count}} operations",
+      "show_many": "Show {{count}} operations"
     },
     "transfer": {
       "badge": "Transfer",
@@ -431,7 +458,63 @@
       "question": "Always use “{{category}}” for “{{merchant}}”?",
       "apply": "Apply to this merchant",
       "onlyThis": "Only this one"
-    }
+    },
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "and": "and",
+    "addShort": "Add",
+    "importStatement": "Import statement",
+    "emptyTitle": "No transactions yet",
+    "emptyText": "Add the first one by hand or upload a bank statement. Whatever is already in the wallet will not be duplicated.",
+    "nothingFound": "Nothing found",
+    "deleteTitle": "Delete transaction?",
+    "deleteText": "{{name}}, {{amount}}, {{date}}. The balance of wallet “{{wallet}}” will change. This cannot be undone.",
+    "subtitle": {
+      "count_one": "{{shown}} operation",
+      "count_few": "{{shown}} operations",
+      "count_many": "{{shown}} operations",
+      "count_other": "{{shown}} operations",
+      "sources": "data from Monobank, imports and manual entry"
+    },
+    "summary": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "net": "Net for the period"
+    },
+    "detail": {
+      "title": "Details",
+      "category": "Category",
+      "wallet": "Wallet",
+      "source": "Source",
+      "note": "Note",
+      "noNote": "No note",
+      "edit": "Edit",
+      "delete": "Delete",
+      "rateNote": "NBU rate on the date of the transaction",
+      "rule": {
+        "merchant_rule": "Category set by rule: “{{name}}” → {{category}}.",
+        "mcc": "Category set by the MCC code: {{category}}.",
+        "llm": "Category set by the model: {{category}}."
+      }
+    },
+    "dialog": {
+      "addTitle": "New transaction",
+      "editTitle": "Edit transaction",
+      "modes": {
+        "expense": "Expense",
+        "income": "Income",
+        "transfer": "Transfer"
+      },
+      "submit": {
+        "expense": "Add expense",
+        "income": "Add income",
+        "transfer": "Create transfer"
+      },
+      "toWallet": "To wallet",
+      "transferHint": "A transfer between wallets is not counted as expense or income.",
+      "categoryHint": "Not chosen? We will pick the category automatically by rule, MCC code or model."
+    },
+    "listLabel": "Transaction list"
   },
   "conversion": {
     "unavailable": "Rate to {{currency}} unavailable",

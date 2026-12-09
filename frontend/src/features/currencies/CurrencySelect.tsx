@@ -16,6 +16,7 @@ interface CurrencySelectProps {
   describedBy?: string;
   /** Only the code in the options, for tight places such as the header. */
   compact?: boolean;
+  className?: string;
 }
 
 /**
@@ -36,7 +37,7 @@ export function CurrencySelect(props: CurrencySelectProps) {
     <div className="grid gap-1.5">
       <NativeSelect
         id={props.id}
-        className="w-full"
+        className={props.className ?? "w-full"}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
         disabled={props.disabled === true || currencies.isPending}

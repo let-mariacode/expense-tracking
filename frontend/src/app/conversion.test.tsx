@@ -50,6 +50,13 @@ const tx = (id: string, description: string) => ({
   category_id: null,
 });
 
+/** The transaction list; the detail panel repeats the selected row, so queries stay inside it. */
+const list = async () => within(await screen.findByRole("region", { name: "Transaction list" }));
+
+/** The query string of a recorded request path as an object. */
+const query = (path: string | undefined) =>
+  Object.fromEntries(new URL(path ?? "", "http://test").searchParams);
+
 const requests = (path: string) =>
   [...backend.requests].filter((request) => request.path.startsWith(path)).map((r) => r.path);
 
@@ -68,12 +75,17 @@ describe("display currency", () => {
 
     renderApp("/transactions");
 
-    const row = (await screen.findByText("Coffee")).closest("li");
+    const row = (await (await list()).findByText("Coffee")).closest("li");
 
     if (!row) throw new Error("No row");
 
     expect(await within(row).findByText(/≈.*450\.00/)).toBeInTheDocument();
-    expect(requests("/api/v1/transactions")).toEqual(["/api/v1/transactions?display_currency=UAH"]);
+    // The list asks for the current month (the default period) in the display currency.
+    const listRequests = requests("/api/v1/transactions");
+
+    expect(listRequests).toHaveLength(1);
+    expect(query(listRequests[0])).toMatchObject({ display_currency: "UAH" });
+    expect(Object.keys(query(listRequests[0]))).toEqual(["from", "to", "display_currency"]);
   });
 
   it("switches the currency for the list and remembers the choice", async () => {
@@ -99,10 +111,10 @@ describe("display currency", () => {
     await user.selectOptions(select, "USD");
     await user.click(screen.getByRole("link", { name: "Transactions" }));
 
-    expect(await screen.findByText(/≈.*11\.00/)).toBeInTheDocument();
-    expect(requests("/api/v1/transactions").at(-1)).toBe(
-      "/api/v1/transactions?display_currency=USD",
-    );
+    expect(await (await list()).findByText(/≈.*11\.00/)).toBeInTheDocument();
+    expect(query(requests("/api/v1/transactions").at(-1))).toMatchObject({
+      display_currency: "USD",
+    });
     expect(localStorage.getItem("display-currency")).toBe("USD");
   });
 
@@ -119,10 +131,10 @@ describe("display currency", () => {
 
     renderApp("/transactions");
 
-    const marker = await screen.findByText("Rate to UAH unavailable");
+    const marker = await (await list()).findByText("Rate to UAH unavailable");
 
     expect(marker).toHaveAttribute("title", "No official rate exists for this day or currency.");
-    expect(screen.queryByText(/≈/)).not.toBeInTheDocument();
+    expect((await list()).queryByText(/≈/)).not.toBeInTheDocument();
   });
 
   it("shows nothing extra when the transaction is already in the display currency", async () => {
@@ -141,9 +153,9 @@ describe("display currency", () => {
 
     renderApp("/transactions");
 
-    await screen.findByText("Tea");
+    await (await list()).findByText("Tea");
 
-    expect(screen.queryByText(/≈/)).not.toBeInTheDocument();
+    expect((await list()).queryByText(/≈/)).not.toBeInTheDocument();
   });
 
   it("shows wallet balances at current rates with their age, and warns when stale", async () => {

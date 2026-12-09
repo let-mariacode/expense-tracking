@@ -40,32 +40,71 @@ export interface FormatMoneyOptions {
   locale?: string;
   /** Show "+" for positive amounts, for income. */
   signDisplay?: "auto" | "always" | "exceptZero";
+  /** Drop the decimals of a whole amount ("+64 320 ₴"), for totals; rows keep them. */
+  trimWhole?: boolean;
 }
 
+/** Symbols the design uses; every other currency is shown by its ISO code (or the locale's own form in English). */
+const SYMBOLS: Record<string, string> = { UAH: "₴", USD: "$", EUR: "€" };
+
+/** The real minus sign (U+2212), as in the design, not a hyphen. */
+const MINUS = "−";
+
 /**
- * Formats an amount for display, for example ("-1234.5", "UAH", "en") ->
- * "-UAH 1,234.50". Exact for any number of digits: the decimal string is
- * passed to Intl.NumberFormat as a string, never as a number. Decimals present
- * in the data are never hidden by rounding for display.
+ * Formats an amount for display. Ukrainian: "−842,50 ₴", "−$15,49", "€860,00",
+ * "1 200,00 PLN". English: "−₴842.50", "−$15.49", "€860.00". The decimal string
+ * is passed to Intl.NumberFormat as a string, never as a number, so any number
+ * of digits is exact; decimals present in the data are never hidden by rounding.
  */
 export function formatMoney(
   amount: string,
   currency: string,
   options: FormatMoneyOptions = {},
 ): string {
-  const value = parse(amount);
-  const digits = Math.max(displayDigits(currency), value.decimalPlaces());
+  const value = normalizeZero(parse(amount));
+  const negative = value.isNegative() && !value.isZero();
+  const absolute = value.abs();
+  const baseDigits = Math.max(displayDigits(currency), value.decimalPlaces());
+  const digits = options.trimWhole && absolute.isInteger() ? 0 : baseDigits;
+  const locale = options.locale ?? new Intl.NumberFormat().resolvedOptions().locale;
+  const ukrainian = locale.toLowerCase().startsWith("uk");
+  const signDisplay = options.signDisplay ?? "auto";
 
-  const formatter = new Intl.NumberFormat(options.locale, {
-    style: "currency",
-    currency,
+  const sign = negative
+    ? MINUS
+    : signDisplay === "always" || (signDisplay === "exceptZero" && !value.isZero())
+      ? "+"
+      : "";
+
+  const decimals = {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-    signDisplay: options.signDisplay ?? "auto",
-  });
+  };
 
   // A string argument is formatted as an exact decimal (ECMA-402 NumberFormat v3).
-  return formatter.format(normalizeZero(value).toFixed(digits) as `${number}`);
+  const text = absolute.toFixed(digits) as `${number}`;
+  const symbol = SYMBOLS[currency];
+
+  if (symbol === undefined) {
+    if (ukrainian) {
+      return `${sign}${new Intl.NumberFormat(locale, decimals).format(text)} ${currency}`;
+    }
+
+    const formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      ...decimals,
+    });
+
+    return `${sign}${formatter.format(text)}`;
+  }
+
+  const number = new Intl.NumberFormat(locale, decimals).format(text);
+
+  // In Ukrainian only the hryvnia follows the number; dollar and euro keep the symbol first.
+  return ukrainian && currency === "UAH"
+    ? `${sign}${number} ${symbol}`
+    : `${sign}${symbol}${number}`;
 }
 
 /** Sum of decimal strings, as a decimal string. */

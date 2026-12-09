@@ -81,9 +81,19 @@
   --segment-active: #2a3350;
   --skeleton: #1e2538;
   --card-alt: #141a2b;
+  --income: #34e0b4;
+  --avatar-1: #2dd4bf;
+  --avatar-2: #9b8cff;
+  --avatar-3: #34e0b4;
+  --avatar-4: #4fb8e8;
+  --avatar-5: #6d74ff;
+  --avatar-6: #f59fb0;
+  --avatar-7: #f2b84b;
+  --avatar-8: #e879a9;
   --overlay: rgb(7 10 18 / 65%);
   --elev-dialog: 0 30px 80px rgb(0 0 0 / 50%);
   --elev-panel: 0 20px 50px rgb(0 0 0 / 50%);
+  --elev-drawer: -20px 0 60px rgb(0 0 0 / 40%);
 }
 
 [data-theme="light"] {
@@ -154,8 +164,18 @@
   --segment-active: #dde3f5;
   --skeleton: #e8ecf4;
   --card-alt: #ecf0ff;
+  --income: #0f9f7a;
+  --avatar-1: #0f9f90;
+  --avatar-2: #6f5bd6;
+  --avatar-3: #0f9f7a;
+  --avatar-4: #0b6e9e;
+  --avatar-5: #4048d8;
+  --avatar-6: #b03a5e;
+  --avatar-7: #8a5a00;
+  --avatar-8: #b0427a;
   --overlay: rgb(7 10 18 / 65%);
   /* derived: soft shadows tinted with the text colour */
   --elev-dialog: 0 30px 80px rgb(20 26 43 / 18%);
   --elev-panel: 0 20px 50px rgb(20 26 43 / 16%);
+  --elev-drawer: -20px 0 60px rgb(20 26 43 / 16%);
 }

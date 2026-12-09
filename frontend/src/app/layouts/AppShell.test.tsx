@@ -105,7 +105,10 @@ describe("AppShell", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.getAttribute("aria-label") ?? l.textContent),
-    ).toEqual(["Home", "Operations", "Add transaction", "Analytics", "More"]);
+    ).toEqual(["Home", "Operations", "Analytics", "More"]);
+
+    // The centre "+" opens the add dialog rather than navigating.
+    expect(within(nav).getByRole("button", { name: "Add transaction" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "More" })).toHaveAttribute("href", "/profile");
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
