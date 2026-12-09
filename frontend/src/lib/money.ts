@@ -122,3 +122,58 @@ export function compareAmounts(a: string, b: string): -1 | 0 | 1 {
 function normalizeZero(value: Decimal): Decimal {
   return value.isZero() ? new Decimal(0) : value;
 }
+
+/** `a - b` as a decimal string. */
+export function subtractAmounts(a: string, b: string): string {
+  return normalizeZero(parse(a).minus(parse(b))).toFixed();
+}
+
+/** `amount / count`, rounded to `digits` decimals (half to even), as a decimal string. */
+export function divideAmount(amount: string, count: number, digits = 2): string {
+  if (count <= 0) throw new Error("Cannot divide by zero or less");
+
+  return normalizeZero(parse(amount).dividedBy(count).toDecimalPlaces(digits)).toFixed();
+}
+
+/** `part / whole` as a whole percentage string ("40"), or null when `whole` is zero. */
+export function percentOf(part: string, whole: string): string | null {
+  const total = parse(whole);
+
+  if (total.isZero()) return null;
+
+  return normalizeZero(parse(part).dividedBy(total).times(100).toDecimalPlaces(0)).toFixed();
+}
+
+/** How much `current` differs from `previous`, in whole percent ("-8"); null when `previous` is zero. */
+export function percentChange(current: string, previous: string): string | null {
+  const base = parse(previous);
+
+  if (base.isZero()) return null;
+
+  return normalizeZero(
+    parse(current).minus(base).dividedBy(base.abs()).times(100).toDecimalPlaces(0),
+  ).toFixed();
+}
+
+/**
+ * A short amount for charts: "64,3 тис. ₴" in Ukrainian, "₴64.3k" in English
+ * (thousands with one decimal). Amounts under a thousand keep their whole value.
+ */
+export function formatThousands(amount: string, currency: string, locale?: string): string {
+  const value = parse(amount);
+  const ukrainian = locale?.toLowerCase().startsWith("uk") === true;
+  const symbol = SYMBOLS[currency] ?? currency;
+  const sign = value.isNegative() && !value.isZero() ? MINUS : "";
+  const abs = value.abs();
+  const shown = abs.lt(1000)
+    ? abs.toDecimalPlaces(0).toFixed()
+    : abs.dividedBy(1000).toDecimalPlaces(1).toFixed();
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(shown as never);
+  const unit = abs.lt(1000) ? "" : ukrainian ? " тис." : "k";
+
+  if (ukrainian) return `${sign}${number}${unit} ${symbol}`;
+
+  return SYMBOLS[currency]
+    ? `${sign}${symbol}${number}${unit}`
+    : `${sign}${number}${unit} ${currency}`;
+}

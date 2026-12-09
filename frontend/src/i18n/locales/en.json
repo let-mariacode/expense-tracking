@@ -626,7 +626,113 @@
       "title": "Transactions not included in these totals: {{count}}",
       "explanation": "There is no exchange rate for their day, so they are left out instead of being converted at another day's rate.",
       "line": "{{currency}}: {{count}}"
-    }
+    },
+    "subtitle": "All wallets · amounts converted to {{currency}} at the NBU rate",
+    "currencyIn": {
+      "UAH": "hryvnia",
+      "USD": "dollars",
+      "EUR": "euros",
+      "other": "{{code}}"
+    },
+    "periodNames": {
+      "m6": "6 mo.",
+      "year": "Year",
+      "all": "All"
+    },
+    "monthsNom": {
+      "m01": "January",
+      "m02": "February",
+      "m03": "March",
+      "m04": "April",
+      "m05": "May",
+      "m06": "June",
+      "m07": "July",
+      "m08": "August",
+      "m09": "September",
+      "m10": "October",
+      "m11": "November",
+      "m12": "December"
+    },
+    "monthsLoc": {
+      "m01": "January",
+      "m02": "February",
+      "m03": "March",
+      "m04": "April",
+      "m05": "May",
+      "m06": "June",
+      "m07": "July",
+      "m08": "August",
+      "m09": "September",
+      "m10": "October",
+      "m11": "November",
+      "m12": "December"
+    },
+    "monthsIns": {
+      "m01": "January",
+      "m02": "February",
+      "m03": "March",
+      "m04": "April",
+      "m05": "May",
+      "m06": "June",
+      "m07": "July",
+      "m08": "August",
+      "m09": "September",
+      "m10": "October",
+      "m11": "November",
+      "m12": "December"
+    },
+    "kpi": {
+      "expensesIn": "Expenses, {{month}}",
+      "incomeIn": "Income, {{month}}",
+      "savings": "Savings rate",
+      "perDay": "Spending per day",
+      "expLess": "▼ {{n}}% less than in {{month}}",
+      "expMore": "▲ {{n}}% more than in {{month}}",
+      "incLess": "▼ {{n}}% less",
+      "incMore": "▲ {{n}}% more",
+      "same": "— no change",
+      "expLessShort": "▼ {{n}}%",
+      "expMoreShort": "▲ {{n}}%",
+      "savedNote": "of income set aside",
+      "perDayNote_one": "on average over {{count}} day",
+      "perDayNote_other": "on average over {{count}} days",
+      "perDayNote_few": "on average over {{count}} days",
+      "perDayNote_many": "on average over {{count}} days"
+    },
+    "chart": {
+      "title": "Income and expenses",
+      "income": "Income",
+      "expenses": "Expenses",
+      "incomeShort": "Inc.",
+      "expensesShort": "Exp.",
+      "readout": "income {{income}} · expenses {{expenses}} · saved {{saved}}",
+      "aria": "Income and expenses by month"
+    },
+    "where": {
+      "title": "Where the money goes",
+      "other": "Other",
+      "compare": "Compared with {{month}}",
+      "same": "unchanged"
+    },
+    "balance": {
+      "title": "Total balance",
+      "short": "Balance",
+      "change_one": "{{amount}} over {{count}} month",
+      "change_other": "{{amount}} over {{count}} months",
+      "aria": "Total balance at the end of each month: {{values}}",
+      "unavailable": "The balance needs exchange rates that are not available now.",
+      "change_few": "{{amount}} over {{count}} months",
+      "change_many": "{{amount}} over {{count}} months"
+    },
+    "top": {
+      "title": "Largest expenses"
+    },
+    "emptyTitle": "No data for analytics yet",
+    "emptyText": "Add transactions or import a statement and analytics will appear here.",
+    "add": "Add",
+    "importStatement": "Import statement",
+    "scope": "Period",
+    "monthPick": "Month"
   },
   "monobank": {
     "title": "Monobank",

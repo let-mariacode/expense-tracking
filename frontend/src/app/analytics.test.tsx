@@ -30,18 +30,35 @@ const summary = {
 };
 
 const trends = {
-  from: "2026-12-01",
+  from: "2026-07-01",
   to: "2026-12-15",
-  interval: "day",
+  interval: "month",
   timezone: "Europe/Kyiv",
   display_currency: "UAH",
   exclude_transfers: true,
   unconverted: { count: 0, by_currency: [] },
   series: [
-    { period: "2026-12-01", expenses: "500.00", income: "0.00", net: "-500.00" },
-    { period: "2026-12-02", expenses: "205.00", income: "1000.00", net: "795.00" },
+    { period: "2026-11", expenses: "400.00", income: "900.00", net: "500.00" },
+    { period: "2026-12", expenses: "705.00", income: "1000.00", net: "295.00" },
   ],
 };
+
+const expense = (id: string, amount: string, description: string) => ({
+  id,
+  wallet_id: "wallet-1",
+  occurred_at: "2026-12-08T10:00:00.000Z",
+  source: "manual",
+  amount,
+  currency: "UAH",
+  settlement_amount: amount,
+  settlement_currency: "UAH",
+  description,
+  merchant_name: null,
+  merchant_key: null,
+  category_id: null,
+  category_source: null,
+  transfer_transaction_id: null,
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -58,6 +75,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 function renderApp(path = "/analytics") {
@@ -79,111 +97,136 @@ const lastQuery = (kind: "summary" | "trends") =>
     .map((request) => Object.fromEntries(new URL(request.path, "http://test").searchParams))
     .at(-1);
 
+function setWidth(layout: "mobile" | "tablet") {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("max-width") ? layout === "mobile" : false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+/** Every query of a kind so far (the page asks for the month and for the one before it). */
+const asked = (kind: "summary" | "trends") =>
+  backend.requests
+    .filter((request) => request.path.startsWith(`/api/v1/analytics/${kind}`))
+    .map((request) => Object.fromEntries(new URL(request.path, "http://test").searchParams));
+
 describe("analytics page", () => {
-  it("shows this month, in the display currency, with transfers left out", async () => {
+  it("shows six months in the display currency, with transfers left out", async () => {
     renderApp();
 
     expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
-    expect(await screen.findByText(/705\.00/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("All wallets · amounts converted to hryvnia at the NBU rate"),
+    ).toBeInTheDocument();
 
-    expect(lastQuery("summary")).toEqual({
+    expect(lastQuery("trends")).toEqual({
+      from: "2026-07-01",
+      to: "2026-12-15",
+      display_currency: "UAH",
+      exclude_transfers: "true",
+      interval: "month",
+    });
+
+    // The latest month is selected: its range ends today.
+    expect(asked("summary")).toContainEqual({
       from: "2026-12-01",
       to: "2026-12-15",
       display_currency: "UAH",
       exclude_transfers: "true",
     });
 
-    expect(lastQuery("trends")).toMatchObject({ interval: "day", from: "2026-12-01" });
+    // And the month before, to compare with.
+    expect(asked("summary")).toContainEqual(
+      expect.objectContaining({ from: "2026-11-01", to: "2026-11-30" }),
+    );
   });
 
-  it("shows totals, category shares and the trend", async () => {
+  it("fills the cards for the selected month", async () => {
     renderApp();
 
-    const expenses = (await screen.findByText("Expenses", { selector: "dt" })).closest("div");
+    expect(await screen.findByText("Expenses, December")).toBeInTheDocument();
+    expect(screen.getByText("₴705", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("₴1,000", { selector: "span" })).toBeInTheDocument();
 
-    expect(expenses).toHaveTextContent(/705\.00/);
-    expect(screen.getByText("Income", { selector: "dt" }).closest("div")).toHaveTextContent(
-      /1,000\.00/,
-    );
-    expect(screen.getByText("Net", { selector: "dt" }).closest("div")).toHaveTextContent(
-      /\+.*295\.00/,
-    );
-
-    const byCategory = (
-      await screen.findByRole("heading", { name: "Expenses by category" })
-    ).closest("[data-slot=card]") as HTMLElement;
-
-    expect(within(byCategory).getByText("Groceries")).toBeInTheDocument();
-    expect(within(byCategory).getByText("70.92%")).toBeInTheDocument();
-    expect(within(byCategory).getByText("Uncategorized")).toBeInTheDocument();
-    expect(within(byCategory).getByText("29.08%")).toBeInTheDocument();
-
-    const income = screen
-      .getByRole("heading", { name: "Income by category" })
-      .closest("[data-slot=card]") as HTMLElement;
-
-    expect(within(income).getByText("Salary")).toBeInTheDocument();
-
-    // The chart's numbers are also available as a table.
-    const table = await screen.findByRole("table");
-
-    expect(within(table).getByText(/Dec 1/)).toBeInTheDocument();
-    expect(within(table).getAllByText(/500\.00/)[0]).toBeInTheDocument();
+    // (1000 - 705) / 1000, and 705 over the 15 days elapsed.
+    expect(screen.getByText("30%")).toBeInTheDocument();
+    expect(screen.getByText("₴47")).toBeInTheDocument();
+    expect(screen.getByText("on average over 15 days")).toBeInTheDocument();
   });
 
-  it("asks again when transfers are included", async () => {
+  it("reads the month in the chart and asks for the month that is clicked", async () => {
     const user = renderApp();
 
-    await screen.findByText(/705\.00/);
+    await screen.findByText("Expenses, December");
 
-    await user.click(screen.getByLabelText("Leave out transfers between my wallets"));
+    expect(screen.getByText(/income ₴1k · expenses ₴705 · saved 30%/)).toBeInTheDocument();
 
-    await waitFor(() => expect(lastQuery("summary")).toMatchObject({ exclude_transfers: "false" }));
-    expect(lastQuery("trends")).toMatchObject({ exclude_transfers: "false" });
+    await user.click(screen.getByRole("button", { name: "Nov" }));
+
+    await waitFor(() =>
+      expect(asked("summary")).toContainEqual(
+        expect.objectContaining({ from: "2026-10-01", to: "2026-10-31" }),
+      ),
+    );
+
+    expect(await screen.findByText("Expenses, November")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nov" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("switches period with the presets", async () => {
+  it("switches the period and asks for that many months", async () => {
     const user = renderApp();
 
-    await screen.findByText(/705\.00/);
+    await screen.findByText("Expenses, December");
 
-    await user.click(screen.getByRole("button", { name: "Last month" }));
-
-    await waitFor(() =>
-      expect(lastQuery("summary")).toMatchObject({ from: "2026-11-01", to: "2026-11-30" }),
-    );
-
-    await user.click(screen.getByRole("button", { name: "This year" }));
+    await user.click(screen.getByRole("radio", { name: "Year" }));
 
     await waitFor(() =>
-      expect(lastQuery("trends")).toMatchObject({
-        from: "2026-01-01",
-        to: "2026-12-15",
-        interval: "month",
-      }),
+      expect(lastQuery("trends")).toMatchObject({ from: "2026-01-01", interval: "month" }),
     );
 
-    expect(screen.getByRole("button", { name: "This year" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await user.click(screen.getByRole("radio", { name: "All" }));
+
+    await waitFor(() => expect(lastQuery("trends")).toMatchObject({ from: "2022-01-01" }));
   });
 
-  it("falls back to months when the range is too long for one point per day", async () => {
-    const user = renderApp();
+  it("lists the share of each category, the rest as Other", async () => {
+    renderApp();
 
-    await screen.findByText(/705\.00/);
+    const section = within(await screen.findByRole("region", { name: "Where the money goes" }));
 
-    const from = screen.getByLabelText("From");
+    expect(section.getByText("Groceries")).toBeInTheDocument();
+    expect(section.getByText("71%")).toBeInTheDocument();
+    expect(section.getByText("Uncategorized")).toBeInTheDocument();
+    expect(section.getByText("29%")).toBeInTheDocument();
+  });
 
-    await user.clear(from);
-    await user.type(from, "2025-01-01");
+  it("lists the largest expenses of the month", async () => {
+    backend.transactions = [
+      expense("a", "-100.00", "Small"),
+      expense("b", "-4280.00", "Utilities"),
+      expense("c", "500.00", "Refund"),
+    ];
 
-    await waitFor(() =>
-      expect(lastQuery("trends")).toMatchObject({ from: "2025-01-01", interval: "month" }),
-    );
+    renderApp();
 
-    expect(screen.getByText(/limited to 366 days/)).toBeInTheDocument();
+    const section = within(await screen.findByRole("region", { name: "Largest expenses" }));
+
+    expect(await section.findByText("Utilities")).toBeInTheDocument();
+
+    const rows = section.getAllByRole("listitem");
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("₴4,280");
+    expect(section.queryByText("Refund")).not.toBeInTheDocument();
+  });
+
+  it("describes the balance chart for screen readers", async () => {
+    renderApp();
+
+    expect(
+      await screen.findByRole("img", { name: /Total balance at the end of each month/ }),
+    ).toBeInTheDocument();
   });
 
   it("uses the display currency chosen on the profile page", async () => {
@@ -195,31 +238,6 @@ describe("analytics page", () => {
     await user.click(screen.getByRole("link", { name: "Analytics" }));
 
     await waitFor(() => expect(lastQuery("summary")).toMatchObject({ display_currency: "USD" }));
-  });
-
-  it("does not ask for a range that cannot be valid", async () => {
-    const user = renderApp();
-
-    await screen.findByText(/705\.00/);
-
-    const before = backend.requests.length;
-    const to = screen.getByLabelText("To");
-
-    await user.clear(to);
-    await user.type(to, "2026-11-01");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The start date is after the end date.",
-    );
-
-    expect(
-      backend.requests
-        .slice(before)
-        .filter(
-          (request) =>
-            request.path.includes("/analytics/") && request.path.includes("to=2026-11-01"),
-        ),
-    ).toHaveLength(0);
   });
 
   it("says plainly which transactions are not counted", async () => {
@@ -239,22 +257,16 @@ describe("analytics page", () => {
     expect(notice.closest("output")).toHaveTextContent(/another day's rate/);
   });
 
-  it("shows an empty state for a period without transactions", async () => {
-    backend.analyticsSummary = {
-      ...summary,
-      total_expenses: "0.00",
-      total_income: "0.00",
-      net: "0.00",
-      expense_count: 0,
-      income_count: 0,
-      expense_categories: [],
-      income_categories: [],
-    };
+  it("shows an empty state when there is nothing in the range", async () => {
+    backend.analyticsTrends = { ...trends, series: [] };
 
     renderApp();
 
-    expect(await screen.findByText("No transactions in this period.")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(await screen.findByText("No data for analytics yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Import statement" })).toHaveAttribute(
+      "href",
+      "/imports",
+    );
   });
 
   it("offers a retry when loading fails", async () => {
@@ -272,5 +284,17 @@ describe("analytics page", () => {
     await user.click(await screen.findByRole("link", { name: "Analytics" }));
 
     expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+  });
+
+  it("keeps only the two main cards and the three sections on mobile", async () => {
+    setWidth("mobile");
+
+    renderApp();
+
+    expect(await screen.findByText("Expenses, December")).toBeInTheDocument();
+    expect(screen.queryByText("Savings rate")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Largest expenses" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nov" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Where the money goes" })).toBeInTheDocument();
   });
 });

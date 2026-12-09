@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { compareAmounts, formatMoney, isDecimalString, sumAmounts } from "./money.ts";
+import {
+  compareAmounts,
+  divideAmount,
+  formatMoney,
+  formatThousands,
+  isDecimalString,
+  percentChange,
+  percentOf,
+  subtractAmounts,
+  sumAmounts,
+} from "./money.ts";
 
 // Intl output uses narrow/non-breaking spaces in some locales; compare loosely.
 const plain = (text: string) => text.replaceAll(/\s/gu, " ");
@@ -86,5 +96,28 @@ describe("decimal helpers", () => {
     expect(isDecimalString("-12.50")).toBe(true);
     expect(isDecimalString(12.5)).toBe(false);
     expect(isDecimalString("+1")).toBe(false);
+  });
+});
+
+describe("analytics helpers", () => {
+  it("computes whole-percent changes and shares exactly", () => {
+    expect(percentChange("35345.00", "38420.00")).toBe("-8");
+    expect(percentChange("67000", "64320")).toBe("4");
+    expect(percentChange("10", "0")).toBeNull();
+    expect(percentOf("25900", "64320")).toBe("40");
+    expect(percentOf("1", "0")).toBeNull();
+  });
+
+  it("subtracts and divides decimal strings", () => {
+    expect(subtractAmounts("0.3", "0.1")).toBe("0.2");
+    expect(divideAmount("38420", 8)).toBe("4802.5");
+  });
+
+  it("shortens amounts to thousands", () => {
+    expect(formatThousands("64320", "UAH", "uk")).toBe("64,3 тис. ₴");
+    expect(formatThousands("38420", "UAH", "en")).toBe("₴38.4k");
+    expect(formatThousands("-32700", "UAH", "uk")).toBe("−32,7 тис. ₴");
+    expect(formatThousands("640", "USD", "en")).toBe("$640");
+    expect(formatThousands("1500", "PLN", "en")).toBe("1.5k PLN");
   });
 });
