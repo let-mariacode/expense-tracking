@@ -118,7 +118,7 @@ describe("login", () => {
 
     await logIn();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No connection to the server");
   });
 });
 

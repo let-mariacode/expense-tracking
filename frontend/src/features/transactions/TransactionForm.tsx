@@ -324,7 +324,7 @@ export function TransactionForm({
             {t("transactions.amount")}
           </label>
 
-          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+          <div className="flex min-w-0 flex-1 items-baseline gap-1.5 rounded-12 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-4 focus-within:outline-ring">
             <span
               aria-hidden
               className={cn(

@@ -107,9 +107,10 @@ function Sidebar({ user }: { user: ShellUser | undefined }) {
 
       <Link
         to="/profile"
-        aria-label={t("shell.profileCard")}
         className={cn("mt-auto flex items-center gap-2.5 rounded-14 bg-card-alt p-2.5", FOCUS)}
       >
+        <span className="sr-only">{t("shell.profileCard")}</span>
+
         <Avatar user={user} className="size-9" />
 
         <span className="grid min-w-0">

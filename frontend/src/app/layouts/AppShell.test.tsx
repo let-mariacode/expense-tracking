@@ -58,13 +58,13 @@ describe("AppShell", () => {
       "Import",
       "Monobank",
       "Categories",
-      "Profile and settings",
+      expect.stringMatching(/^Profile and settings/),
     ]);
     expect(within(nav).getByRole("link", { name: "Transactions" })).toHaveAttribute(
       "data-status",
       "active",
     );
-    expect(within(nav).getByRole("link", { name: "Profile and settings" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: /^Profile and settings/ })).toHaveAttribute(
       "href",
       "/profile",
     );

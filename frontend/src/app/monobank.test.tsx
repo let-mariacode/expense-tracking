@@ -56,7 +56,11 @@ describe("Monobank page", () => {
     await user.type(field, "wrong");
     await user.click(screen.getByRole("button", { name: "Connect and find accounts" }));
 
-    expect(await screen.findByText("Monobank did not accept this token.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Monobank did not accept the token. Check that you copied it in full and try again.",
+      ),
+    ).toBeInTheDocument();
     expect(field).toHaveValue("");
   });
 

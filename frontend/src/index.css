@@ -110,6 +110,7 @@
   --color-row-selected: var(--row-selected);
   --color-segment-active: var(--segment-active);
   --color-skeleton: var(--skeleton);
+  --color-warning: var(--warning);
   --color-overlay: var(--overlay);
   --color-accent-to: var(--accent-to);
   --color-accent-from: var(--accent-from);

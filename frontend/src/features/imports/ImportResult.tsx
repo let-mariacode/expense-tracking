@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorBlock } from "@/components/ui/error-state.tsx";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -111,11 +112,9 @@ export function ImportResult(props: {
       ) : null}
 
       {data.status === "failed" ? (
-        <div role="alert" className="text-14 text-danger-foreground">
-          <p className="font-bold">{t("imports.status.failed")}</p>
-
-          <p>{t(failureKey(data.error?.code ?? ""))}</p>
-        </div>
+        <ErrorBlock title={t("imports.status.failed")}>
+          {t(failureKey(data.error?.code ?? ""))}
+        </ErrorBlock>
       ) : null}
 
       {data.status === "completed" ? <Counts data={data} compact={compact} /> : null}

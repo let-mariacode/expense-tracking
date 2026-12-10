@@ -18,7 +18,7 @@ export function EmptyState(props: {
   const Icon = props.icon;
 
   return (
-    <section className="grid justify-items-start gap-4 rounded-22 border border-border bg-card p-6">
+    <section className="grid justify-items-start gap-3.5 rounded-22 border border-border bg-card p-6">
       <span
         className={cn("flex size-14 items-center justify-center rounded-18", TONES[props.tone])}
       >
@@ -26,7 +26,7 @@ export function EmptyState(props: {
       </span>
 
       <div className="grid gap-1.5">
-        <h3 className="text-18 font-extrabold">{props.title}</h3>
+        <h2 className="text-18 font-extrabold">{props.title}</h2>
 
         {props.children ? (
           <p className="text-14 leading-normal text-muted-foreground">{props.children}</p>

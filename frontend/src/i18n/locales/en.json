@@ -131,7 +131,7 @@
     "reload": "Reload the app"
   },
   "errors": {
-    "network_error": "Cannot reach the server. Check your connection.",
+    "network_error": "No connection to the server. Your data is safe, try again in a minute.",
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "invalid_credentials": "Invalid email or password",
     "email_taken": "An account with this email already exists",
@@ -262,7 +262,7 @@
       "pending": "Waiting to be processed…",
       "processing": "Reading the statement…",
       "completed": "The import is finished.",
-      "failed": "The import failed.",
+      "failed": "Import failed",
       "label": "Status"
     },
     "counts": {
@@ -876,7 +876,7 @@
     "accountError": "The last attempt failed. It will be tried again.",
     "errors": {
       "token_required": "Enter the token.",
-      "invalid_token": "Monobank did not accept this token.",
+      "invalid_token": "Monobank did not accept the token. Check that you copied it in full and try again.",
       "rate_limited": "Monobank asks to wait a minute.",
       "unavailable": "Monobank is not available. Try again later.",
       "queue_unavailable": "Synchronization is not available right now."
@@ -951,12 +951,22 @@
     "sampleEmptyTransactionsTitle": "No transactions",
     "sampleEmptyTransactionsText": "Import a statement or add a transaction by hand.",
     "sampleErrorTitle": "Could not load data",
-    "sampleErrorText": "Check your connection and try again.",
+    "sampleErrorText": "No connection to the server. Your data is safe, try again in a minute.",
     "sampleRetry": "Try again",
     "sampleLabel": "Name",
     "sampleSave": "Save",
     "sampleFieldError": "Enter a name",
-    "sampleCategories": "Categories"
+    "sampleCategories": "Categories",
+    "sampleStaleRate": "The exchange rate is unavailable right now. Showing the last known rate from 08:00.",
+    "sampleFileError": "The file does not look like a statement in the chosen format. Check the bank format.",
+    "sampleTokenLabel": "Token",
+    "sampleTransactionTitle": "Delete transaction?",
+    "sampleTransactionText": "Silpo, −842.50 ₴, 8 December. The balance of the wallet “Monobank black” will change. This cannot be undone.",
+    "sampleWalletTitle": "Delete wallet?",
+    "sampleWalletText": "The wallet “Cash” and all its 34 transactions will be deleted forever. Categories and rules will stay. To confirm, type the word DELETE.",
+    "sampleDeleteWallet": "Delete wallet",
+    "sampleDelete": "Delete",
+    "sampleTryAgain": "Try again"
   },
   "calendar": {
     "thisMonth": "This month",

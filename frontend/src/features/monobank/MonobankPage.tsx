@@ -6,6 +6,7 @@ import type { MonobankStatus } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
+import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { Field } from "@/components/Field.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
@@ -301,6 +302,7 @@ function ConnectCard({ mobile }: { mobile: boolean }) {
             type="password"
             autoComplete="off"
             className="h-12"
+            aria-invalid={error ? true : undefined}
             value={token}
             onChange={(event) => setToken(event.target.value)}
           />
@@ -308,7 +310,7 @@ function ConnectCard({ mobile }: { mobile: boolean }) {
 
         <HistorySelect id="monobank-history" value={months} onChange={setMonths} />
 
-        {error ? <ErrorNotice message={error} /> : null}
+        {error ? <ErrorLine>{t(error)}</ErrorLine> : null}
 
         <Button
           type="submit"

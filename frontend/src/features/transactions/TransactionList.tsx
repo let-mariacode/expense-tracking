@@ -99,7 +99,7 @@ export function TransactionList(props: {
               compact ? "pt-4 pb-1 pl-0.5 text-11" : "pt-4 pb-2",
             )}
           >
-            <h3>{dayLabel(group.day, i18n.language, t)}</h3>
+            <h2>{dayLabel(group.day, i18n.language, t)}</h2>
 
             <span className="tabular-nums">
               {dayTotalLabel(group.rows, i18n.language, t("transactions.and"))}

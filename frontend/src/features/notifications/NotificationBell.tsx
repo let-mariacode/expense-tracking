@@ -58,6 +58,7 @@ export function NotificationBell() {
         <Popover.Content
           align="start"
           sideOffset={8}
+          aria-label={t("notifications.title")}
           collisionPadding={16}
           className="z-50 w-100 overflow-hidden rounded-20 border border-border-strong bg-card text-card-foreground shadow-panel outline-hidden"
         >

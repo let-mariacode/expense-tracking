@@ -4,6 +4,7 @@ import { AlertDialog } from "radix-ui";
 import { useTranslation } from "react-i18next";
 import { Button } from "./button.tsx";
 import { OVERLAY_CLASS } from "./dialog.tsx";
+import { useReturnFocus } from "./return-focus.ts";
 import { ErrorLine } from "./error-state.tsx";
 import { Input } from "./input.tsx";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "./sheet.tsx";
@@ -141,20 +142,21 @@ function ConfirmBody(props: {
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const isMobile = useIsMobile();
+  const returnFocus = useReturnFocus();
   const asSheet = props.presentation === "sheet" || (props.presentation !== "dialog" && isMobile);
   const typedConfirmation = props.typedConfirmation === true;
 
   if (asSheet) {
     return (
       <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-        <SheetContent>
+        <SheetContent className="gap-4.5">
           <ConfirmBody
             typedConfirmation={typedConfirmation}
             confirmLabel={props.confirmLabel}
             onConfirm={props.onConfirm}
             title={<SheetTitle>{props.title}</SheetTitle>}
             description={
-              <SheetDescription className="leading-relaxed">{props.description}</SheetDescription>
+              <SheetDescription className="leading-copy">{props.description}</SheetDescription>
             }
             Cancel={SheetAction}
             Confirm={SheetAction}
@@ -169,7 +171,10 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={OVERLAY_CLASS} />
 
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 grid w-11/12 max-w-110 -translate-x-1/2 -translate-y-1/2 justify-items-start gap-4 rounded-24 border border-border bg-card p-7 text-card-foreground shadow-dialog outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95">
+        <AlertDialog.Content
+          {...returnFocus}
+          className="fixed top-1/2 left-1/2 z-50 grid w-11/12 max-w-110 -translate-x-1/2 -translate-y-1/2 justify-items-start gap-4.5 rounded-24 border border-border bg-card p-7 text-card-foreground shadow-dialog outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+        >
           <ConfirmBody
             typedConfirmation={typedConfirmation}
             confirmLabel={props.confirmLabel}
@@ -180,7 +185,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
               </AlertDialog.Title>
             }
             description={
-              <AlertDialog.Description className="text-14 leading-relaxed text-muted-foreground">
+              <AlertDialog.Description className="text-14 leading-copy text-muted-foreground">
                 {props.description}
               </AlertDialog.Description>
             }

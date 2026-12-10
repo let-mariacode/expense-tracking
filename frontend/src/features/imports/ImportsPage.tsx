@@ -288,7 +288,7 @@ export function ImportsPage() {
 
       {fileZone}
 
-      {error ? <ErrorNotice message={error} /> : null}
+      {error ? <ErrorNotice title="imports.status.failed" message={error} /> : null}
 
       <Button
         type="submit"
@@ -435,7 +435,6 @@ function RecentImports(props: {
           <li key={item.id} className="border-t border-sidebar-border first:border-t-0">
             <button
               type="button"
-              aria-label={t("imports.details")}
               aria-pressed={item.id === props.shownId}
               onClick={() => props.onShow(item.id)}
               className={cn(

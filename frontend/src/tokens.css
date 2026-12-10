@@ -73,6 +73,7 @@
   --danger-foreground: #fca5a5;
   --danger-solid: #d14343;
   --danger-solid-foreground: #ffffff;
+  --warning: #f2b84b;
   --chip-foreground: #c5cce0;
   --selected-foreground: #ffffff;
   --muted-soft: #8993af;
@@ -154,6 +155,8 @@
   /* derived: the soft overlay doubled */
   --hover-strong: rgb(20 26 43 / 8%);
   --danger-foreground: #b42323;
+  /* derived: the dark amber is too light on white */
+  --warning: #a8710f;
   --danger-solid: #d14343;
   --danger-solid-foreground: #ffffff;
   --chip-foreground: #3a4560;

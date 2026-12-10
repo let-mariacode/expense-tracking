@@ -285,7 +285,7 @@ describe("import page", () => {
 
     const alert = await screen.findByRole("alert");
 
-    expect(alert).toHaveTextContent("The import failed.");
+    expect(alert).toHaveTextContent("Import failed");
     expect(alert).toHaveTextContent("The file does not look like a statement in the chosen format");
   });
 
@@ -372,7 +372,7 @@ describe("import page", () => {
 
     expect(item).toHaveTextContent("4 imported, 0 already there, 0 errors");
 
-    await user.click(within(item).getByRole("button", { name: "Show result" }));
+    await user.click(within(item).getByRole("button", { name: /october.csv/ }));
 
     expect(await screen.findByRole("heading", { name: "Import result" })).toBeInTheDocument();
     expect(count("Imported")).toBe("4");
