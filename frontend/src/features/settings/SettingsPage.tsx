@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { User } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
+import { NAV_ITEMS } from "@/app/layouts/nav-items.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -48,6 +49,8 @@ export function SettingsPage() {
         {mobile ? null : <p className="text-14 text-muted-foreground">{t("settings.subtitle")}</p>}
       </header>
 
+      {mobile ? <MobileSections /> : null}
+
       {me.isPending ? <SettingsSkeleton /> : null}
 
       {me.isError ? (
@@ -76,6 +79,32 @@ export function SettingsPage() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Mobile: the bottom bar has no room for every section, so the rest are reached from here. */
+const MOBILE_SECTIONS = new Set(["/imports", "/monobank", "/categories"]);
+
+export function MobileSections() {
+  const { t } = useTranslation();
+
+  return (
+    <nav
+      aria-label={t("settings.sections")}
+      className="grid gap-1 rounded-22 border border-border bg-card p-2"
+    >
+      {NAV_ITEMS.filter((item) => MOBILE_SECTIONS.has(item.to)).map((item) => (
+        <Link
+          key={item.to}
+          to={item.to}
+          className="flex items-center gap-3 rounded-14 px-3 py-3 text-15 font-semibold outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <item.icon className="size-5 text-accent-icon" />
+
+          {t(item.label)}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

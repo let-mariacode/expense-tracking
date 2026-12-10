@@ -2,12 +2,14 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from 
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   transactionAuditLog,
+  transactionSplits,
   transactions,
   type AuditChanges,
   type NewTransactionRow,
   type TransactionRow,
 } from "../../infrastructure/database/schema/index.js";
 import type { Cursor } from "./cursor.js";
+import { createSplitsRepository } from "./splits.repository.js";
 
 export interface TransactionFilters {
   walletId?: string | undefined;
@@ -22,13 +24,19 @@ export interface TransactionFilters {
   search?: string | undefined;
   /** linked: only transfers; unlinked: only transactions that are not transfers. */
   transfer?: "linked" | "unlinked" | undefined;
+  /** flagged: online store or unclear merchant (Q23); or one of the two kinds. */
+  flag?: "flagged" | "online_store" | "unclear" | undefined;
+  /** split: divided into parts; unsplit: not divided. */
+  split?: "split" | "unsplit" | undefined;
 }
 
 /** Makes LIKE treat the user's %, _ and \ as ordinary characters. */
 const likePattern = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
 function filterConditions(filters: TransactionFilters) {
-  const { walletId, categoryId, type, from, to, search, transfer } = filters;
+  const { walletId, categoryId, type, from, to, search, transfer, flag, split } = filters;
+
+  const hasParts = sql`EXISTS (SELECT 1 FROM ${transactionSplits} WHERE ${transactionSplits.transactionId} = ${transactions.id})`;
 
   return [
     walletId === undefined ? undefined : eq(transactions.walletId, walletId),
@@ -43,6 +51,12 @@ function filterConditions(filters: TransactionFilters) {
     to ? lt(transactions.occurredAt, to) : undefined,
     transfer === "linked" ? isNotNull(transactions.transferTransactionId) : undefined,
     transfer === "unlinked" ? isNull(transactions.transferTransactionId) : undefined,
+    flag === "flagged"
+      ? inArray(transactions.merchantFlag, ["online_store", "unclear"])
+      : undefined,
+    flag === "online_store" || flag === "unclear" ? eq(transactions.merchantFlag, flag) : undefined,
+    split === "split" ? hasParts : undefined,
+    split === "unsplit" ? sql`NOT ${hasParts}` : undefined,
     search
       ? or(
           sql`${transactions.normalizedDescription} LIKE ${likePattern(search)}`,
@@ -159,6 +173,8 @@ export function createTransactionsRepository(db: Database) {
 
     /** Uncategorizes every transaction of a category, with one audit entry each. */
     async clearCategory(userId: string, categoryId: string): Promise<void> {
+      await createSplitsRepository(db).auditCategoryRemoval(userId, categoryId);
+
       await db.execute(sql`
         INSERT INTO ${transactionAuditLog} (user_id, transaction_id, action, changes)
         SELECT user_id, id, 'update',

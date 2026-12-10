@@ -44,6 +44,8 @@ import {
   createImportsService,
   type EnqueueImport,
 } from "../modules/statement-import/imports.service.js";
+import { splitsRoutes } from "../modules/transactions/splits.routes.js";
+import { createSplitsService } from "../modules/transactions/splits.service.js";
 import { transactionsRoutes } from "../modules/transactions/transactions.routes.js";
 import { createTransactionsService } from "../modules/transactions/transactions.service.js";
 import { createUsersService } from "../modules/users/users.service.js";
@@ -154,6 +156,7 @@ export async function buildApp(
   const walletsService = createWalletsService({ db: deps.db });
   const categoriesService = createCategoriesService({ db: deps.db });
   const transactionsService = createTransactionsService({ db: deps.db });
+  const splitsService = createSplitsService({ db: deps.db });
 
   const categorizationService = createCategorizationService({
     db: deps.db,
@@ -198,7 +201,8 @@ export async function buildApp(
       await api.register(ratesRoutes, { ratesService });
       await api.register(walletsRoutes, { walletsService, ratesService });
       await api.register(categoriesRoutes, { categoriesService });
-      await api.register(transactionsRoutes, { transactionsService, ratesService });
+      await api.register(transactionsRoutes, { transactionsService, splitsService, ratesService });
+      await api.register(splitsRoutes, { splitsService });
       await api.register(categorizationRoutes, { service: categorizationService });
       await api.register(analyticsRoutes, { analyticsService });
       await api.register(importsRoutes, { importsService });

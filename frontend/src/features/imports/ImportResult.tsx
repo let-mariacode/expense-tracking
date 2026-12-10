@@ -13,7 +13,7 @@ import { invalidateMoney } from "@/features/transactions/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
 import { failureKey, rowKey } from "./codes.ts";
-import { importQueryOptions, importRowsQueryOptions } from "./queries.ts";
+import { importQueryOptions, importRowsQueryOptions, importsQueryKey } from "./queries.ts";
 
 /** The state of one import: waiting, failed as a whole, or its counts and problem rows. */
 export function ImportResult(props: {
@@ -33,6 +33,11 @@ export function ImportResult(props: {
   // New transactions change the lists, the balances and the analytics.
   useEffect(() => {
     if (status === "completed") void invalidateMoney(queryClient);
+
+    // The "Recent imports" list keeps the status it had when the import was queued.
+    if (status === "completed" || status === "failed") {
+      void queryClient.invalidateQueries({ queryKey: importsQueryKey, exact: true });
+    }
   }, [status, queryClient]);
 
   if (result.isPending) {

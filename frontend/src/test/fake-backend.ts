@@ -302,6 +302,24 @@ export function fakeBackend() {
       return json(200, { rule, updated_count: 0 });
     }
 
+    if (collection === "transactions" && url.pathname.endsWith("/splits")) {
+      const row = state.transactions.find((t) => t.id === id);
+
+      if (!row) return error(404, "transaction_not_found", "Transaction not found");
+
+      if (method === "PUT") {
+        const parts = payload.splits as Record<string, unknown>[];
+
+        row.splits = parts.map((part, index) => ({ id: `${id}-part-${index}`, ...part }));
+
+        return json(200, row);
+      }
+
+      row.splits = [];
+
+      return new Response(null, { status: 204 });
+    }
+
     if (collection === "transactions" && url.pathname.endsWith("/transfer")) {
       const row = state.transactions.find((t) => t.id === id);
 
@@ -348,6 +366,7 @@ export function fakeBackend() {
           (row) =>
             (transfer === "unlinked" ? !row.transfer_transaction_id : true) &&
             (transfer === "linked" ? Boolean(row.transfer_transaction_id) : true) &&
+            (url.searchParams.get("flag") === "flagged" ? Boolean(row.merchant_flag) : true) &&
             (type === "income" ? !String(row.settlement_amount).startsWith("-") : true) &&
             (type === "expense" ? String(row.settlement_amount).startsWith("-") : true),
         );
@@ -382,8 +401,16 @@ export function fakeBackend() {
       }
 
       if (method === "PATCH") {
+        const { refund_of: refundOf, ...fields } = payload;
+
         state.transactions = state.transactions.map((t) =>
-          t.id === id ? { ...t, ...payload } : t,
+          t.id === id
+            ? {
+                ...t,
+                ...fields,
+                ...(refundOf === undefined ? {} : { refund_of_transaction_id: refundOf }),
+              }
+            : t,
         );
 
         return json(

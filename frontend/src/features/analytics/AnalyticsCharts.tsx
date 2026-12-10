@@ -116,11 +116,38 @@ const RIGHT = 20;
 const TOP = 36;
 const BOTTOM = 252;
 
-/** "140" or "140k": the gridline labels, in thousands. */
-function axisLabel(value: number, ukrainian: boolean): string {
-  const thousands = Math.round(value / 1000);
+/** A step of 1, 2 or 5 times a power of ten that fits `count` intervals into `range`. */
+export function niceStep(range: number, count: number): number {
+  const raw = range / count;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const fraction = raw / power;
 
-  return ukrainian ? String(thousands) : `${thousands}k`;
+  return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power;
+}
+
+/** Round gridline values (multiples of a nice step) that cover `min` to `max`. */
+export function niceTicks(min: number, max: number, count = 3): number[] {
+  const step = niceStep(max - min || 1, count);
+  const first = Math.floor(min / step);
+  const last = Math.ceil(max / step);
+
+  return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
+}
+
+/** "140" or "140k": the gridline labels. Steps under 1 000 are shown in whole units (or decimals for tiny steps). */
+export function axisLabel(value: number, ukrainian: boolean, step: number): string {
+  const sign = value < 0 ? "−" : "";
+  const abs = Math.abs(value);
+
+  if (step < 1000) {
+    const decimals = step < 1 ? Math.min(4, Math.ceil(-Math.log10(step))) : 0;
+
+    return `${sign}${Number(abs.toFixed(decimals))}`;
+  }
+
+  const thousands = Number((abs / 1000).toFixed(1));
+
+  return `${sign}${thousands}${ukrainian ? "" : "k"}`;
 }
 
 /**
@@ -141,8 +168,10 @@ export function BalanceChart(props: {
   const low = Math.min(...values);
   const high = Math.max(...values);
   const pad = (high - low) * 0.15 || Math.abs(high) * 0.1 || 1;
-  const min = low - pad;
-  const max = high + pad;
+  const gridlines = niceTicks(low - pad, high + pad);
+  const labelStep = (gridlines[1] ?? 1) - (gridlines[0] ?? 0);
+  const min = gridlines[0] ?? low - pad;
+  const max = gridlines.at(-1) ?? high + pad;
   const step = (WIDTH - LEFT - RIGHT) / Math.max(1, values.length);
 
   const x = (index: number) => LEFT + step * (index + 0.5);
@@ -151,7 +180,6 @@ export function BalanceChart(props: {
   const line = values.map((value, index) => `${index === 0 ? "M" : "L"}${x(index)} ${y(value)}`);
   const lastIndex = values.length - 1;
   const area = `${line.join(" ")} L${x(lastIndex)} ${BOTTOM} L${x(0)} ${BOTTOM} Z`;
-  const gridlines = [0, 1, 2, 3].map((index) => min + ((max - min) * index) / 3);
 
   const description = props.months
     .map(
@@ -190,7 +218,7 @@ export function BalanceChart(props: {
           />
 
           <text x={LEFT - 8} y={y(value) + 4} textAnchor="end" className="fill-muted-soft text-11">
-            {axisLabel(value, ukrainian)}
+            {axisLabel(value, ukrainian, labelStep)}
           </text>
         </g>
       ))}

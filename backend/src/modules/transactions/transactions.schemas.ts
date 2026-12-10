@@ -3,6 +3,7 @@ import {
   CATEGORY_SOURCES,
   TRANSACTION_SOURCES,
   type TransactionRow,
+  type TransactionSplitRow,
 } from "../../infrastructure/database/schema/index.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { serializeMoney } from "../../shared/money/money.js";
@@ -46,6 +47,13 @@ export const updateTransactionBodySchema = z
     description: descriptionSchema.optional(),
     category_id: z.uuid().nullable().optional(),
     occurred_at: instantSchema.optional(),
+    refund_of: z
+      .uuid()
+      .nullable()
+      .optional()
+      .describe(
+        "For a refund (money in): the purchase it gives money back for; null removes the link. Allowed on any transaction, imported ones too",
+      ),
   })
   .strict();
 
@@ -58,11 +66,26 @@ export const listTransactionsQuerySchema = z.object({
   from: instantSchema.optional().describe("Inclusive"),
   to: instantSchema.optional().describe("Exclusive"),
   search: textSchema(100).optional(),
+  flag: z
+    .enum(["flagged", "online_store", "unclear"])
+    .optional()
+    .describe("flagged: online-store or unclear-merchant purchases; or one of the two kinds (Q23)"),
+  split: z
+    .enum(["split", "unsplit"])
+    .optional()
+    .describe("split: only transactions divided into parts; unsplit: only undivided ones"),
   transfer: z
     .enum(["linked", "unlinked"])
     .optional()
     .describe("linked: only transfers; unlinked: only transactions that are not transfers"),
   display_currency: displayCurrencySchema.optional(),
+});
+
+export const splitPartResponseSchema = z.object({
+  id: z.uuid(),
+  amount: z.string().describe("Signed like the transaction, in its settlement currency"),
+  category_id: z.uuid().nullable(),
+  note: z.string(),
 });
 
 export const transactionResponseSchema = z.object({
@@ -81,12 +104,25 @@ export const transactionResponseSchema = z.object({
     .string()
     .nullable()
     .describe("What merchant rules match on; empty or null when there is no merchant"),
+  merchant_flag: z
+    .enum(["online_store", "unclear"])
+    .nullable()
+    .describe("Why the purchase deserves a second look; null when nothing stands out (Q23)"),
   category_id: z.uuid().nullable(),
   category_source: z.enum(CATEGORY_SOURCES).nullable(),
+  splits: z
+    .array(splitPartResponseSchema)
+    .describe(
+      "The parts of a divided purchase, in order; empty when it is not split. Analytics count the parts instead of the transaction",
+    ),
   transfer_transaction_id: z
     .uuid()
     .nullable()
     .describe("The other side of an internal transfer between the user's wallets"),
+  refund_of_transaction_id: z
+    .uuid()
+    .nullable()
+    .describe("For a refund: the purchase it gives money back for (optional link)"),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   converted: historicalConversionSchema
@@ -100,7 +136,19 @@ export type TransactionResponse = z.infer<typeof transactionResponseSchema>;
 
 const money = (amount: string, currency: string) => serializeMoney(new Decimal(amount), currency);
 
-export function toTransactionResponse(row: TransactionRow): TransactionResponse {
+export function toSplitPartResponse(part: TransactionSplitRow, currency: string) {
+  return {
+    id: part.id,
+    amount: money(part.amount, currency),
+    category_id: part.categoryId,
+    note: part.note,
+  };
+}
+
+export function toTransactionResponse(
+  row: TransactionRow,
+  splits: readonly TransactionSplitRow[] = [],
+): TransactionResponse {
   return {
     id: row.id,
     wallet_id: row.walletId,
@@ -114,9 +162,12 @@ export function toTransactionResponse(row: TransactionRow): TransactionResponse 
     merchant_name: row.merchantName,
     mcc: row.mcc,
     merchant_key: row.merchantKey,
+    merchant_flag: row.merchantFlag === "none" ? null : row.merchantFlag,
     category_id: row.categoryId,
     category_source: row.categorySource,
+    splits: splits.map((part) => toSplitPartResponse(part, row.settlementCurrency)),
     transfer_transaction_id: row.transferTransactionId,
+    refund_of_transaction_id: row.refundOfTransactionId,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
   };
@@ -132,3 +183,23 @@ export const transferResponseSchema = z.object({
   transaction: transactionResponseSchema,
   counterpart: transactionResponseSchema,
 });
+
+export const replaceSplitsBodySchema = z
+  .object({
+    splits: z
+      .array(
+        z
+          .object({
+            amount: moneyAmountSchema.describe(
+              "Signed like the transaction, in its settlement currency",
+            ),
+            category_id: z.uuid().nullable().optional(),
+            note: textSchema(200).default(""),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(20)
+      .describe("The parts must add up to the transaction's settlement amount exactly"),
+  })
+  .strict();

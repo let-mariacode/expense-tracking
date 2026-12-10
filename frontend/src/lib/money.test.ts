@@ -120,4 +120,10 @@ describe("analytics helpers", () => {
     expect(formatThousands("640", "USD", "en")).toBe("$640");
     expect(formatThousands("1500", "PLN", "en")).toBe("1.5k PLN");
   });
+
+  it("puts $ and € first in Ukrainian, but ₴ last", () => {
+    expect(formatThousands("640", "USD", "uk")).toBe("$640");
+    expect(formatThousands("-32700", "EUR", "uk")).toBe("−€32,7 тис.");
+    expect(formatThousands("64320", "UAH", "uk")).toBe("64,3 тис. ₴");
+  });
 });

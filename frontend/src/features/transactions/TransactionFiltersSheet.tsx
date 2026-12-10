@@ -109,6 +109,16 @@ export function TransactionFiltersSheet(props: {
           ))}
         </Section>
 
+        <Section label={t("transactions.filters.review")}>
+          <Chip
+            variant={draft.flag === "flagged" ? "selected" : "default"}
+            aria-pressed={draft.flag === "flagged"}
+            onClick={() => set({ flag: draft.flag === "flagged" ? "" : "flagged" })}
+          >
+            {t("transactions.filters.flagged")}
+          </Chip>
+        </Section>
+
         <Section label={t("transactions.filters.wallets")}>
           {props.wallets.map((wallet) => (
             <Chip

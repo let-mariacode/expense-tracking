@@ -13,7 +13,7 @@ import {
   LogoMark,
   PlusIcon,
   SettingsIcon,
-  HomeIcon,
+  WalletsIcon,
   TransactionsIcon,
   AnalyticsIcon,
 } from "./nav-icons.tsx";
@@ -174,9 +174,9 @@ function BottomNav() {
       aria-label={t("nav.main")}
       className="fixed inset-x-0 bottom-0 z-40 flex h-19.5 items-center justify-around border-t border-sidebar-border bg-sidebar px-3 pt-2 pb-3.5"
     >
-      <Link to="/" className={cn(TAB, FOCUS)}>
-        <HomeIcon className="size-5.5 group-data-[status=active]:text-accent-icon" />
-        {t("nav.home")}
+      <Link to="/wallets" className={cn(TAB, FOCUS)}>
+        <WalletsIcon className="size-5.5 group-data-[status=active]:text-accent-icon" />
+        {t("nav.wallets")}
       </Link>
 
       <Link to="/transactions" className={cn(TAB, FOCUS)}>

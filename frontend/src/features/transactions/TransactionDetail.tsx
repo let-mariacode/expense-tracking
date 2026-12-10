@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { categoryName } from "@/features/categories/category-names.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+import { RefundLink } from "./RefundLink.tsx";
 import { TransactionAmount } from "./TransactionList.tsx";
 import { avatarStyle, initials, transactionNote, transactionTitle, walletOf } from "./view.ts";
 
@@ -30,6 +31,8 @@ export function TransactionDetail(props: {
   variant: "aside" | "drawer" | "sheet";
   onEdit(): void;
   onDelete(): void;
+  /** Opens the split editor; absent where splitting is not offered. */
+  onSplit?(): void;
 }) {
   const { t, i18n } = useTranslation();
   const { transaction, variant } = props;
@@ -127,6 +130,57 @@ export function TransactionDetail(props: {
         </div>
       ) : null}
 
+      {transaction.merchant_flag ? (
+        <p
+          className={cn(
+            "rounded-14 border px-3.5 py-3 text-13 leading-normal",
+            transaction.merchant_flag === "unclear"
+              ? "border-warning/30 bg-warning/10 text-foreground"
+              : "border-accent-from/30 bg-accent-from/8 text-chip-foreground",
+          )}
+        >
+          {t(`transactions.detail.flag.${transaction.merchant_flag}`)}
+        </p>
+      ) : null}
+
+      {transaction.splits.length > 0 ? (
+        <section className="grid gap-2" aria-label={t("transactions.detail.splitsTitle")}>
+          <h3 className="text-13 font-semibold text-muted-foreground">
+            {t("transactions.detail.splitsTitle")}
+          </h3>
+
+          <ul className="grid gap-px overflow-hidden rounded-16 bg-border">
+            {transaction.splits.map((part) => {
+              const partCategory = props.categories.find((item) => item.id === part.category_id);
+
+              return (
+                <li
+                  key={part.id}
+                  className="flex items-center justify-between gap-4 bg-sidebar px-4 py-3 text-14"
+                >
+                  <span className="grid min-w-0">
+                    <span className="truncate font-semibold">
+                      {partCategory ? categoryName(partCategory, t) : t("categories.none")}
+                    </span>
+
+                    {part.note ? (
+                      <span className="truncate text-12 text-muted-foreground">{part.note}</span>
+                    ) : null}
+                  </span>
+
+                  <span className="font-bold tabular-nums">
+                    {formatMoney(part.amount, transaction.settlement_currency, {
+                      locale: i18n.language,
+                      signDisplay: "exceptZero",
+                    })}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {variant !== "aside" && automatic ? (
         <p className="rounded-14 border border-accent-from/30 bg-accent-from/8 px-3.5 py-3 text-13 leading-normal text-chip-foreground">
           {t(`transactions.detail.rule.${transaction.category_source as "mcc"}`, {
@@ -134,6 +188,19 @@ export function TransactionDetail(props: {
             category: categoryLabel,
           })}
         </p>
+      ) : null}
+
+      {transaction.settlement_amount.startsWith("-") ||
+      transaction.transfer_transaction_id !== null ? null : (
+        <RefundLink key={transaction.id} transaction={transaction} />
+      )}
+
+      {props.onSplit && transaction.transfer_transaction_id === null ? (
+        <Button variant="secondary" className={big} onClick={props.onSplit}>
+          {transaction.splits.length > 0
+            ? t("transactions.detail.editSplit")
+            : t("transactions.detail.split")}
+        </Button>
       ) : null}
 
       <div className="flex gap-2.5">

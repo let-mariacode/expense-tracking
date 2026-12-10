@@ -1,0 +1,4 @@
+ALTER TABLE "transactions" ADD COLUMN "refund_of_transaction_id" uuid;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_refund_of_fk" FOREIGN KEY ("refund_of_transaction_id") REFERENCES "public"."transactions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "transactions_refund_of_idx" ON "transactions" USING btree ("refund_of_transaction_id") WHERE "transactions"."refund_of_transaction_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_refund_not_self" CHECK ("transactions"."refund_of_transaction_id" IS NULL OR "transactions"."refund_of_transaction_id" <> "transactions"."id");

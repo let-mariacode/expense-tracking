@@ -1,8 +1,9 @@
-import { and, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
-import { transactions } from "../../infrastructure/database/schema/index.js";
+import { transactions, transactionSplits } from "../../infrastructure/database/schema/index.js";
 
 export interface AnalyticsRow {
+  /** The transaction's id, or the id of one part of a split transaction. */
   id: string;
   occurredAt: Date;
   /** Settlement amount: what the wallet was charged or credited. Signed. */
@@ -77,7 +78,56 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
               .orderBy(transactions.occurredAt, transactions.id)
               .limit(pageSize);
 
-            for (const row of page) rows.push(row);
+            // A split transaction counts through its parts, never as a whole, so
+            // the expense is not counted twice. The parts are read in the same snapshot.
+            const parts = new Map<
+              string,
+              { id: string; amount: string; categoryId: string | null }[]
+            >();
+
+            if (page.length > 0) {
+              const found = await tx
+                .select({
+                  id: transactionSplits.id,
+                  transactionId: transactionSplits.transactionId,
+                  amount: transactionSplits.amount,
+                  categoryId: transactionSplits.categoryId,
+                })
+                .from(transactionSplits)
+                .where(
+                  and(
+                    eq(transactionSplits.userId, userId),
+                    inArray(
+                      transactionSplits.transactionId,
+                      page.map((row) => row.id),
+                    ),
+                  ),
+                )
+                .orderBy(transactionSplits.transactionId, transactionSplits.position);
+
+              for (const part of found) {
+                parts.set(part.transactionId, [...(parts.get(part.transactionId) ?? []), part]);
+              }
+            }
+
+            for (const row of page) {
+              const own = parts.get(row.id);
+
+              if (!own) {
+                rows.push(row);
+
+                continue;
+              }
+
+              for (const part of own) {
+                rows.push({
+                  ...row,
+                  id: part.id,
+                  amount: part.amount,
+                  categoryId: part.categoryId,
+                });
+              }
+            }
 
             if (page.length < pageSize) return rows;
 

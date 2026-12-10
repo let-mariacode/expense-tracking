@@ -32,6 +32,39 @@ function dayLabel(
   return text;
 }
 
+/** Small pills next to a title: why the purchase deserves a look, and that it is divided. */
+export function TransactionBadges(props: { transaction: Transaction }) {
+  const { t } = useTranslation();
+  const { merchant_flag: flag, splits } = props.transaction;
+
+  if (flag === null && splits.length === 0) return null;
+
+  const pill = "shrink-0 rounded-pill px-2 py-0.5 text-11 font-bold";
+
+  return (
+    <>
+      {flag ? (
+        <span
+          className={cn(
+            pill,
+            flag === "unclear"
+              ? "bg-warning/13 text-warning"
+              : "bg-accent-from/10 text-accent-text",
+          )}
+        >
+          {t(`transactions.flags.${flag}`)}
+        </span>
+      ) : null}
+
+      {splits.length > 0 ? (
+        <span className={cn(pill, "border border-border text-chip-foreground")}>
+          {t("transactions.splitBadge", { count: splits.length })}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function TransactionAmount(props: {
   transaction: Transaction;
   className?: string;
@@ -137,8 +170,12 @@ export function TransactionList(props: {
                     </span>
 
                     <span className="grid min-w-0 flex-1 gap-0.5">
-                      <span className={cn("truncate font-bold", compact ? "text-14" : "text-15")}>
-                        {title}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className={cn("truncate font-bold", compact ? "text-14" : "text-15")}>
+                          {title}
+                        </span>
+
+                        <TransactionBadges transaction={transaction} />
                       </span>
 
                       <span

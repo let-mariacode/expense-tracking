@@ -30,6 +30,7 @@ import {
   type BankFormat,
   type GenericMappingInput,
   type ImportRowStatus,
+  type SplitInput,
   type TransactionFilters,
   type TransactionInput,
   type TrendInterval,
@@ -141,7 +142,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       : options.locks;
 
   let accessToken: string | null = null;
-  let refreshing: Promise<boolean> | null = null;
+  let refreshing: Promise<"renewed" | "denied" | "unavailable"> | null = null;
   const sessionEndedListeners = new Set<() => void>();
 
   async function send(path: string, init: RequestInit): Promise<Response> {
@@ -160,36 +161,51 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (hadSession) for (const listener of sessionEndedListeners) listener();
   }
 
-  async function refreshOnce(): Promise<boolean> {
+  /** "unavailable": the server is limiting or failing, which does not mean the session is over. */
+  type RefreshOutcome = "renewed" | "denied" | "unavailable";
+
+  let lastRefreshFailure: Response | null = null;
+
+  async function refreshOnce(): Promise<RefreshOutcome> {
     const response = await send("/api/v1/auth/refresh", { method: "POST" });
 
-    if (!response.ok) return false;
+    if (response.status === 429 || response.status >= 500) {
+      lastRefreshFailure = response;
+
+      return "unavailable";
+    }
+
+    if (!response.ok) return "denied";
 
     const parsed = refreshResponseSchema.safeParse(await readJson(response));
 
-    if (!parsed.success) return false;
+    if (!parsed.success) return "denied";
 
     accessToken = parsed.data.tokens.access_token;
 
-    return true;
+    return "renewed";
   }
 
   /**
    * Gets a new access token from the refresh cookie. Resolves to false when
    * there is no valid session (or the server cannot be reached); never throws.
    */
-  function refresh(): Promise<boolean> {
+  function refreshWithOutcome(): Promise<RefreshOutcome> {
     refreshing ??= (async () => {
       try {
         return await (locks ? locks.request(REFRESH_LOCK, refreshOnce) : refreshOnce());
       } catch {
-        return false;
+        return "unavailable" as const;
       } finally {
         refreshing = null;
       }
     })();
 
     return refreshing;
+  }
+
+  async function refresh(): Promise<boolean> {
+    return (await refreshWithOutcome()) === "renewed";
   }
 
   async function request<T>(path: string, opts: RequestOptions<T>): Promise<T> {
@@ -218,9 +234,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     if (response.status === 401 && useAuth) {
       // Another request may already have refreshed while this one was in flight.
-      const renewed = accessToken !== null && accessToken !== tokenUsed ? true : await refresh();
+      const outcome =
+        accessToken !== null && accessToken !== tokenUsed ? "renewed" : await refreshWithOutcome();
 
-      if (!renewed) {
+      // A rate limit or an outage on the refresh call is not a logout: keep the session and report the failure.
+      if (outcome === "unavailable") throw await toApiError(lastRefreshFailure ?? response);
+
+      if (outcome === "denied") {
         endSession();
         throw await toApiError(response);
       }
@@ -379,6 +399,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
         body: {},
         schema: reclassifiedSchema,
       }),
+
+    /** Divides a purchase into parts, or replaces its parts; they must add up to the amount. */
+    replaceSplits: (id: string, splits: readonly SplitInput[]) =>
+      request(`${resource("transactions", id)}/splits`, {
+        method: "PUT",
+        body: { splits },
+        schema: transactionSchema,
+      }),
+
+    /** The purchase counts as one again. */
+    removeSplits: (id: string) =>
+      request(`${resource("transactions", id)}/splits`, { method: "DELETE", schema: noContent }),
 
     /** Marks two of the user's transactions as the two sides of an internal transfer. */
     markTransfer: (id: string, counterpartId: string) =>

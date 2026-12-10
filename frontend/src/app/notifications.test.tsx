@@ -47,7 +47,7 @@ describe("notifications (desktop panel)", () => {
     await user.click(await screen.findByRole("button", { name: "Notifications" }));
 
     expect(await screen.findByText(/No notifications yet/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Mark all as read" })).not.toBeInTheDocument();
   });
 
   it("lists the notifications with the unread count on the bell", async () => {

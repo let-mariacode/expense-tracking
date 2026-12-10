@@ -223,6 +223,7 @@ function Dashboard({ timezone }: { timezone: string }) {
           walletId: "",
           categoryId: "",
           type: "expense",
+          flag: "",
           from: selectedRange.from,
           to: selectedRange.to,
         },

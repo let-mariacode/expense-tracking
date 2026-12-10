@@ -80,7 +80,9 @@ export function MonobankPage() {
       <div className="grid gap-5">
         <Title mobile={mobile} connected={false} />
 
-        <p className="text-14">{t("monobank.unavailable")}</p>
+        <p className="rounded-20 border border-border bg-card px-6 py-5 text-14 text-muted-foreground">
+          {t("monobank.unavailable")}
+        </p>
       </div>
     );
   }

@@ -8,6 +8,7 @@ import {
   type TransactionRow,
 } from "../../infrastructure/database/schema/index.js";
 import { Decimal } from "../../shared/money/decimal.js";
+import { merchantFlag, type MerchantFlag } from "./flags.js";
 import { categoryOfMcc } from "./mcc.js";
 import { merchantKey } from "./merchant.js";
 
@@ -23,6 +24,7 @@ interface Decision {
   categoryId: string | null;
   source: Source | null;
   merchantName: string | null;
+  flag: MerchantFlag;
 }
 
 export interface CategoryChange {
@@ -89,7 +91,15 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
             ? [answer.categoryId, "llm"]
             : [null, null];
 
-      return [row.id, { key, categoryId, source, merchantName }];
+      const flag = merchantFlag({
+        merchantKey: key,
+        mcc: row.mcc,
+        merchantName,
+        source: row.source,
+        settlementAmount: row.settlementAmount,
+      });
+
+      return [row.id, { key, categoryId, source, merchantName, flag }];
     }),
   );
 }
@@ -129,6 +139,7 @@ export async function applyCategories(
       .set({
         merchantKey: decision.key,
         merchantName: decision.merchantName,
+        merchantFlag: decision.flag,
         // Checked in the statement itself: the user may have chosen meanwhile.
         categoryId: sql`CASE WHEN ${chosen} THEN ${transactions.categoryId} ELSE ${decision.categoryId}::uuid END`,
         categorySource: sql`CASE WHEN ${chosen} THEN ${transactions.categorySource} ELSE ${decision.source}::text END`,
@@ -143,6 +154,30 @@ export async function applyCategories(
       ? []
       : [{ before: row, categoryId }];
   });
+}
+
+/**
+ * Gives rows that were stored before flags existed their first flag, without
+ * touching categories (a rule deleted earlier must not bring a category back).
+ */
+export async function applyFlags(db: Database, rows: TransactionRow[]): Promise<void> {
+  const groups = new Map<MerchantFlag, string[]>();
+
+  for (const row of rows) {
+    const flag = merchantFlag({
+      merchantKey: row.merchantKey ?? merchantKey(row.description),
+      mcc: row.mcc,
+      merchantName: row.merchantName,
+      source: row.source,
+      settlementAmount: row.settlementAmount,
+    });
+
+    groups.set(flag, [...(groups.get(flag) ?? []), row.id]);
+  }
+
+  for (const [flag, ids] of groups) {
+    await db.update(transactions).set({ merchantFlag: flag }).where(inArray(transactions.id, ids));
+  }
 }
 
 /** Categorizes freshly stored rows by id. */

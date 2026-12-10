@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { categoryKindSchema, type Category, type Wallet } from "@/api/schemas.ts";
+import { Chip } from "@/components/ui/chip.tsx";
 import { Segmented } from "@/components/ui/segmented.tsx";
 import { MultiSelectDropdown } from "@/components/ui/dropdown-panel.tsx";
 import { categoryName } from "@/features/categories/category-names.ts";
@@ -92,6 +93,14 @@ export function TransactionFilterBar(props: {
           ...props.categories.map((item) => ({ value: item.id, label: categoryName(item, t) })),
         ]}
       />
+
+      <Chip
+        variant={values.flag === "flagged" ? "selected" : "default"}
+        aria-pressed={values.flag === "flagged"}
+        onClick={() => set({ flag: values.flag === "flagged" ? "" : "flagged" })}
+      >
+        {t("transactions.filters.flagged")}
+      </Chip>
 
       <div className="ml-10">
         <PeriodFilter

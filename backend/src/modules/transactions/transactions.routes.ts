@@ -12,14 +12,16 @@ import {
 } from "./transactions.schemas.js";
 import { toHistoricalConversionResponse } from "../currencies/rates.schemas.js";
 import type { RatesService } from "../currencies/rates.service.js";
+import type { SplitsService } from "./splits.service.js";
 import type { TransactionsService } from "./transactions.service.js";
 
 const toDate = (value: string | undefined) => (value === undefined ? undefined : new Date(value));
 
 export const transactionsRoutes: FastifyPluginAsyncZod<{
   transactionsService: TransactionsService;
+  splitsService: SplitsService;
   ratesService: RatesService;
-}> = async (app, { transactionsService, ratesService }) => {
+}> = async (app, { transactionsService, splitsService, ratesService }) => {
   app.addHook("onRequest", app.authenticate);
 
   const common = { tags: ["transactions"], security: [{ bearerAuth: [] }] };
@@ -66,7 +68,14 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         to: toDate(query.to),
         search: query.search,
         transfer: query.transfer,
+        flag: query.flag,
+        split: query.split,
       });
+
+      const parts = await splitsService.forTransactions(
+        request.userId,
+        rows.map((row) => row.id),
+      );
 
       const displayCurrency = query.display_currency;
 
@@ -88,7 +97,7 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
           const converted = conversions?.get(row.id);
 
           return {
-            ...toTransactionResponse(row),
+            ...toTransactionResponse(row, parts.get(row.id)),
             ...(converted ? { converted: toHistoricalConversionResponse(converted) } : {}),
           };
         }),
@@ -146,9 +155,12 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         description: body.description,
         categoryId: body.category_id,
         occurredAt: toDate(body.occurred_at),
+        refundOf: body.refund_of,
       });
 
-      return toTransactionResponse(row);
+      const parts = await splitsService.forTransactions(request.userId, [row.id]);
+
+      return toTransactionResponse(row, parts.get(row.id));
     },
   );
 

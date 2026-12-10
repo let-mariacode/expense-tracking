@@ -15,6 +15,8 @@ import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
 import { resolveAmounts } from "./amounts.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
+import { createSplitsRepository } from "./splits.repository.js";
+import { sumOf } from "./splits.service.js";
 import {
   createTransactionsRepository,
   type TransactionFilters,
@@ -39,6 +41,8 @@ export interface TransactionChanges {
   description?: string | undefined;
   categoryId?: string | null | undefined;
   occurredAt?: Date | undefined;
+  /** The purchase a refund gives money back for; null removes the link. */
+  refundOf?: string | null | undefined;
 }
 
 /** Audited fields, under their API names. */
@@ -53,6 +57,7 @@ const AUDITED: Record<string, (row: TransactionRow) => string | null> = {
   description: (row) => row.description,
   category_id: (row) => row.categoryId,
   transfer_transaction_id: (row) => row.transferTransactionId,
+  refund_of: (row) => row.refundOfTransactionId,
 };
 
 /** The audited values that differ between two states; null stands for "no row". */
@@ -142,6 +147,47 @@ async function unlinkPair(
   }
 
   return { transaction, counterpart };
+}
+
+/**
+ * The link of a refund to its purchase (Q22: a refund is its own transaction,
+ * optionally linked). The refund must be money in and not a transfer; the
+ * purchase must be the user's own, live, money out and not a transfer.
+ * Returns the id to store, or null to remove the link.
+ */
+async function checkRefundLink(
+  repo: TransactionsRepository,
+  userId: string,
+  refund: TransactionRow,
+  purchaseId: string | null,
+): Promise<string | null> {
+  if (purchaseId === null) return null;
+
+  if (purchaseId === refund.id) {
+    throw new AppError(400, "refund_same_transaction", "A refund cannot refer to itself");
+  }
+
+  if (new Decimal(refund.settlementAmount).lte(0) || refund.transferTransactionId) {
+    throw new AppError(
+      409,
+      "refund_must_be_income",
+      "Only money coming in, and not a transfer, can be a refund",
+    );
+  }
+
+  const purchase = await repo.find(userId, purchaseId);
+
+  if (!purchase) throw transactionNotFound();
+
+  if (new Decimal(purchase.settlementAmount).gte(0) || purchase.transferTransactionId) {
+    throw new AppError(
+      409,
+      "refund_target_must_be_purchase",
+      "A refund can only refer to a purchase: money out, not a transfer",
+    );
+  }
+
+  return purchase.id;
 }
 
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
@@ -256,7 +302,7 @@ export function createTransactionsService(deps: { db: Database }) {
         const repo = createTransactionsRepository(tx);
         const { row: before } = await lockWithCounterpart(tx, userId, id);
 
-        const { categoryId, ...sourceChanges } = changes;
+        const { categoryId, refundOf, ...sourceChanges } = changes;
         const editsSourceData = Object.values(sourceChanges).some((value) => value !== undefined);
 
         if (editsSourceData && before.source !== "manual") {
@@ -273,6 +319,10 @@ export function createTransactionsService(deps: { db: Database }) {
           values.categoryId = categoryId;
           values.categorySource = "manual";
           values.categoryOverridden = true;
+        }
+
+        if (refundOf !== undefined) {
+          values.refundOfTransactionId = await checkRefundLink(repo, userId, before, refundOf);
         }
 
         if (editsSourceData) {
@@ -301,6 +351,21 @@ export function createTransactionsService(deps: { db: Database }) {
             settlementAmount: changes.settlementAmount ?? keptSettlement,
           });
 
+          // Editing re-validates the parts of a split (Q22): they must still cover the amount.
+          const parts = await createSplitsRepository(tx).forTransaction(userId, id);
+
+          if (
+            parts.length > 0 &&
+            (wallet.currency !== before.settlementCurrency ||
+              !sumOf(parts).eq(new Decimal(amounts.settlementAmount)))
+          ) {
+            throw new AppError(
+              409,
+              "split_sum_mismatch",
+              "The parts of the split no longer add up to the amount: remove the split or change it first",
+            );
+          }
+
           // A transfer moves money between two wallets in opposite directions.
           if (
             before.transferTransactionId &&
@@ -313,6 +378,15 @@ export function createTransactionsService(deps: { db: Database }) {
               "transfer_linked",
               "Unmark the transfer before changing the wallet or the direction of the amount",
             );
+          }
+
+          // A refund that is no longer money in is no longer a refund.
+          if (
+            before.refundOfTransactionId &&
+            refundOf === undefined &&
+            !new Decimal(amounts.settlementAmount).gt(0)
+          ) {
+            values.refundOfTransactionId = null;
           }
 
           // The day or currency may have changed: the rates job links the new rate.
@@ -416,6 +490,19 @@ export function createTransactionsService(deps: { db: Database }) {
           return { transaction: first, counterpart: second };
         }
 
+        const divided = await createSplitsRepository(tx).forTransactions(userId, [
+          first.id,
+          second.id,
+        ]);
+
+        if (divided.size > 0) {
+          throw new AppError(
+            409,
+            "transaction_is_split",
+            "A split transaction cannot be part of a transfer: remove the split first",
+          );
+        }
+
         if (first.transferTransactionId || second.transferTransactionId) {
           throw new AppError(
             409,
@@ -446,11 +533,14 @@ export function createTransactionsService(deps: { db: Database }) {
           );
         }
 
+        // A transfer is not a refund: a link a refund had is removed.
         const transaction = await repo.update(userId, first.id, {
           transferTransactionId: second.id,
+          refundOfTransactionId: null,
         });
         const counterpart = await repo.update(userId, second.id, {
           transferTransactionId: first.id,
+          refundOfTransactionId: null,
         });
 
         for (const [before, after] of [

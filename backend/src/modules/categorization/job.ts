@@ -9,7 +9,7 @@ import {
 } from "../../infrastructure/database/schema/index.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
-import { applyCategories, merchantRows, type CategoryKind } from "./apply.js";
+import { applyCategories, applyFlags, merchantRows, type CategoryKind } from "./apply.js";
 import { ClassifierError, type CategoryClassifier, type Classification } from "./classifier.js";
 import { looksPersonal } from "./merchant.js";
 
@@ -86,6 +86,17 @@ export async function runCategorization(
     .limit(BACKFILL_LIMIT);
 
   await applyCategories(db, fresh);
+
+  // Rows from before flags existed: flag only, categories stay as they are.
+  await applyFlags(
+    db,
+    await db
+      .select()
+      .from(transactions)
+      .where(and(isNull(transactions.merchantFlag), isNotNull(transactions.merchantKey)))
+      .orderBy(asc(transactions.createdAt))
+      .limit(BACKFILL_LIMIT),
+  );
 
   if (!classifier) return { checked: fresh.length, asked: 0 };
 

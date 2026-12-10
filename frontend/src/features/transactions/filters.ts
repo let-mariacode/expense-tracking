@@ -8,6 +8,8 @@ export interface FilterValues {
   walletId: string;
   categoryId: string;
   type: string;
+  /** "flagged" shows online-store and unclear-merchant purchases only. */
+  flag: string;
   /** Local days, "YYYY-MM-DD", both inclusive. */
   from: string;
   to: string;
@@ -23,7 +25,7 @@ export function monthRange(today: Date): { from: string; to: string } {
 
 /** What the page starts with, and what "reset" returns to: nothing but the current month. */
 export function defaultFilters(today: Date): FilterValues {
-  return { search: "", walletId: "", categoryId: "", type: "", ...monthRange(today) };
+  return { search: "", walletId: "", categoryId: "", type: "", flag: "", ...monthRange(today) };
 }
 
 export function toQuery(
@@ -41,6 +43,7 @@ export function toQuery(
     ...(values.walletId ? { wallet_id: values.walletId } : {}),
     ...(values.categoryId ? { category_id: values.categoryId } : {}),
     ...(type.success ? { type: type.data } : {}),
+    ...(values.flag === "flagged" ? { flag: "flagged" as const } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(displayCurrency ? { display_currency: displayCurrency } : {}),

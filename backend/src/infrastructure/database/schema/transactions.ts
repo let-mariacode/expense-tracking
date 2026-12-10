@@ -22,6 +22,12 @@ export const TRANSACTION_SOURCES = ["manual", "import", "monobank"] as const;
 
 export const CATEGORY_SOURCES = ["manual", "mcc", "merchant_rule", "llm"] as const;
 
+/**
+ * Why a row deserves a second look (Q23). "none" means checked and fine; a
+ * null column means nobody has checked the row yet.
+ */
+export const MERCHANT_FLAGS = ["online_store", "unclear", "none"] as const;
+
 export const AUDIT_ACTIONS = ["create", "update", "delete"] as const;
 
 const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
@@ -67,6 +73,8 @@ export const transactions = pgTable(
      * empty when the description names no merchant.
      */
     merchantKey: text("merchant_key"),
+    /** Online store or unclear merchant (Q23); null until the row has been checked. */
+    merchantFlag: text("merchant_flag", { enum: MERCHANT_FLAGS }),
     providerTransactionId: text("provider_transaction_id"),
     /** Set by the ingest pipeline (Phase 4); manual rows have none. */
     dedupFingerprint: char("dedup_fingerprint", { length: 64 }),
@@ -82,6 +90,12 @@ export const transactions = pgTable(
      * Cleared when an edit changes the day or the currency.
      */
     rateId: uuid("rate_id").references(() => exchangeRates.id),
+    /**
+     * For a refund: the purchase it gives money back for (Q22, optional). Only a
+     * link; the amounts of both rows stay as they are, and a refund still counts
+     * as income.
+     */
+    refundOfTransactionId: uuid("refund_of_transaction_id"),
     /** Soft delete: hidden, but still blocks the same row from being imported again. */
     deletedAt: instant("deleted_at"),
     createdAt: instant("created_at").notNull().defaultNow(),
@@ -99,6 +113,18 @@ export const transactions = pgTable(
       columns: [t.transferTransactionId],
       foreignColumns: [t.id],
     }).onDelete("set null"),
+    foreignKey({
+      name: "transactions_refund_of_fk",
+      columns: [t.refundOfTransactionId],
+      foreignColumns: [t.id],
+    }).onDelete("set null"),
+    index("transactions_refund_of_idx")
+      .on(t.refundOfTransactionId)
+      .where(sql`${t.refundOfTransactionId} IS NOT NULL`),
+    check(
+      "transactions_refund_not_self",
+      sql`${t.refundOfTransactionId} IS NULL OR ${t.refundOfTransactionId} <> ${t.id}`,
+    ),
     index("transactions_user_occurred_idx")
       // Read backwards for the newest-first list.
       .on(t.userId, t.occurredAt, t.id)
@@ -110,6 +136,10 @@ export const transactions = pgTable(
       .on(t.occurredAt)
       .where(sql`${t.rateId} IS NULL`),
     index("transactions_user_merchant_idx").on(t.userId, t.merchantKey),
+    // Flagged rows of a user, for the "needs a look" filter.
+    index("transactions_user_flagged_idx")
+      .on(t.userId, t.occurredAt)
+      .where(sql`${t.merchantFlag} IN ('online_store', 'unclear')`),
     // Rows categorization has not looked at yet.
     index("transactions_uncategorized_pending_idx")
       .on(t.createdAt)
@@ -132,6 +162,10 @@ export const transactions = pgTable(
     check(
       "transactions_category_source_valid",
       sql`${t.categorySource} IN ('manual', 'mcc', 'merchant_rule', 'llm')`,
+    ),
+    check(
+      "transactions_merchant_flag_valid",
+      sql`${t.merchantFlag} IN ('online_store', 'unclear', 'none')`,
     ),
     check("transactions_currency_format", sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check("transactions_amount_signs_match", sql`sign(${t.amount}) = sign(${t.settlementAmount})`),

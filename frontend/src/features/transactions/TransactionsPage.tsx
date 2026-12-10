@@ -28,6 +28,7 @@ import { TransactionDetail } from "./TransactionDetail.tsx";
 import { useTransactionDialog } from "./TransactionDialog.tsx";
 import { TransactionFilterBar } from "./TransactionFilterBar.tsx";
 import { TransactionFiltersSheet } from "./TransactionFiltersSheet.tsx";
+import { SplitDialog } from "./SplitDialog.tsx";
 import { TransactionList } from "./TransactionList.tsx";
 import { periodTitle } from "./PeriodFilter.tsx";
 import { summarize, transactionTitle, walletOf } from "./view.ts";
@@ -162,6 +163,7 @@ export function TransactionsPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [deleting, setDeleting] = useState<Transaction>();
+  const [splittingId, setSplittingId] = useState<string>();
 
   const wallets = useQuery(walletsQueryOptions(api));
   const categories = useQuery(categoriesQueryOptions(api));
@@ -181,6 +183,7 @@ export function TransactionsPage() {
     !filters.walletId &&
     !filters.categoryId &&
     !filters.type &&
+    !filters.flag &&
     !search.trim();
 
   const summary = useQuery({
@@ -261,6 +264,7 @@ export function TransactionsPage() {
         variant={variant}
         onEdit={() => dialog.openEdit(selected)}
         onDelete={() => setDeleting(selected)}
+        onSplit={() => setSplittingId(selected.id)}
       />
     ) : null;
 
@@ -383,6 +387,15 @@ export function TransactionsPage() {
     />
   );
 
+  const splitDialog = (
+    <SplitDialog
+      transaction={rows.find((row) => row.id === splittingId)}
+      categories={categoryList}
+      layout={layout}
+      onClose={() => setSplittingId(undefined)}
+    />
+  );
+
   const count = `${rows.length}${transactions.hasNextPage ? "+" : ""}`;
   const countLabel = t("transactions.subtitle.count", { count: rows.length, shown: count });
   const subtitle = `${subtitlePeriod} · ${countLabel} · ${t("transactions.subtitle.sources")}`;
@@ -486,6 +499,8 @@ export function TransactionsPage() {
         </Sheet>
 
         {confirm}
+
+        {splitDialog}
       </div>
     );
   }
@@ -551,6 +566,8 @@ export function TransactionsPage() {
       ) : null}
 
       {confirm}
+
+      {splitDialog}
     </div>
   );
 }

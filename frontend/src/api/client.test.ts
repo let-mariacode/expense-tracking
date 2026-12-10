@@ -108,6 +108,28 @@ describe("api client", () => {
     expect(ended).toHaveBeenCalledOnce();
   });
 
+  it("keeps the session when the refresh call is rate limited", async () => {
+    const limited: typeof backend.fetch = async (input, init) =>
+      String(input).includes("/auth/refresh")
+        ? new Response(JSON.stringify({ error: { code: "rate_limited", message: "slow" } }), {
+            status: 429,
+            headers: { "content-type": "application/json" },
+          })
+        : backend.fetch(input, init);
+
+    const api = createApiClient({ fetch: limited, locks: null });
+    const ended = vi.fn<() => void>();
+
+    api.onSessionEnded(ended);
+
+    await api.login({ email: testUser.email, password: "correct horse" });
+    backend.expireAccessToken();
+
+    await expect(api.getMe()).rejects.toMatchObject({ status: 429 });
+    expect(ended).not.toHaveBeenCalled();
+    expect(api.isAuthenticated()).toBe(true);
+  });
+
   it("drops the token on logout even when the server cannot be reached", async () => {
     const api = client();
 

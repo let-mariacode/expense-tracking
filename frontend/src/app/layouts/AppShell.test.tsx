@@ -105,7 +105,7 @@ describe("AppShell", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.getAttribute("aria-label") ?? l.textContent),
-    ).toEqual(["Home", "Operations", "Analytics", "More"]);
+    ).toEqual(["Wallets", "Operations", "Analytics", "More"]);
 
     // The centre "+" opens the add dialog rather than navigating.
     expect(within(nav).getByRole("button", { name: "Add transaction" })).toBeInTheDocument();

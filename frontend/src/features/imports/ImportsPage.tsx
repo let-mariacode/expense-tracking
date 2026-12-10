@@ -288,7 +288,12 @@ export function ImportsPage() {
 
       {fileZone}
 
-      {error ? <ErrorNotice title="imports.status.failed" message={error} /> : null}
+      {error ? (
+        <ErrorNotice
+          {...(serverError ? { title: "imports.status.failed" as const } : {})}
+          message={error}
+        />
+      ) : null}
 
       <Button
         type="submit"

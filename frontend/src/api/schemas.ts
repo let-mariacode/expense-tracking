@@ -120,6 +120,23 @@ export type Category = z.infer<typeof categorySchema>;
 
 export const categoryListSchema = z.object({ categories: z.array(categorySchema) });
 
+/** One part of a divided purchase. Signed like the transaction, in its settlement currency. */
+export const splitPartSchema = z.object({
+  id: z.string(),
+  amount: decimalString,
+  category_id: z.string().nullable(),
+  note: z.string(),
+});
+
+export type SplitPart = z.infer<typeof splitPartSchema>;
+
+/** Body of PUT /transactions/:id/splits. */
+export interface SplitInput {
+  amount: string;
+  category_id: string | null;
+  note: string;
+}
+
 export const transactionSchema = z.object({
   id: z.string(),
   wallet_id: z.string(),
@@ -135,8 +152,14 @@ export const transactionSchema = z.object({
   /** Which layer chose the category. */
   category_source: z.enum(["manual", "mcc", "merchant_rule", "llm"]).nullable().default(null),
   merchant_key: z.string().nullable().default(null),
+  /** Why the purchase deserves a second look: an online store or an unclear merchant. */
+  merchant_flag: z.enum(["online_store", "unclear"]).nullable().default(null),
+  /** The parts of a divided purchase; empty when it is not divided. */
+  splits: z.array(splitPartSchema).default([]),
   /** The other side of an internal transfer between the user's wallets. */
   transfer_transaction_id: z.string().nullable().default(null),
+  /** For a refund: the purchase it gives money back for (optional link). */
+  refund_of_transaction_id: z.string().nullable().default(null),
   converted: historicalConversionSchema.optional(),
 });
 
@@ -176,6 +199,8 @@ export interface TransactionInput {
   description: string;
   category_id?: string | null;
   occurred_at?: string;
+  /** Only on PATCH: the purchase a refund gives money back for; null removes the link. */
+  refund_of?: string | null;
 }
 
 /** Query parameters of GET /transactions, without paging. */
@@ -187,6 +212,8 @@ export interface TransactionFilters {
   to?: string;
   search?: string;
   transfer?: "linked" | "unlinked";
+  /** Online-store and unclear-merchant purchases. */
+  flag?: "flagged";
   display_currency?: string;
 }
 

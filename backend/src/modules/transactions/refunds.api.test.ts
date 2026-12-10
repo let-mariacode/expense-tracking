@@ -1,0 +1,190 @@
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "../../infrastructure/database/client.js";
+import { transactionAuditLog, transactions } from "../../infrastructure/database/schema/index.js";
+import { registerClient, type TestClient } from "../../test/api-client.js";
+import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
+
+interface Tx {
+  id: string;
+  settlement_amount: string;
+  refund_of_transaction_id: string | null;
+}
+
+let db: Database;
+let closeDb: () => Promise<void>;
+let app: FastifyInstance;
+let alice: TestClient;
+let bob: TestClient;
+let walletId: string;
+
+beforeAll(async () => {
+  ({ db, close: closeDb } = await createTestDatabase());
+  app = await createTestApp(db);
+});
+
+afterAll(async () => {
+  await app.close();
+  await closeDb();
+});
+
+beforeEach(async () => {
+  await truncateAll(db);
+
+  alice = await registerClient(app, "alice@example.com");
+  bob = await registerClient(app, "bob@example.com");
+
+  walletId = (
+    await alice.post("/wallets", { name: "Card", type: "bank_card", currency: "UAH" })
+  ).json<{ id: string }>().id;
+});
+
+async function add(amount: string, description = "x", client = alice, wallet = walletId) {
+  const res = await client.post("/transactions/quick", {
+    wallet_id: wallet,
+    amount,
+    description,
+    occurred_at: "2026-12-01T10:00:00Z",
+  });
+
+  expect(res.statusCode).toBe(201);
+
+  return res.json<Tx>();
+}
+
+const link = (client: TestClient, id: string, refundOf: string | null) =>
+  client.patch(`/transactions/${id}`, { refund_of: refundOf });
+
+describe("refund link", () => {
+  it("links a refund to its purchase and removes the link, without touching the amounts", async () => {
+    const purchase = await add("-100.00", "Shoes");
+    const refund = await add("40.00", "Refund");
+
+    const linked = await link(alice, refund.id, purchase.id);
+
+    expect(linked.statusCode).toBe(200);
+    expect(linked.json<Tx>().refund_of_transaction_id).toBe(purchase.id);
+    expect(linked.json<Tx>().settlement_amount).toBe("40.00");
+
+    const page = (await alice.get("/transactions")).json<{ transactions: Tx[] }>();
+
+    expect(page.transactions.find((t) => t.id === purchase.id)?.settlement_amount).toBe("-100.00");
+
+    const removed = await link(alice, refund.id, null);
+
+    expect(removed.json<Tx>().refund_of_transaction_id).toBeNull();
+  });
+
+  it("works on an imported or bank transaction, whose amounts are otherwise fixed", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await db.update(transactions).set({ source: "monobank" }).where(eq(transactions.id, refund.id));
+
+    expect((await link(alice, refund.id, purchase.id)).statusCode).toBe(200);
+  });
+
+  it("is still income in analytics", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await link(alice, refund.id, purchase.id);
+
+    const res = await alice.get(
+      "/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH",
+    );
+    const body = res.json<{ total_income: string; total_expenses: string }>();
+
+    expect(body.total_income).toBe("40.00");
+    expect(body.total_expenses).toBe("100.00");
+  });
+
+  it("audits the change", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await link(alice, refund.id, purchase.id);
+    await link(alice, refund.id, purchase.id);
+
+    const audit = await db
+      .select()
+      .from(transactionAuditLog)
+      .where(eq(transactionAuditLog.transactionId, refund.id));
+
+    expect(audit.filter((entry) => "refund_of" in entry.changes)).toHaveLength(1);
+  });
+
+  it("only lets money in refer to money out", async () => {
+    const purchase = await add("-100.00");
+    const other = await add("-5.00");
+    const refund = await add("40.00");
+    const income = await add("10.00");
+
+    const notIncome = await link(alice, purchase.id, other.id);
+    const notPurchase = await link(alice, refund.id, income.id);
+    const self = await link(alice, refund.id, refund.id);
+
+    expect(notIncome.statusCode).toBe(409);
+    expect(notIncome.json<{ error: { code: string } }>().error.code).toBe("refund_must_be_income");
+    expect(notPurchase.statusCode).toBe(409);
+    expect(notPurchase.json<{ error: { code: string } }>().error.code).toBe(
+      "refund_target_must_be_purchase",
+    );
+    expect(self.statusCode).toBe(400);
+  });
+
+  it("refuses another user's purchase and hides the refund from others", async () => {
+    const bobWallet = (
+      await bob.post("/wallets", { name: "B", type: "cash", currency: "UAH" })
+    ).json<{ id: string }>().id;
+
+    const bobsPurchase = await add("-100.00", "x", bob, bobWallet);
+    const refund = await add("40.00");
+
+    expect((await link(alice, refund.id, bobsPurchase.id)).statusCode).toBe(404);
+    expect((await link(bob, refund.id, bobsPurchase.id)).statusCode).toBe(404);
+  });
+
+  it("drops the link when the purchase is deleted", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await link(alice, refund.id, purchase.id);
+    await alice.delete(`/transactions/${purchase.id}`);
+
+    const page = (await alice.get("/transactions")).json<{ transactions: Tx[] }>();
+
+    expect(page.transactions.find((t) => t.id === refund.id)?.refund_of_transaction_id).toBeNull();
+  });
+
+  it("drops the link when the refund is no longer money in", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await link(alice, refund.id, purchase.id);
+
+    const res = await alice.patch(`/transactions/${refund.id}`, { amount: "-40.00" });
+
+    expect(res.json<Tx>().refund_of_transaction_id).toBeNull();
+  });
+
+  it("is removed when the refund becomes a transfer", async () => {
+    const other = (
+      await alice.post("/wallets", { name: "Other", type: "cash", currency: "UAH" })
+    ).json<{ id: string }>().id;
+
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+    const out = await add("-40.00", "out", alice, other);
+
+    await link(alice, refund.id, purchase.id);
+
+    const res = await alice.put(`/transactions/${refund.id}/transfer`, {
+      transfer_transaction_id: out.id,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ transaction: Tx }>().transaction.refund_of_transaction_id).toBeNull();
+  });
+});

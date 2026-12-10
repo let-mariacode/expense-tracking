@@ -171,6 +171,8 @@ export function formatThousands(amount: string, currency: string, locale?: strin
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(shown as never);
   const unit = abs.lt(1000) ? "" : ukrainian ? " тис." : "k";
 
+  if (ukrainian && currency === "UAH") return `${sign}${number}${unit} ${symbol}`;
+  if (ukrainian && SYMBOLS[currency]) return `${sign}${symbol}${number}${unit}`;
   if (ukrainian) return `${sign}${number}${unit} ${symbol}`;
 
   return SYMBOLS[currency]

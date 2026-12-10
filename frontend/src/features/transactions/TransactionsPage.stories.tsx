@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet.tsx";
 import { createApiClient } from "@/api/client.ts";
 import { fakeBackend } from "@/test/fake-backend.ts";
 import { TransactionDetail } from "./TransactionDetail.tsx";
+import { SplitEditor } from "./SplitEditor.tsx";
 import { TransactionFiltersSheet } from "./TransactionFiltersSheet.tsx";
 import { TransactionForm } from "./TransactionForm.tsx";
 import { defaultFilters } from "./filters.ts";
@@ -68,6 +69,8 @@ const row = (
   category_id: amount.startsWith("-") ? "cat-groceries" : "cat-salary",
   category_source: "merchant_rule",
   transfer_transaction_id: null,
+  merchant_flag: null,
+  splits: [],
   ...over,
 });
 
@@ -83,6 +86,19 @@ const ROWS = [
     category_source: null,
   }),
   row("t5", "06", "-1395.00", "Оренда", { source: "manual", wallet_id: "w-cash" }),
+];
+
+/** Phase 7: an online store, an unclear merchant and a divided purchase. */
+const ROWS_REVIEW = [
+  row("r1", "08", "-4280.00", "Rozetka", { merchant_flag: "online_store" }),
+  row("r2", "08", "-250.00", "LiqPay*shop 4412", { merchant_flag: "unclear" }),
+  row("r3", "07", "-1240.00", "Auchan", {
+    splits: [
+      { id: "p1", amount: "-900.00", category_id: "cat-groceries", note: "Їжа" },
+      { id: "p2", amount: "-340.00", category_id: null, note: "Подарунок" },
+    ],
+  }),
+  row("r4", "06", "-95.00", "Кава", { source: "manual" }),
 ];
 
 function makeApp(layout: ShellLayout, transactions: unknown[]) {
@@ -260,6 +276,53 @@ export const FiltersSheetMobile: Story = {
         categories={CATEGORIES}
         count={ROWS.length}
       />
+    </Providers>
+  ),
+};
+
+export const ReviewDesktop1440: Story = {
+  render: () => <Both layout="desktop" width="w-360" transactions={ROWS_REVIEW} />,
+};
+
+export const ReviewMobile390: Story = {
+  render: () => <Both layout="mobile" width="w-97.5" transactions={ROWS_REVIEW} />,
+};
+
+export const SplitDialogOpen: Story = {
+  render: () => (
+    <Providers>
+      <Dialog defaultOpen>
+        <DialogContent
+          className="max-w-140 gap-5"
+          closeClassName="top-4 right-4 size-11 rounded-12"
+        >
+          <DialogTitle className="text-22 font-extrabold">Розбити покупку</DialogTitle>
+
+          <SplitEditor
+            transaction={ROWS_REVIEW[0] as unknown as Transaction}
+            categories={CATEGORIES}
+            onDone={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>
+    </Providers>
+  ),
+};
+
+export const SplitEditSheetMobile: Story = {
+  render: () => (
+    <Providers>
+      <Sheet defaultOpen>
+        <SheetContent>
+          <SheetTitle>Розбити покупку</SheetTitle>
+
+          <SplitEditor
+            transaction={ROWS_REVIEW[2] as unknown as Transaction}
+            categories={CATEGORIES}
+            onDone={() => undefined}
+          />
+        </SheetContent>
+      </Sheet>
     </Providers>
   ),
 };

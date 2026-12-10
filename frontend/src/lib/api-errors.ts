@@ -26,6 +26,12 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   transaction_already_transfer: "errors.transaction_already_transfer",
   transfer_linked: "errors.transfer_linked",
   transaction_changed: "errors.transaction_changed",
+  refund_same_transaction: "errors.refund_same_transaction",
+  refund_must_be_income: "errors.refund_must_be_income",
+  refund_target_must_be_purchase: "errors.refund_target_must_be_purchase",
+  split_sum_mismatch: "errors.split_sum_mismatch",
+  transaction_is_transfer: "errors.transaction_is_transfer",
+  transaction_is_split: "errors.transaction_is_split",
 };
 
 /** Translation key of a user-facing message for any thrown value. */

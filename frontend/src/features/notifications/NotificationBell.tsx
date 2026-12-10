@@ -35,7 +35,7 @@ function useLabel() {
 /** Desktop and tablet: the bell opens a panel under it. */
 export function NotificationBell() {
   const { t } = useTranslation();
-  const { unread, markAllRead } = useNotifications();
+  const { items, unread, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const label = useLabel();
 
@@ -65,17 +65,19 @@ export function NotificationBell() {
           <div className="flex items-center justify-between gap-3 p-4">
             <h2 className="text-16 font-extrabold">{t("notifications.title")}</h2>
 
-            <button
-              type="button"
-              disabled={unread === 0}
-              onClick={markAllRead}
-              className={cn(
-                "rounded-8 text-13 font-bold text-accent-text disabled:opacity-40",
-                FOCUS,
-              )}
-            >
-              {t("notifications.markAll")}
-            </button>
+            {items.length > 0 ? (
+              <button
+                type="button"
+                disabled={unread === 0}
+                onClick={markAllRead}
+                className={cn(
+                  "rounded-8 text-13 font-bold text-accent-text disabled:opacity-40",
+                  FOCUS,
+                )}
+              >
+                {t("notifications.markAll")}
+              </button>
+            ) : null}
           </div>
 
           <NotificationList separator="top" onOpened={() => setOpen(false)} />
