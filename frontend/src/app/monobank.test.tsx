@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { monobankPolling } from "../features/monobank/queries.ts";
@@ -35,13 +35,14 @@ describe("Monobank page", () => {
   it("connects with the chosen history, lists the accounts and forgets the token", async () => {
     const user = renderMonobank();
 
-    await user.type(await screen.findByLabelText("Personal token"), "fake-token");
+    await user.type(await screen.findByLabelText("Monobank token"), "fake-token");
     await user.selectOptions(screen.getByLabelText("History to load"), "3");
-    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.click(screen.getByRole("button", { name: "Connect and find accounts" }));
 
     expect(await screen.findByText("Monobank black *1234")).toBeInTheDocument();
     expect(await screen.findByText(/Last synchronized/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Personal token")).not.toBeInTheDocument();
+    expect(screen.getByText("→ Monobank black *1234")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Monobank token")).not.toBeInTheDocument();
     expect(
       JSON.parse(backend.lastRequest("POST", "/api/v1/integrations/monobank")?.body ?? ""),
     ).toEqual({ token: "fake-token", history_months: 3 });
@@ -50,10 +51,10 @@ describe("Monobank page", () => {
 
   it("explains a refused token and clears the field", async () => {
     const user = renderMonobank();
-    const field = await screen.findByLabelText("Personal token");
+    const field = await screen.findByLabelText("Monobank token");
 
     await user.type(field, "wrong");
-    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.click(screen.getByRole("button", { name: "Connect and find accounts" }));
 
     expect(await screen.findByText("Monobank did not accept this token.")).toBeInTheDocument();
     expect(field).toHaveValue("");
@@ -62,17 +63,80 @@ describe("Monobank page", () => {
   it("synchronizes and disconnects after asking", async () => {
     const user = renderMonobank();
 
-    await user.type(await screen.findByLabelText("Personal token"), "fake-token");
-    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.type(await screen.findByLabelText("Monobank token"), "fake-token");
+    await user.click(screen.getByRole("button", { name: "Connect and find accounts" }));
     await user.click(await screen.findByRole("button", { name: "Synchronize now" }));
 
     expect(backend.count("POST", "/api/v1/integrations/monobank/sync")).toBe(1);
 
+    // The next synchronization is allowed in a minute.
+    expect(await screen.findByRole("button", { name: /Synchronize in [0-9]+ s/ })).toBeDisabled();
+
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(backend.count("DELETE", "/api/v1/integrations/monobank")).toBe(0);
-    await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
-    expect(await screen.findByLabelText("Personal token")).toBeInTheDocument();
+    const dialog = await screen.findByRole("alertdialog");
+
+    await user.click(within(dialog).getByRole("button", { name: "Disconnect" }));
+
+    expect(await screen.findByLabelText("Monobank token")).toBeInTheDocument();
+  });
+
+  it("asks for 12 months of history by default", async () => {
+    const user = renderMonobank();
+
+    await user.type(await screen.findByLabelText("Monobank token"), "fake-token");
+    await user.click(screen.getByRole("button", { name: "Connect and find accounts" }));
+
+    await screen.findByText("Monobank black *1234");
+
+    expect(
+      JSON.parse(backend.lastRequest("POST", "/api/v1/integrations/monobank")?.body ?? ""),
+    ).toEqual({ token: "fake-token", history_months: 12 });
+  });
+
+  it("explains what will happen before connecting", async () => {
+    renderMonobank();
+
+    expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Connect Monobank" })).toBeInTheDocument();
+  });
+
+  it("shows the status, the balances and that webhooks are off", async () => {
+    backend.monobankConnected = true;
+
+    renderMonobank();
+
+    expect(await screen.findByText(/Connected/)).toBeInTheDocument();
+    expect(
+      screen.getByText("The token is stored encrypted and is never shown again."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Instant updates (webhook)")).toBeInTheDocument();
+    expect(screen.getByText("Off")).toBeInTheDocument();
+    expect(screen.getByText("₴25,400.00")).toBeInTheDocument();
+  });
+
+  it("shows the progress bar while history loads", async () => {
+    backend.monobankConnected = true;
+    backend.monobankAccounts = [
+      {
+        wallet_id: "w1",
+        wallet_name: "Black",
+        currency: "UAH",
+        bank_balance: "1.00",
+        credit_limit: "0.00",
+        history_from: "2026-06-01T00:00:00.000Z",
+        last_synced_at: "2026-12-07T09:01:00.000Z",
+        syncing: false,
+        loading_history: true,
+        archived: false,
+        error_code: null,
+      },
+    ];
+
+    renderMonobank();
+
+    expect(await screen.findByRole("heading", { name: "Loading history" })).toBeInTheDocument();
   });
 
   it("says when the server has no Monobank", async () => {
@@ -80,6 +144,6 @@ describe("Monobank page", () => {
     renderMonobank();
 
     expect(await screen.findByText(/not set up on this server/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Personal token")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Monobank token")).not.toBeInTheDocument();
   });
 });

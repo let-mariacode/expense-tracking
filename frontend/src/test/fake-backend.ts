@@ -82,9 +82,9 @@ export function fakeBackend() {
         available: state.monobankAvailable,
         connected: state.monobankConnected,
         status: state.monobankConnected ? "active" : null,
-        webhook_registered: false,
+        webhook_registered: state.monobankWebhook,
         accounts: state.monobankConnected
-          ? [
+          ? (state.monobankAccounts ?? [
               {
                 wallet_id: "wallet-mono",
                 wallet_name: "Monobank black *1234",
@@ -98,7 +98,7 @@ export function fakeBackend() {
                 archived: false,
                 error_code: null,
               },
-            ]
+            ])
           : [],
       });
 
@@ -405,6 +405,9 @@ export function fakeBackend() {
   const state = {
     wallets: [] as Row[],
     merchantRules: [] as Record<string, unknown>[],
+    monobankWebhook: false,
+    /** Replaces the one account of a connected Monobank (stories and tests). */
+    monobankAccounts: null as Record<string, unknown>[] | null,
     monobankAvailable: true,
     monobankConnected: false,
     monobankPolls: 0,

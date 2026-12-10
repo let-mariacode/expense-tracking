@@ -851,9 +851,9 @@
     "intro": "Connect your Monobank accounts to add their movements automatically.",
     "loadError": "Could not load the Monobank connection.",
     "unavailable": "Monobank is not set up on this server.",
-    "connectTitle": "Connect an account",
-    "token": "Personal token",
-    "tokenHint": "From api.monobank.ua. It is stored encrypted and never shown again.",
+    "connectTitle": "Connect Monobank",
+    "token": "Monobank token",
+    "tokenHint": "The token is stored encrypted and is never shown again after connecting.",
     "history": "History to load",
     "historyHint": "Older movements arrive slowly: Monobank allows one request a minute.",
     "historyOptions": {
@@ -861,11 +861,11 @@
       "1": "1 month",
       "3": "3 months",
       "6": "6 months",
-      "12": "1 year",
+      "12": "12 months",
       "24": "2 years",
       "120": "Everything available"
     },
-    "connect": "Connect",
+    "connect": "Connect and find accounts",
     "connecting": "Connecting…",
     "syncNow": "Synchronize now",
     "disconnect": "Disconnect",
@@ -886,6 +886,61 @@
       "rate_limited": "Monobank asks to wait a minute.",
       "unavailable": "Monobank is not available. Try again later.",
       "queue_unavailable": "Synchronization is not available right now."
+    },
+    "subtitle": "Automatic loading of transactions from your accounts",
+    "statusConnected": "Connected",
+    "statusRevoked": "Token no longer valid",
+    "lastSyncedAgo": "Last synchronized {{ago}}",
+    "neverSynced": "Not synchronized yet",
+    "justNow": "just now",
+    "tokenStored": "The token is stored encrypted and is never shown again.",
+    "syncIn": "Synchronize in {{seconds}} s",
+    "historyCard": {
+      "title": "Loading history",
+      "months_one": "{{done}} of {{count}} month",
+      "months_other": "{{done}} of {{count}} months",
+      "months_few": "{{done}} of {{count}} months",
+      "months_many": "{{done}} of {{count}} months",
+      "monthsShort": "{{done}} of {{total}} mo.",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "minutes_few": "{{count}} minutes",
+      "minutes_many": "{{count}} minutes",
+      "text": "Monobank allows one request per minute, so the first load takes about {{total}} per account. About {{left}} left. You can close the page, the sync continues in the background.",
+      "textShort": "Monobank allows one request per minute, so this takes about {{total}}. About {{left}} left, you can close the page.",
+      "textWaiting": "Monobank allows one request per minute, so loading older history takes a few minutes. You can close the page, the sync continues in the background."
+    },
+    "accounts": {
+      "title": "Accounts found",
+      "linked": "→ {{name}}",
+      "linkedShort": "Connected"
+    },
+    "webhook": {
+      "title": "Instant updates (webhook)",
+      "off": "Off",
+      "on": "On",
+      "textOff": "This needs a public HTTPS address of the server. Until there is one, transactions are pulled by the scheduled sync.",
+      "textOn": "New transactions arrive at once, plus an hourly check."
+    },
+    "connectCard": {
+      "title": "Connect Monobank",
+      "steps": {
+        "s1": "Open the token page of Monobank (api.monobank.ua) and sign in with the app.",
+        "s2": "Copy the personal token. It only gives read access to statements.",
+        "s3": "Paste it here. We check the token and find your accounts."
+      },
+      "stepsShort": {
+        "s1": "Open api.monobank.ua and sign in with the app.",
+        "s2": "Copy the personal token: it only reads statements.",
+        "s3": "Paste it below."
+      },
+      "tokenHintShort": "The token is stored encrypted and is never shown again.",
+      "mobileSubtitle": "Transactions from your accounts will load automatically."
+    },
+    "what": {
+      "title": "What will happen",
+      "text": "A wallet will be created for each account, or an existing one matched. We load 12 months of history, and new transactions then arrive on their own. Duplicates from statement imports are skipped.",
+      "note": "You can disconnect Monobank at any time. The token is deleted, and transactions already loaded stay."
     }
   },
   "ui": {
