@@ -50,7 +50,7 @@ describe("route guards and session restore", () => {
 
     renderApp("/profile");
 
-    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(await screen.findAllByText(testUser.email)).not.toHaveLength(0);
   });
 
@@ -76,7 +76,7 @@ describe("login", () => {
 
     await logIn();
 
-    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/profile");
   });
 
@@ -231,7 +231,7 @@ describe("profile", () => {
     backend.malformedMe = false;
     await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("returns to login when the session expires", async () => {
@@ -259,24 +259,16 @@ describe("profile", () => {
 });
 
 describe("logout", () => {
-  it("shows language, theme and display currency next to log out on the profile page", async () => {
+  it("shows language, theme, display currency and log out on the settings page", async () => {
     backend.hasRefreshCookie = true;
 
     renderApp("/profile");
 
-    const card =
-      (await screen.findByRole("heading", { name: "Preferences" })).closest(
-        "div[data-slot=card]",
-      ) ?? document.body;
-
-    expect(
-      within(card as HTMLElement).getByRole("button", { name: "Українська" }),
-    ).toBeInTheDocument();
-    expect(within(card as HTMLElement).getByRole("button", { name: "Light" })).toBeInTheDocument();
-    expect(within(card as HTMLElement).getByLabelText("Show in")).toBeInTheDocument();
-    expect(
-      within(card as HTMLElement).getByRole("button", { name: "Log out" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: "Українська" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Light" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Auto" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Show in")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
   it("revokes the session and protects the app again", async () => {
@@ -385,9 +377,9 @@ describe("language", () => {
 
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Українська" }));
+    await user.click(await screen.findByRole("radio", { name: "Українська" }));
 
-    expect(await screen.findByRole("heading", { name: "Профіль" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Налаштування" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Вийти" })).toBeInTheDocument();
   });
 });

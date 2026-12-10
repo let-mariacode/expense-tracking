@@ -23,7 +23,7 @@ import { NotificationsPage } from "../features/notifications/NotificationsPage.t
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
 import { ImportsPage } from "../features/imports/ImportsPage.tsx";
 import { MonobankPage } from "../features/monobank/MonobankPage.tsx";
-import { ProfilePage } from "../features/settings/ProfilePage.tsx";
+import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { TransactionsPage } from "../features/transactions/TransactionsPage.tsx";
 import { WalletsPage } from "../features/wallets/WalletsPage.tsx";
 import { AppLayout } from "./layouts/AppLayout.tsx";
@@ -119,7 +119,7 @@ const indexRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/profile",
-  component: ProfilePage,
+  component: SettingsPage,
 });
 
 const transactionsRoute = createRoute({

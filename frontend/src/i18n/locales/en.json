@@ -20,7 +20,8 @@
   "theme": {
     "label": "Theme",
     "dark": "Dark",
-    "light": "Light"
+    "light": "Light",
+    "auto": "Auto"
   },
   "nav": {
     "main": "Main navigation",
@@ -97,10 +98,6 @@
     "transferCurrencyMismatch": "Transfers between wallets in different currencies are not supported yet"
   },
   "profile": {
-    "title": "Profile",
-    "account": "Account",
-    "email": "Email",
-    "memberSince": "Member since",
     "loading": "Loading profile…",
     "loadError": "Could not load your profile.",
     "baseCurrency": {
@@ -114,9 +111,6 @@
       "description": "Daily and monthly totals in Analytics use the days of this time zone.",
       "label": "Time zone",
       "updated": "Time zone updated to {{timezone}}."
-    },
-    "preferences": {
-      "title": "Preferences"
     }
   },
   "currencies": {
@@ -1036,6 +1030,54 @@
       "errorText": "The token is no longer valid. Connect the account again.",
       "ratesTitle": "Exchange rates updated",
       "ratesText": "NBU rates for 8 December, 08:00."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Profile, appearance, security and your data",
+    "change": "Change",
+    "soon": "Coming soon: the server does not support this yet, so nothing was changed.",
+    "soonDescription": "This will be available later. Nothing will be changed for now.",
+    "profile": {
+      "title": "Profile",
+      "name": "Name",
+      "email": "Email",
+      "changeName": "Change name",
+      "changeEmail": "Change email"
+    },
+    "appearance": {
+      "title": "Appearance and language",
+      "theme": "Theme",
+      "themeHint": "Light, dark or as in the system",
+      "language": "Interface language",
+      "languageHint": "All labels and date formats",
+      "currency": "Display currency",
+      "currencyHint": "Totals and conversion are shown in it"
+    },
+    "security": {
+      "title": "Security",
+      "password": "Password",
+      "passwordHint": "After the change you will be signed out on all devices",
+      "changePassword": "Change password",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "signOut": "Sign out",
+      "signOutHint": "End the session on this device",
+      "everywhere": "Sign out of all devices",
+      "everywhereHint": "End all active sessions",
+      "everywhereAction": "Sign out everywhere",
+      "everywhereTitle": "Sign out of all devices?",
+      "everywhereText": "All active sessions will end. You will need to sign in again."
+    },
+    "data": {
+      "title": "Your data",
+      "export": "Export data",
+      "exportHint": "Download all transactions and wallets as a file",
+      "exportAction": "Export",
+      "delete": "Delete account",
+      "deleteHint": "All data will be deleted forever. This cannot be undone.",
+      "deleteTitle": "Delete account?",
+      "deleteText": "All data will be deleted forever. This cannot be undone. Deleting is not available yet, so confirming deletes nothing."
     }
   }
 }
