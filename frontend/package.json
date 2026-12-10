@@ -17,7 +17,9 @@
     "format:check": "oxfmt --check",
     "check:tailwind": "vitest run src/design",
     "storybook": "storybook dev -p 6006 --no-open",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
