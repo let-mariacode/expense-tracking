@@ -1015,5 +1015,27 @@
       "title": "All set",
       "text": "Wallet “{{name}}” has been created. Add your first transaction and analytics will appear here."
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAll": "Mark all as read",
+    "allRead": "All read",
+    "empty": "No notifications yet. Import results, sync results and rate updates will appear here.",
+    "justNow": "just now",
+    "unreadMark": "Unread",
+    "unreadCount_one": "{{count}} unread",
+    "unreadCount_other": "{{count}} unread",
+    "unreadCount_few": "{{count}} unread",
+    "unreadCount_many": "{{count}} unread",
+    "mock": {
+      "importTitle": "Import finished",
+      "importText": "privat_2026-11.xlsx: imported 118, already there 21, errors 2.",
+      "syncTitle": "Monobank synchronized",
+      "syncText": "12 new transactions added.",
+      "errorTitle": "Monobank sync error",
+      "errorText": "The token is no longer valid. Connect the account again.",
+      "ratesTitle": "Exchange rates updated",
+      "ratesText": "NBU rates for 8 December, 08:00."
+    }
   }
 }

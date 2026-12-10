@@ -110,7 +110,10 @@ describe("AppShell", () => {
     // The centre "+" opens the add dialog rather than navigating.
     expect(within(nav).getByRole("button", { name: "Add transaction" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "More" })).toHaveAttribute("href", "/profile");
-    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(
+      "href",
+      "/notifications",
+    );
   });
 
   it("has no toolbar strip: language, theme and log out live on the profile page", async () => {

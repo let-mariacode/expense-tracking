@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils.ts";
 import { activeLanguage } from "@/i18n/index.ts";
+import {
+  NotificationBell,
+  NotificationBellLink,
+} from "@/features/notifications/NotificationBell.tsx";
 import { useTransactionDialog } from "@/features/transactions/TransactionDialog.tsx";
 import { useTheme } from "@/theme/useTheme.ts";
 import {
-  BellIcon,
   LogoMark,
   PlusIcon,
   SettingsIcon,
@@ -79,6 +82,10 @@ function Sidebar({ user }: { user: ShellUser | undefined }) {
         <Logo box="size-8.5 rounded-11" icon="size-4.5" />
 
         <span className="text-20 font-extrabold tracking-brand">{t("shell.brand")}</span>
+
+        <span className="ml-auto">
+          <NotificationBell />
+        </span>
       </div>
 
       <div className="flex flex-col gap-1">
@@ -142,11 +149,11 @@ function Rail({ user }: { user: ShellUser | undefined }) {
         </Link>
       ))}
 
-      <Link
-        to="/profile"
-        aria-label={t("nav.profile")}
-        className={cn("mt-auto rounded-full", FOCUS)}
-      >
+      <div className="mt-auto">
+        <NotificationBell />
+      </div>
+
+      <Link to="/profile" aria-label={t("nav.profile")} className={cn("rounded-full", FOCUS)}>
         <Avatar user={user} className="size-10" />
       </Link>
     </nav>
@@ -216,17 +223,7 @@ function MobileHeader({ user }: { user: ShellUser | undefined }) {
         </div>
       </div>
 
-      {/* Not wired yet: notifications arrive in a later phase. */}
-      <button
-        type="button"
-        aria-label={t("shell.notifications")}
-        className={cn(
-          "flex size-11 items-center justify-center rounded-full border border-border bg-card",
-          FOCUS,
-        )}
-      >
-        <BellIcon className="size-5" />
-      </button>
+      <NotificationBellLink />
     </header>
   );
 }

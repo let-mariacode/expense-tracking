@@ -19,6 +19,7 @@ import { OnboardingPage } from "../features/onboarding/OnboardingPage.tsx";
 import { walletsQueryOptions } from "../features/wallets/queries.ts";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
+import { NotificationsPage } from "../features/notifications/NotificationsPage.tsx";
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
 import { ImportsPage } from "../features/imports/ImportsPage.tsx";
 import { MonobankPage } from "../features/monobank/MonobankPage.tsx";
@@ -157,6 +158,12 @@ const categoriesRoute = createRoute({
   component: CategoriesPage,
 });
 
+const notificationsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/notifications",
+  component: NotificationsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
@@ -170,6 +177,7 @@ const routeTree = rootRoute.addChildren([
     importsRoute,
     monobankRoute,
     categoriesRoute,
+    notificationsRoute,
     profileRoute,
   ]),
 ]);
