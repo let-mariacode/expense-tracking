@@ -8,7 +8,13 @@ import { createImportsRepository } from "./imports.repository.js";
 import { getParser } from "./parsers/index.js";
 import { readXlsx } from "./readers/xlsx.reader.js";
 import { readCsv } from "./readers/csv.reader.js";
-import { StatementFileError, type Grid, type RowOutcome } from "./types.js";
+import { readPdf } from "./readers/pdf.reader.js";
+import {
+  StatementFileError,
+  type ParseContext,
+  type RowOutcome,
+  type StatementParser,
+} from "./types.js";
 
 /** Rows stored in one database transaction: a failed batch is retried whole. */
 export const ROWS_PER_BATCH = 500;
@@ -18,8 +24,21 @@ export type ProcessResult =
   | { outcome: "failed"; code: string }
   | { outcome: "ignored" };
 
-function readGrid(kind: "csv" | "xlsx", bytes: Buffer): Grid {
-  return kind === "xlsx" ? readXlsx(bytes) : readCsv(bytes);
+async function readOutcomes(
+  kind: "csv" | "xlsx" | "pdf",
+  bytes: Buffer,
+  parser: StatementParser,
+  context: ParseContext,
+): Promise<RowOutcome[]> {
+  if (kind === "pdf") {
+    if (!parser.parsePdf) {
+      throw new StatementFileError("pdf_not_supported", "This format cannot be read from a PDF");
+    }
+
+    return parser.parsePdf(await readPdf(bytes), context);
+  }
+
+  return parser.parse(kind === "xlsx" ? readXlsx(bytes) : readCsv(bytes), context);
 }
 
 /**
@@ -64,9 +83,9 @@ export async function processImport(
   let outcomes: RowOutcome[];
 
   try {
-    const grid = readGrid(job.fileKind, bytes);
-
-    outcomes = getParser(job.format, job.mapping).parse(grid, { walletCurrency: wallet.currency });
+    outcomes = await readOutcomes(job.fileKind, bytes, getParser(job.format, job.mapping), {
+      walletCurrency: wallet.currency,
+    });
   } catch (err) {
     if (err instanceof StatementFileError) return fail(err.code, err.message);
 

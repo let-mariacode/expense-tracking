@@ -29,6 +29,19 @@ export type RowOutcome =
   | { kind: "skipped"; rowNumber: number; code: string; message: string; raw: RawCell[] }
   | { kind: "error"; rowNumber: number; code: string; message: string; raw: RawCell[] };
 
+/** A piece of text of a PDF page, with where it sits (PDF units, x grows to the right). */
+export interface PdfCell {
+  text: string;
+  x0: number;
+  x1: number;
+}
+
+/** A line of a PDF page: cells left to right; lines top to bottom, page after page. */
+export interface PdfLine {
+  page: number;
+  cells: PdfCell[];
+}
+
 export interface ParseContext {
   walletCurrency: string;
 }
@@ -37,6 +50,8 @@ export interface ParseContext {
 export interface StatementParser {
   /** Throws StatementFileError when the whole file is unusable. */
   parse(grid: Grid, context: ParseContext): RowOutcome[];
+  /** Only the formats that come as a PDF: reads the lines of the PDF text. */
+  parsePdf?(lines: PdfLine[], context: ParseContext): RowOutcome[];
 }
 
 /** A file-level failure: the import fails as a whole (unreadable file, wrong format). */

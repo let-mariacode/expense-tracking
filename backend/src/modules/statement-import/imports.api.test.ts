@@ -10,7 +10,10 @@ import {
   privatXlsx,
   revolutCsv,
   revolutLine,
+  wiseCsv,
+  wiseLine,
 } from "../../test/statement-fixtures.js";
+import { buildPdf } from "../../test/pdf-writer.js";
 import { buildXlsx } from "../../test/xlsx-writer.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
 import { importRetentionJob, RAW_DATA_RETENTION_DAYS } from "./imports.job.js";
@@ -432,6 +435,98 @@ describe("POST /transactions/import", () => {
     });
   });
 
+  it("imports a Wise CSV", async () => {
+    const walletId = await wallet(alice, "EUR");
+
+    const csv = wiseCsv([
+      wiseLine({
+        "TransferWise ID": "CARD-1",
+        Date: "22-11-2026",
+        "Date Time": "22-11-2026 10:20:36.994",
+        Amount: "-12.50",
+        Currency: "EUR",
+        Description: "Card transaction of 12.50 EUR issued by Bakery",
+      }),
+    ]);
+
+    const file = { name: "statement.csv", type: "text/csv", content: csv };
+
+    expect(await importFile(alice, walletId, file, { bank_format: "wise" })).toMatchObject({
+      status: "completed",
+      imported_count: 1,
+    });
+
+    // The same statement again adds nothing.
+    expect(await importFile(alice, walletId, file, { bank_format: "wise" })).toMatchObject({
+      status: "completed",
+      imported_count: 0,
+      duplicates_skipped: 1,
+    });
+  });
+
+  it("imports a Wise PDF, and refuses a PDF in any other format", async () => {
+    const walletId = await wallet(alice, "EUR");
+
+    const pdf = {
+      name: "statement.pdf",
+      type: "application/pdf",
+      content: buildPdf([
+        [
+          [{ text: "EUR statement", x: 40 }],
+          [
+            { text: "Description", x: 40 },
+            { text: "Incoming", x: 330 },
+            { text: "Outgoing", x: 400 },
+            { text: "Amount", x: 480 },
+          ],
+          [
+            { text: "Card transaction of 12.50 EUR issued by Bakery", x: 40 },
+            { text: "12.50", x: 408 },
+            { text: "987.50", x: 475 },
+          ],
+          [{ text: "Transaction: CARD-77", x: 40 }],
+          [{ text: "22 November 2026", x: 40 }],
+        ],
+      ]),
+    };
+
+    const result = await importFile(alice, walletId, pdf, { bank_format: "wise" });
+
+    expect(result).toMatchObject({ status: "completed", imported_count: 1, file_kind: "pdf" });
+
+    for (const bank_format of ["privatbank", "revolut"]) {
+      const res = await upload(alice, walletId, pdf, { bank_format });
+
+      expect([bank_format, res.statusCode]).toEqual([bank_format, 415]);
+      expect(res.json<{ error: { code: string } }>().error.code).toBe("pdf_not_supported");
+    }
+
+    // Not a PDF under a .pdf name.
+    expect(
+      (
+        await upload(
+          alice,
+          walletId,
+          { ...pdf, content: Buffer.from("a,b\n") },
+          { bank_format: "wise" },
+        )
+      ).statusCode,
+    ).toBe(415);
+  });
+
+  it("fails an import of a PDF that cannot be read", async () => {
+    const walletId = await wallet(alice, "EUR");
+
+    const result = await importFile(
+      alice,
+      walletId,
+      { name: "bad.pdf", type: "application/pdf", content: Buffer.from("%PDF-1.4\nnonsense") },
+      { bank_format: "wise" },
+    );
+
+    expect(result).toMatchObject({ status: "failed", error: { code: "invalid_pdf" } });
+  });
+
   it("imports with a generic column mapping", async () => {
     const walletId = await wallet(alice);
 
@@ -540,7 +635,7 @@ describe("upload checks", () => {
   it("refuses another extension", async () => {
     const walletId = await wallet(alice);
 
-    for (const name of ["s.pdf", "s.xls", "s.txt", "s", "s.csv.exe", "s.xlsx.csv.png"]) {
+    for (const name of ["s.docx", "s.xls", "s.txt", "s", "s.csv.exe", "s.xlsx.csv.png"]) {
       const res = await upload(alice, walletId, {
         name,
         type: "text/csv",
@@ -584,12 +679,12 @@ describe("upload checks", () => {
       [
         "a PDF named .csv",
         { name: "s.csv", type: "text/csv", content: Buffer.from("%PDF-1.7\n...") },
-        "pdf_not_supported",
+        "file_content_mismatch",
       ],
       [
         "a PDF named .xlsx",
         { name: "s.xlsx", type: XLSX_TYPE, content: Buffer.from("%PDF-1.7\n...") },
-        "pdf_not_supported",
+        "file_content_mismatch",
       ],
       [
         "a binary file named .csv",

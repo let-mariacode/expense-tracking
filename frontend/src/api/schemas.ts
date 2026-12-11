@@ -299,7 +299,7 @@ export interface AnalyticsParams {
   exclude_transfers: boolean;
 }
 
-export const bankFormatSchema = z.enum(["privatbank", "revolut", "generic"]);
+export const bankFormatSchema = z.enum(["privatbank", "revolut", "wise", "generic"]);
 
 export type BankFormat = z.infer<typeof bankFormatSchema>;
 
@@ -316,7 +316,7 @@ export const importSchema = z.object({
   id: z.string(),
   wallet_id: z.string(),
   bank_format: bankFormatSchema,
-  file_kind: z.enum(["csv", "xlsx"]),
+  file_kind: z.enum(["csv", "xlsx", "pdf"]),
   original_filename: z.string(),
   file_size: z.number().int(),
   status: importStatusSchema,

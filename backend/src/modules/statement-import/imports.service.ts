@@ -33,6 +33,7 @@ const ACCEPTED_MIME_TYPES = {
     "application/vnd.ms-excel",
     "application/octet-stream",
   ],
+  pdf: ["application/pdf", "application/x-pdf", "application/octet-stream"],
   xlsx: [
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/octet-stream",
@@ -40,6 +41,9 @@ const ACCEPTED_MIME_TYPES = {
     "application/x-zip-compressed",
   ],
 } as const;
+
+/** The formats whose statement can be read from a PDF. */
+const PDF_FORMATS: readonly ImportFormat[] = ["wise"];
 
 const unsupported = (code: string, message: string) => new AppError(415, code, message);
 
@@ -89,8 +93,11 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
       const extension = extensionOf(upload.filename);
 
-      if (extension !== "csv" && extension !== "xlsx") {
-        throw unsupported("unsupported_file_type", "Only .csv and .xlsx files can be imported");
+      if (extension !== "csv" && extension !== "xlsx" && extension !== "pdf") {
+        throw unsupported(
+          "unsupported_file_type",
+          "Only .csv, .xlsx and .pdf files can be imported",
+        );
       }
 
       const mimeType = upload.mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
@@ -104,17 +111,17 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
       const detected = detectFile(upload.content);
 
-      if (detected === "pdf") {
-        throw unsupported(
-          "pdf_not_supported",
-          "PDF statements are not supported yet. Export the statement as CSV or XLSX",
-        );
-      }
-
       if (detected !== extension) {
         throw unsupported(
           "file_content_mismatch",
           `The content of the file is not a valid .${extension} file`,
+        );
+      }
+
+      if (extension === "pdf" && !PDF_FORMATS.includes(upload.format)) {
+        throw unsupported(
+          "pdf_not_supported",
+          "A PDF can only be imported in the Wise format. Export this statement as CSV or XLSX",
         );
       }
 

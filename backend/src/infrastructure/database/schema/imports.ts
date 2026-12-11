@@ -14,9 +14,9 @@ import {
 import { users } from "./users.js";
 import { wallets } from "./wallets.js";
 
-export const IMPORT_FORMATS = ["privatbank", "revolut", "generic"] as const;
+export const IMPORT_FORMATS = ["privatbank", "revolut", "wise", "generic"] as const;
 
-export const IMPORT_FILE_KINDS = ["csv", "xlsx"] as const;
+export const IMPORT_FILE_KINDS = ["csv", "xlsx", "pdf"] as const;
 
 export const IMPORT_STATUSES = ["pending", "processing", "completed", "failed"] as const;
 
@@ -75,8 +75,8 @@ export const imports = pgTable(
   (t) => [
     index("imports_user_created_idx").on(t.userId, t.createdAt),
     index("imports_wallet_idx").on(t.walletId),
-    check("imports_format_valid", sql`${t.format} IN ('privatbank', 'revolut', 'generic')`),
-    check("imports_file_kind_valid", sql`${t.fileKind} IN ('csv', 'xlsx')`),
+    check("imports_format_valid", sql`${t.format} IN ('privatbank', 'revolut', 'wise', 'generic')`),
+    check("imports_file_kind_valid", sql`${t.fileKind} IN ('csv', 'xlsx', 'pdf')`),
     check(
       "imports_status_valid",
       sql`${t.status} IN ('pending', 'processing', 'completed', 'failed')`,

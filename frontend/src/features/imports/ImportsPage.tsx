@@ -25,7 +25,7 @@ import { importsQueryKey, importsQueryOptions } from "./queries.ts";
 /** The most the backend takes. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-const EXTENSION = /\.(csv|xlsx)$/i;
+const EXTENSION = /\.(csv|xlsx|pdf)$/i;
 
 const CARD = "rounded-24 border border-border bg-card";
 
@@ -238,7 +238,7 @@ export function ImportsPage() {
         ref={fileInput}
         id="import-file"
         type="file"
-        accept=".csv,.xlsx"
+        accept=".csv,.xlsx,.pdf"
         aria-label={t("imports.file")}
         className="sr-only"
         onChange={(event) => choose(event.target.files?.[0])}

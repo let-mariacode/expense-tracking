@@ -107,3 +107,41 @@ export const revolutLine = (
 
 export const revolutCsv = (lines: string[]) =>
   Buffer.from([REVOLUT_HEADER.join(","), ...lines].join("\n") + "\n");
+
+export const WISE_HEADER = [
+  "TransferWise ID",
+  "Date",
+  "Date Time",
+  "Amount",
+  "Currency",
+  "Description",
+  "Payment Reference",
+  "Running Balance",
+  "Exchange From",
+  "Exchange To",
+  "Exchange Rate",
+  "Payer Name",
+  "Payee Name",
+  "Payee Account Number",
+  "Merchant",
+  "Card Last Four Digits",
+  "Card Holder Full Name",
+  "Attachment",
+  "Note",
+  "Total fees",
+  "Exchange To Amount",
+  "Transaction Type",
+  "Transaction Details Type",
+];
+
+/** One Wise CSV row: only the columns the parser reads are given, the rest are empty. */
+export function wiseLine(fields: Record<string, string>): string {
+  return WISE_HEADER.map((name) => {
+    const value = fields[name] ?? "";
+
+    return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  }).join(",");
+}
+
+export const wiseCsv = (lines: string[]) =>
+  Buffer.from([WISE_HEADER.join(","), ...lines].join("\n") + "\n");

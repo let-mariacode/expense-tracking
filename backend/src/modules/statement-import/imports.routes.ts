@@ -49,9 +49,9 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
     {
       schema: {
         ...common,
-        summary: "Import a bank statement (CSV or XLSX, up to 10 MB)",
+        summary: "Import a bank statement (CSV, XLSX or, for Wise, PDF; up to 10 MB)",
         description:
-          "Multipart form with the fields `wallet_id`, `bank_format` (`privatbank`, `revolut` or `generic`), " +
+          "Multipart form with the fields `wallet_id`, `bank_format` (`privatbank`, `revolut`, `wise` or `generic`), " +
           "`mapping` (only for `generic`: a JSON text, see docs/phase-4-statement-import.md) and the file in `file`. " +
           "The file is checked here (extension, type, real content, size) and parsed in the background: " +
           "the answer is the import in the `pending` state; poll GET /imports/{id} until it is `completed` or `failed`. " +
