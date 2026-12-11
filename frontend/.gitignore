@@ -1,6 +1,3 @@
 node_modules/
 dist/
 test-results/
-playwright-report/
-visual/
-playwright.config.ts

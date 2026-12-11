@@ -33,7 +33,7 @@ function snapshot(): ShellLayout {
   return desktop.matches ? "desktop" : "tablet";
 }
 
-/** Forces a layout regardless of the window, so Storybook can show all three side by side. */
+/** Forces a layout regardless of the window. */
 export const LayoutOverride = createContext<ShellLayout | undefined>(undefined);
 
 /** Which of the three shell layouts fits the window. Only one is ever rendered. */

@@ -434,7 +434,7 @@ export function fakeBackend() {
     wallets: [] as Row[],
     merchantRules: [] as Record<string, unknown>[],
     monobankWebhook: false,
-    /** Replaces the one account of a connected Monobank (stories and tests). */
+    /** Replaces the one account of a connected Monobank (tests). */
     monobankAccounts: null as Record<string, unknown>[] | null,
     monobankAvailable: true,
     monobankConnected: false,

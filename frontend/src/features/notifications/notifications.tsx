@@ -36,14 +36,14 @@ const EMPTY: NotificationsState = {
 
 const NotificationsContext = createContext<NotificationsState>(EMPTY);
 
-/** Lets stories and tests supply the notifications without touching the app; unset in the app. */
+/** Lets tests supply the notifications without touching the app; unset in the app. */
 export const NotificationsSourceContext = createContext<readonly NotificationItem[] | undefined>(
   undefined,
 );
 
 /**
  * The one place the app gets notifications from. The backend has no notifications API yet, so
- * the list is empty, except with VITE_MOCKS=true (and in stories and tests, which pass `items`).
+ * the list is empty, except with VITE_MOCKS=true (and in tests, which pass `items`).
  * Read marks live in memory only: nothing is stored or sent.
  */
 export function NotificationsProvider(props: {

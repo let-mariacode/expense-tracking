@@ -52,7 +52,7 @@ export function DateRangePicker(props: {
   value?: DateRange | undefined;
   onApply(range: DateRange): void;
   onReset?(): void;
-  /** Today, injectable for tests and stories. */
+  /** Today, injectable for tests. */
   today?: Date;
 }) {
   const { t, i18n } = useTranslation();

@@ -3,7 +3,7 @@ import type { NotificationItem } from "./notifications.tsx";
 
 const MINUTE = 60_000;
 
-/** The four example notifications of the design; only used with VITE_MOCKS and in stories. */
+/** The four example notifications of the design; only used with VITE_MOCKS. */
 export function mockNotifications(t: TFunction, now: number): NotificationItem[] {
   const eight = new Date(now);
 
