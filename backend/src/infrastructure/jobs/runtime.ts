@@ -1,8 +1,16 @@
-import { Queue, Worker, type ConnectionOptions, type RepeatOptions } from "bullmq";
+import {
+  Queue,
+  UnrecoverableError,
+  Worker,
+  type ConnectionOptions,
+  type RepeatOptions,
+} from "bullmq";
 import type { Logger } from "pino";
+import { toJobAlert, type AlertSink } from "./alerts.js";
 import {
   createJobProcessor,
   DEFAULT_JOB_OPTIONS,
+  isFinalFailure,
   logJobFailure,
   type QueueName,
   type RegisteredJob,
@@ -25,7 +33,12 @@ export function createQueue(name: QueueName, settings: QueueSettings): Queue {
 export function createWorker(
   name: QueueName,
   jobs: readonly RegisteredJob[],
-  settings: QueueSettings & { logger: Logger; concurrency?: number },
+  settings: QueueSettings & {
+    logger: Logger;
+    concurrency?: number;
+    /** Told once when a job has failed for good; without it the error log line is the only signal. */
+    alert?: AlertSink | undefined;
+  },
 ): Worker {
   const { logger } = settings;
 
@@ -39,7 +52,30 @@ export function createWorker(
     logger.info({ queue: name, job: job.name, jobId: job.id }, "Job completed");
   });
 
-  worker.on("failed", (job, err) => logJobFailure(logger, name, job, err));
+  worker.on("failed", (job, err) => {
+    logJobFailure(logger, name, job, err);
+
+    if (!settings.alert || !isFinalFailure(job, err)) return;
+
+    // Fire and forget: a slow or broken alert channel must not hold the worker.
+    void settings.alert(
+      toJobAlert({
+        queue: name,
+        job: job?.name,
+        jobId: job?.id,
+        attemptsMade: job?.attemptsMade ?? 0,
+        maxAttempts: job?.opts.attempts ?? 1,
+        permanent: err instanceof UnrecoverableError,
+        error: err,
+        at: new Date(),
+      }),
+    );
+  });
+
+  // A stalled job lost its worker lock (the process died or hung); BullMQ retries it.
+  worker.on("stalled", (jobId) => {
+    logger.warn({ queue: name, jobId }, "Job stalled");
+  });
 
   // Connection problems and other worker-level errors (not job failures).
   worker.on("error", (err) => {

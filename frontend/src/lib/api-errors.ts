@@ -9,6 +9,7 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   network_error: "errors.network_error",
   rate_limited: "errors.rate_limited",
   invalid_credentials: "errors.invalid_credentials",
+  invalid_password: "errors.invalid_password",
   email_taken: "errors.email_taken",
   unauthorized: "errors.unauthorized",
   invalid_refresh_token: "errors.invalid_refresh_token",
@@ -51,6 +52,8 @@ export function errorMessageKey(error: unknown): TranslationKey {
 const FIELD_MESSAGE: Record<string, TranslationKey> = {
   email: "validation.emailInvalid",
   password: "validation.passwordInvalid",
+  new_password: "validation.passwordInvalid",
+  current_password: "validation.passwordRequired",
   base_currency: "validation.currencyUnsupported",
   currency: "validation.currencyUnsupported",
   amount: "validation.amountInvalid",

@@ -47,7 +47,7 @@ describe("keyboard", () => {
 
   it("confirmation dialog: focus goes in, Tab stays inside, Escape closes and focus returns", async () => {
     const user = renderApp("/profile");
-    const trigger = await screen.findByRole("button", { name: "Delete account" });
+    const trigger = await screen.findByRole("button", { name: "Sign out everywhere" });
 
     trigger.focus();
     await user.keyboard("{Enter}");

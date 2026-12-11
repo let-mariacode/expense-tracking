@@ -161,7 +161,7 @@ describe("logJobFailure", () => {
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({
         final: true,
-        err: { type: "PermanentJobError", message: "bad data" },
+        err: expect.objectContaining({ type: "PermanentJobError", message: "bad data" }),
       }),
       "Job failed permanently",
     );

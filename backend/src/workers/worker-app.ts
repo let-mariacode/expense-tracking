@@ -1,4 +1,5 @@
 import type { Queue, Worker } from "bullmq";
+import type { AlertSink } from "../infrastructure/jobs/alerts.js";
 import type { Logger } from "pino";
 import type { Database } from "../infrastructure/database/client.js";
 import { QUEUES, type QueueName } from "../infrastructure/jobs/jobs.js";
@@ -67,6 +68,8 @@ export async function startWorkerApp(
     monobank?: MonobankSetup | undefined;
     /** The model layer of categorization; without it only the local layers run. */
     classifier?: CategoryClassifier | undefined;
+    /** Told when a job has failed for good. */
+    alert?: AlertSink | undefined;
   },
   settings: QueueSettings,
 ): Promise<WorkerApp> {
@@ -112,12 +115,12 @@ export async function startWorkerApp(
         importRetentionJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
         monobankRetentionJob({ db: deps.db, now: deps.now }),
       ],
-      { ...settings, logger: deps.logger },
+      { ...settings, logger: deps.logger, alert: deps.alert },
     ),
     createWorker(
       QUEUES.rates,
       [syncNbuRatesJob({ db: deps.db, ratesService, ...(deps.now ? { now: deps.now } : {}) })],
-      { ...settings, logger: deps.logger },
+      { ...settings, logger: deps.logger, alert: deps.alert },
     ),
     createWorker(
       QUEUES.imports,
@@ -132,7 +135,7 @@ export async function startWorkerApp(
           },
         }),
       ],
-      { ...settings, logger: deps.logger, concurrency: 2 },
+      { ...settings, logger: deps.logger, alert: deps.alert, concurrency: 2 },
     ),
   ];
 
@@ -141,7 +144,7 @@ export async function startWorkerApp(
     createWorker(
       QUEUES.categorization,
       [categorizeJob({ db: deps.db, classifier: deps.classifier })],
-      { ...settings, logger: deps.logger },
+      { ...settings, logger: deps.logger, alert: deps.alert },
     ),
   );
 
@@ -159,7 +162,7 @@ export async function startWorkerApp(
             },
           }),
         ],
-        { ...settings, logger: deps.logger },
+        { ...settings, logger: deps.logger, alert: deps.alert },
       ),
     );
   }

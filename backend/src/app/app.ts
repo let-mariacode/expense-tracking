@@ -1,7 +1,6 @@
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
-import swaggerUi from "@fastify/swagger-ui";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import {
   jsonSchemaTransform,
@@ -53,6 +52,7 @@ import { usersRoutes } from "../modules/users/users.routes.js";
 import { createWalletsService } from "../modules/wallets/wallets.service.js";
 import { walletsRoutes } from "../modules/wallets/wallets.routes.js";
 import type { AuthConfig } from "./config/env.js";
+import { registerDocs, type DocsConfig } from "./docs.js";
 import { authenticationPlugin } from "./plugins/authentication.js";
 import { registerErrorHandler } from "./plugins/error-handler.js";
 
@@ -78,6 +78,8 @@ export interface AppDependencies {
   enqueueMonobankSync?: (() => Promise<void>) | undefined;
   /** Asks the worker to categorize now. */
   enqueueCategorization?: (() => Promise<void>) | undefined;
+  /** Who may read the API documentation. Defaults to open, so only development and tests rely on that. */
+  docs?: DocsConfig | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -104,7 +106,12 @@ export async function buildApp(
     },
     transform: jsonSchemaTransform,
   });
-  await app.register(swaggerUi, { routePrefix: "/docs" });
+  await registerDocs(app, deps.docs ?? { mode: "open" });
+
+  // Lets a person quote one id when reporting a problem, and find its log lines.
+  app.addHook("onSend", async (request, reply) => {
+    reply.header("x-request-id", request.id);
+  });
 
   // Unsigned cookies: the refresh token is an opaque random value checked against the database.
   await app.register(cookie);
@@ -152,7 +159,7 @@ export async function buildApp(
     signAccessToken: (userId) => app.signAccessToken(userId),
   });
 
-  const usersService = createUsersService({ db: deps.db });
+  const usersService = createUsersService({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) });
   const walletsService = createWalletsService({ db: deps.db });
   const categoriesService = createCategoriesService({ db: deps.db });
   const transactionsService = createTransactionsService({ db: deps.db });
@@ -196,7 +203,7 @@ export async function buildApp(
   await app.register(
     async (api) => {
       await api.register(authRoutes, { authService, config: deps.auth });
-      await api.register(usersRoutes, { usersService });
+      await api.register(usersRoutes, { usersService, config: deps.auth });
       await api.register(currenciesRoutes);
       await api.register(ratesRoutes, { ratesService });
       await api.register(walletsRoutes, { walletsService, ratesService });

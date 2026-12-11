@@ -13,6 +13,14 @@ describe("api client", () => {
 
   const client = () => createApiClient({ fetch: backend.fetch, locks: null });
 
+  async function signedIn() {
+    const api = client();
+
+    await api.login({ email: testUser.email, password: "correct horse" });
+
+    return api;
+  }
+
   it("keeps the access token in memory only", async () => {
     const api = client();
 
@@ -180,6 +188,65 @@ describe("api client", () => {
     await expect(client().getCurrencies()).rejects.toMatchObject({
       status: 0,
       code: "network_error",
+    });
+  });
+
+  describe("account", () => {
+    it("changes the password and keeps the new access token, so the session goes on", async () => {
+      const api = await signedIn();
+      const before = backend.validToken;
+
+      await api.changePassword({
+        current_password: "correct horse",
+        new_password: "another horse staple",
+      });
+
+      expect(backend.validToken).not.toBe(before);
+      expect(api.isAuthenticated()).toBe(true);
+      expect((await api.getMe()).email).toBe(testUser.email);
+      expect(backend.requests.filter((r) => r.path === "/api/v1/auth/refresh")).toHaveLength(0);
+    });
+
+    it("reports a wrong current password as invalid_password", async () => {
+      const api = await signedIn();
+
+      await expect(
+        api.changePassword({ current_password: "wrong", new_password: "another horse staple" }),
+      ).rejects.toMatchObject({ status: 403, code: "invalid_password" });
+    });
+
+    it("signs out everywhere without a body and forgets the token", async () => {
+      const api = await signedIn();
+
+      await api.logoutEverywhere();
+
+      const request = backend.lastRequest("POST", "/api/v1/auth/logout-all");
+
+      expect(request?.body).toBeUndefined();
+      expect(request?.headers["content-type"]).toBeUndefined();
+      expect(api.isAuthenticated()).toBe(false);
+    });
+
+    it("deletes the account with the password in the body and forgets the token", async () => {
+      const api = await signedIn();
+
+      await api.deleteAccount({ current_password: "correct horse" });
+
+      expect(backend.lastRequest("DELETE", "/api/v1/users/me")?.body).toBe(
+        JSON.stringify({ current_password: "correct horse" }),
+      );
+      expect(api.isAuthenticated()).toBe(false);
+    });
+
+    it("exports and changes the e-mail and name", async () => {
+      const api = await signedIn();
+
+      expect(await api.exportData()).toMatchObject({ format_version: 1 });
+      expect(
+        (await api.changeEmail({ email: "x@example.com", current_password: "correct horse" }))
+          .email,
+      ).toBe("x@example.com");
+      expect((await api.updateMe({ name: "Nick" })).name).toBe("Nick");
     });
   });
 });

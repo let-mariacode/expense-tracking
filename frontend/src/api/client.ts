@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  accountExportSchema,
   analyticsSummarySchema,
   analyticsTrendsSchema,
   authResponseSchema,
@@ -299,8 +300,43 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     getMe: () => request("/api/v1/users/me", { schema: userSchema }),
 
-    updateMe: (changes: { base_currency?: string; timezone?: string }) =>
+    updateMe: (changes: { base_currency?: string; timezone?: string; name?: string | null }) =>
       request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
+
+    /** Needs the current password. There is no verification mail yet; sessions stay signed in. */
+    changeEmail: (input: { email: string; current_password: string }) =>
+      request("/api/v1/users/me/email", { method: "POST", body: input, schema: userSchema }),
+
+    /**
+     * Ends every other session and starts a new one here: the refresh cookie is
+     * replaced by the server and the new access token is kept.
+     */
+    async changePassword(input: { current_password: string; new_password: string }): Promise<void> {
+      const result = await request("/api/v1/auth/change-password", {
+        method: "POST",
+        body: input,
+        schema: refreshResponseSchema,
+      });
+
+      accessToken = result.tokens.access_token;
+    },
+
+    /** Revokes every session of the user, this one included. */
+    async logoutEverywhere(): Promise<void> {
+      await request("/api/v1/auth/logout-all", { method: "POST", schema: noContent });
+
+      accessToken = null;
+    },
+
+    /** All of the user's data as one JSON document. */
+    exportData: () => request("/api/v1/users/me/export", { schema: accountExportSchema }),
+
+    /** Needs the current password. Permanent. */
+    async deleteAccount(input: { current_password: string }): Promise<void> {
+      await request("/api/v1/users/me", { method: "DELETE", body: input, schema: noContent });
+
+      accessToken = null;
+    },
 
     async getCurrencies(): Promise<Currency[]> {
       const result = await request("/api/v1/currencies", {

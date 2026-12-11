@@ -28,6 +28,13 @@ export function createUsersRepository(db: Database) {
       return row;
     },
 
+    /** Deletes the user; every row they own goes with them (foreign keys cascade). */
+    async delete(id: string): Promise<boolean> {
+      const rows = await db.delete(users).where(eq(users.id, id)).returning({ id: users.id });
+
+      return rows.length > 0;
+    },
+
     /** Whether PostgreSQL knows the time zone, so analytics queries cannot fail on it later. */
     async timeZoneExists(name: string): Promise<boolean> {
       const result = (await db.execute(
@@ -39,7 +46,13 @@ export function createUsersRepository(db: Database) {
 
     async update(
       id: string,
-      values: { baseCurrency?: string; timezone?: string },
+      values: {
+        baseCurrency?: string;
+        timezone?: string;
+        name?: string | null;
+        email?: string;
+        passwordHash?: string;
+      },
     ): Promise<UserRow | undefined> {
       const [row] = await db
         .update(users)

@@ -17,6 +17,7 @@ export interface RecordedRequest {
 export const testUser = {
   id: "8b3e6d1c-5d3a-4f7e-9d61-2f0c4a1b7e55",
   email: "nick@example.com",
+  name: null as string | null,
   base_currency: "UAH",
   timezone: "Europe/Kyiv",
   created_at: "2026-11-30T09:00:00.000Z",
@@ -466,6 +467,9 @@ export function fakeBackend() {
     /** The same for a wallet's `converted_balance`. */
     convertWallet: null as ((row: Row, currency: string) => unknown) | null,
     hasRefreshCookie: false,
+    /** An address another account uses: changing the e-mail to it answers 409. */
+    takenEmail: "taken@example.com",
+    accountDeleted: false,
     down: false,
     malformedMe: false,
     /** Holds PATCH /users/me until released, to observe the pending state. */
@@ -619,13 +623,86 @@ export function fakeBackend() {
             ]);
           }
 
+          const rawName = (payload as Record<string, unknown>)["name"];
+
+          if (typeof rawName === "string" && (rawName.trim() === "" || rawName.length > 100)) {
+            return error(400, "validation_error", "Request validation failed", [
+              { path: "body.name", message: "Too long or empty" },
+            ]);
+          }
+
           user = {
             ...user,
             base_currency: payload.base_currency ?? user.base_currency,
             timezone: payload.timezone ?? user.timezone,
+            name: rawName === undefined ? user.name : (rawName as string | null),
           };
 
           return json(200, user);
+        }
+
+        case "POST /api/v1/users/me/email": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          if (payload.current_password !== PASSWORD) {
+            return error(403, "invalid_password", "The current password is not correct");
+          }
+
+          if (!payload.email?.includes("@")) {
+            return error(400, "validation_error", "Request validation failed", [
+              { path: "body.email", message: "Must be a valid email address" },
+            ]);
+          }
+
+          if (payload.email === state.takenEmail) {
+            return error(409, "email_taken", "An account with this email already exists");
+          }
+
+          user = { ...user, email: payload.email };
+
+          return json(200, user);
+        }
+
+        case "POST /api/v1/auth/change-password": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          if (payload.current_password !== PASSWORD) {
+            return error(403, "invalid_password", "The current password is not correct");
+          }
+
+          // Every older access token dies with the other sessions; this device gets a new one.
+          validTokens.clear();
+
+          return json(200, { tokens: issueTokens() });
+        }
+
+        case "POST /api/v1/auth/logout-all": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          state.hasRefreshCookie = false;
+          validTokens.clear();
+
+          return new Response(null, { status: 204 });
+        }
+
+        case "GET /api/v1/users/me/export": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          return json(200, { format_version: 1, user, wallets: [], transactions: [] });
+        }
+
+        case "DELETE /api/v1/users/me": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          if (payload.current_password !== PASSWORD) {
+            return error(403, "invalid_password", "The current password is not correct");
+          }
+
+          state.hasRefreshCookie = false;
+          state.accountDeleted = true;
+          validTokens.clear();
+
+          return new Response(null, { status: 204 });
         }
 
         case "GET /api/v1/currencies":

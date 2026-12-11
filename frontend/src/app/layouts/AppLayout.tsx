@@ -14,7 +14,9 @@ export function AppLayout() {
   const me = useQuery(meQueryOptions(api));
   const layout = useLayout();
 
-  const user = me.data ? { name: me.data.email.split("@")[0] ?? me.data.email } : undefined;
+  const user = me.data
+    ? { name: me.data.name ?? me.data.email.split("@")[0] ?? me.data.email }
+    : undefined;
 
   return (
     <DisplayCurrencyProvider

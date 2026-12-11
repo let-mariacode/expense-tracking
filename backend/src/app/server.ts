@@ -17,7 +17,7 @@ try {
 }
 
 const config = loadConfig();
-const logger = createLogger({ name: "api" });
+const logger = createLogger({ name: "api", level: config.logLevel });
 
 const database = createDatabase(config.databaseUrl);
 
@@ -48,6 +48,7 @@ const app = await buildApp(
   {
     db: database.db,
     auth: config.auth,
+    docs: config.docs,
     redis,
     monobank,
     enqueueMonobankSync: monobankQueue
@@ -67,7 +68,7 @@ const app = await buildApp(
         }
       : undefined,
   },
-  { loggerInstance: logger },
+  { loggerInstance: logger, trustProxy: config.trustProxy },
 );
 
 app.addHook("onClose", async () => {

@@ -41,6 +41,68 @@ services:
       timeout: 3s
       retries: 10
 
+  # The application itself. Not started by a plain `docker compose up`; use
+  #   docker compose --profile app up -d --build
+  # Needs JWT_ACCESS_SECRET in .env. See docs/docker-images.md.
+  migrate:
+    profiles: [app]
+    build: ./backend
+    image: expense-tracking-backend
+    command: ["node", "dist/infrastructure/database/migrate.js"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-expense}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/${POSTGRES_DB:-expense_tracking}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env (32+ characters)}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    profiles: [app]
+    build: ./backend
+    image: expense-tracking-backend
+    restart: unless-stopped
+    environment: &backend-env
+      DATABASE_URL: postgres://${POSTGRES_USER:-expense}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/${POSTGRES_DB:-expense_tracking}
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env (32+ characters)}
+      HOST: 0.0.0.0
+      TRUST_PROXY: "true"
+      # Plain HTTP on localhost: browsers accept it for localhost, a real host needs HTTPS and true.
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      MONOBANK_TOKEN_KEYS: ${MONOBANK_TOKEN_KEYS:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    profiles: [app]
+    image: expense-tracking-backend
+    command: ["node", "dist/workers/main.js"]
+    restart: unless-stopped
+    # No port, so no HTTP health check of its own.
+    healthcheck:
+      disable: true
+    environment: *backend-env
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   redis-data:

@@ -1,0 +1,138 @@
+# Continuous integration: lint, format check, typecheck, tests and build for the
+# backend and the frontend on every push to main and every pull request.
+# Deployment is not part of this pipeline (see docs/phase-8-hardening.md).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    # The integration tests (concurrency, BullMQ) need the real engines; the
+    # other tests run on PGlite, an in-process PostgreSQL.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: expense
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U expense"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # A schema change without its generated migration would pass every test
+      # on PGlite and fail in production: generating must produce nothing.
+      - name: Migrations match the schema
+        env:
+          DATABASE_URL: postgres://unused:unused@127.0.0.1:5432/unused
+        run: |
+          npx drizzle-kit generate
+          git status --porcelain --untracked-files=all -- src/infrastructure/database/migrations | tee /tmp/migration-drift
+          test ! -s /tmp/migration-drift
+
+      - name: Unit and API tests (PGlite)
+        run: npm test
+
+      - name: Integration tests (PostgreSQL and Redis)
+        env:
+          TEST_DATABASE_URL: postgres://expense:ci_only_password@127.0.0.1:5432/expense_tracking_test
+          TEST_REDIS_URL: redis://127.0.0.1:6379/15
+        run: npm run test:integration
+
+      - name: Build
+        run: npm run build
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Includes the Tailwind token check and the accessibility tests.
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Build Storybook
+        run: npm run build-storybook

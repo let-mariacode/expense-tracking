@@ -6,9 +6,9 @@ import { App, createAppInstance } from "@/app/App.tsx";
 import { LayoutOverride, type ShellLayout } from "@/app/layouts/use-layout.ts";
 import { fakeBackend } from "@/test/fake-backend.ts";
 
-// The settings screen. The stories run the real app against an in-memory backend. Name, e-mail,
-// password, "sign out everywhere", export and account deletion have no server support, so they
-// open their dialog and only say so. The dialog stories press the button from an effect.
+// The settings screen. The stories run the real app against an in-memory backend. The dialog
+// stories press the button from an effect: `press` is the button's text, `nth` which one of
+// several with that text (the "Змінити" next to the name is 0, the one next to the e-mail 1).
 
 function makeApp() {
   const backend = fakeBackend();
@@ -28,6 +28,7 @@ function Panel(props: {
   width: string;
   theme: "dark" | "light";
   press?: string;
+  nth?: number;
 }) {
   const [app] = useState(makeApp);
   const root = useRef<HTMLDivElement>(null);
@@ -36,9 +37,9 @@ function Panel(props: {
     if (!props.press) return;
 
     const timer = setInterval(() => {
-      const button = [...(root.current?.querySelectorAll("button") ?? [])].find(
+      const button = [...(root.current?.querySelectorAll("button") ?? [])].filter(
         (item) => item.textContent === props.press,
-      );
+      )[props.nth ?? 0];
 
       if (button) {
         clearInterval(timer);
@@ -47,7 +48,7 @@ function Panel(props: {
     }, 150);
 
     return () => clearInterval(timer);
-  }, [props.press]);
+  }, [props.press, props.nth]);
 
   // transform-gpu makes this the containing block of fixed elements (the bottom bar).
   return (
@@ -74,7 +75,12 @@ function Both(props: { layout: ShellLayout; width: string }) {
 }
 
 /** Dialogs are portalled to the body, so their theme is the page's: one theme per story. */
-function WithDialog(props: { theme: "dark" | "light"; layout: ShellLayout; press: string }) {
+function WithDialog(props: {
+  theme: "dark" | "light";
+  layout: ShellLayout;
+  press: string;
+  nth?: number;
+}) {
   useEffect(() => {
     const html = document.documentElement;
     const before = html.dataset["theme"];
@@ -94,6 +100,7 @@ function WithDialog(props: { theme: "dark" | "light"; layout: ShellLayout; press
         width={props.layout === "mobile" ? "w-97.5" : "w-360"}
         theme={props.theme}
         press={props.press}
+        {...(props.nth === undefined ? {} : { nth: props.nth })}
       />
     </div>
   );
@@ -119,6 +126,14 @@ export const ChangeNameLight: Story = {
   render: () => <WithDialog theme="light" layout="desktop" press="Змінити" />,
 };
 
+export const ChangeEmail: Story = {
+  render: () => <WithDialog theme="dark" layout="desktop" press="Змінити" nth={1} />,
+};
+
+export const ChangeEmailMobile: Story = {
+  render: () => <WithDialog theme="dark" layout="mobile" press="Змінити" nth={1} />,
+};
+
 export const ChangePassword: Story = {
   render: () => <WithDialog theme="dark" layout="desktop" press="Змінити пароль" />,
 };
@@ -129,6 +144,10 @@ export const ChangePasswordMobile: Story = {
 
 export const DeleteAccountConfirm: Story = {
   render: () => <WithDialog theme="dark" layout="desktop" press="Видалити акаунт" />,
+};
+
+export const DeleteAccountConfirmMobile: Story = {
+  render: () => <WithDialog theme="dark" layout="mobile" press="Видалити акаунт" />,
 };
 
 export const DeleteAccountConfirmLight: Story = {

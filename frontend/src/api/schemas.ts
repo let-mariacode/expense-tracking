@@ -7,6 +7,8 @@ import { z } from "zod";
 export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
+  /** The display name; null until the user sets one. */
+  name: z.string().nullable(),
   base_currency: z.string().regex(/^[A-Z]{3}$/),
   timezone: z.string().min(1),
   created_at: z.iso.datetime(),
@@ -25,6 +27,9 @@ export const tokensSchema = z.object({
 export const authResponseSchema = z.object({ user: userSchema, tokens: tokensSchema });
 
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+/** The account export is a document the browser only saves; its content is not read. */
+export const accountExportSchema = z.looseObject({ format_version: z.number() });
 
 export const refreshResponseSchema = z.object({ tokens: tokensSchema });
 

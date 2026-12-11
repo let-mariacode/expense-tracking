@@ -42,6 +42,14 @@ export function createRefreshTokensRepository(db: Database) {
         .where(and(eq(refreshTokens.id, id), isNull(refreshTokens.revokedAt)));
     },
 
+    /** Ends every session of a user (password change, "sign out everywhere"). */
+    async revokeAllForUser(userId: string): Promise<void> {
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: sql`now()` })
+        .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+    },
+
     async revokeFamily(familyId: string): Promise<void> {
       await db
         .update(refreshTokens)

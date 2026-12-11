@@ -1,11 +1,14 @@
 import { z } from "zod";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
+import { emailSchema } from "../../shared/validation/email.js";
+import { nameSchema } from "../../shared/validation/text.js";
 import { timeZoneSchema } from "../../shared/validation/timezone.js";
 
 export const userResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),
+  name: z.string().nullable().describe("Display name; null until the user sets one"),
   base_currency: z.string(),
   timezone: z.string().describe("IANA time zone used for daily and monthly analytics"),
   created_at: z.iso.datetime(),
@@ -14,15 +17,28 @@ export const userResponseSchema = z.object({
 
 export type UserResponse = z.infer<typeof userResponseSchema>;
 
-/** Base currency and time zone are editable for now; see docs/auth.md (email/password changes). */
+/** E-mail and password have their own endpoints because they need the current password. */
 export const updateMeBodySchema = z
-  .object({ base_currency: currencyCodeSchema.optional(), timezone: timeZoneSchema.optional() })
+  .object({
+    base_currency: currencyCodeSchema.optional(),
+    timezone: timeZoneSchema.optional(),
+    name: nameSchema(100).nullable().optional().describe("null clears the name"),
+  })
+  .strict();
+
+export const changeEmailBodySchema = z
+  .object({ email: emailSchema, current_password: z.string().min(1).max(128) })
+  .strict();
+
+export const deleteAccountBodySchema = z
+  .object({ current_password: z.string().min(1).max(128) })
   .strict();
 
 export function toUserResponse(user: UserRow): UserResponse {
   return {
     id: user.id,
     email: user.email,
+    name: user.name,
     base_currency: user.baseCurrency,
     timezone: user.timezone,
     created_at: user.createdAt.toISOString(),

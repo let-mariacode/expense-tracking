@@ -1,14 +1,8 @@
 import { z } from "zod";
 import { currencyCodeSchema, DEFAULT_BASE_CURRENCY } from "../../shared/validation/currency.js";
+import { emailSchema } from "../../shared/validation/email.js";
 import { userResponseSchema } from "../users/users.schemas.js";
 import type { IssuedTokens } from "./auth.service.js";
-
-/** Trimmed and lowercased before validation, so lookups are case-insensitive. */
-export const emailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email("Must be a valid email address").max(254));
 
 /**
  * Length rules only (NIST SP 800-63B). The upper bound limits hashing cost
@@ -32,6 +26,13 @@ export const loginBodySchema = z
     email: emailSchema,
     // Not length-checked beyond the cap, so policy changes never lock out old accounts.
     password: z.string().min(1).max(128),
+  })
+  .strict();
+
+export const changePasswordBodySchema = z
+  .object({
+    current_password: z.string().min(1).max(128),
+    new_password: passwordSchema,
   })
   .strict();
 

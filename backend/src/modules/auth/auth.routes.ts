@@ -6,6 +6,7 @@ import { errorResponseSchema } from "../../shared/errors/error-response.js";
 import { toUserResponse } from "../users/users.schemas.js";
 import {
   authResponseSchema,
+  changePasswordBodySchema,
   loginBodySchema,
   registerBodySchema,
   toTokensResponse,
@@ -123,6 +124,59 @@ export const authRoutes: FastifyPluginAsyncZod<{
     async (request, reply) => {
       const refreshToken = readRefreshCookie(request);
       if (refreshToken) await authService.logout(refreshToken);
+
+      clearRefreshCookie(reply, config);
+
+      return reply.status(204).send(null);
+    },
+  );
+
+  app.post(
+    "/auth/change-password",
+    {
+      config: routeConfig,
+      onRequest: app.authenticate,
+      schema: {
+        tags: ["auth"],
+        summary: "Change the password and end every other session",
+        description: `Revokes all refresh tokens of the user and starts a new session on this device. ${REFRESH_COOKIE_NOTE}`,
+        security: [{ bearerAuth: [] }],
+        body: changePasswordBodySchema,
+        response: {
+          200: z.object({ tokens: authResponseSchema.shape.tokens }),
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tokens = await authService.changePassword(request.userId, {
+        currentPassword: request.body.current_password,
+        newPassword: request.body.new_password,
+      });
+
+      setRefreshCookie(reply, config, tokens);
+
+      return { tokens: toTokensResponse(tokens) };
+    },
+  );
+
+  app.post(
+    "/auth/logout-all",
+    {
+      config: routeConfig,
+      onRequest: app.authenticate,
+      schema: {
+        tags: ["auth"],
+        summary: "Sign out on every device",
+        description: "Revokes every refresh token of the user and clears the cookie.",
+        security: [{ bearerAuth: [] }],
+        response: { 204: z.null(), 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      await authService.logoutEverywhere(request.userId);
 
       clearRefreshCookie(reply, config);
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DocsConfig } from "../docs.js";
 import { parseTokenKeys } from "../../modules/bank-integrations/monobank/token-cipher.js";
 
 const optional = <T extends z.ZodType>(schema: T) =>
@@ -43,6 +44,16 @@ const envSchema = z
     GEMINI_MODEL: optional(z.string().regex(/^[a-z0-9.-]+$/)),
     // Public HTTPS address of this API, for webhooks.
     PUBLIC_BASE_URL: optional(z.url({ protocol: /^https$/ })),
+    // See docs/phase-8-hardening.md. Production default: the documentation is off.
+    DOCS_MODE: optional(z.enum(["off", "protected", "open"])),
+    DOCS_USERNAME: optional(z.string().min(3).max(64)),
+    DOCS_PASSWORD: optional(z.string().min(16, "DOCS_PASSWORD must be at least 16 characters")),
+    // True behind a reverse proxy (nginx in the frontend image): the client address, which the
+    // rate limits key on, is then read from X-Forwarded-For instead of the proxy's own.
+    TRUST_PROXY: optional(z.stringbool()),
+    LOG_LEVEL: optional(z.enum(["fatal", "error", "warn", "info", "debug", "trace"])),
+    // A URL that receives a JSON POST when a background job has failed for good.
+    ALERT_WEBHOOK_URL: optional(z.url({ protocol: /^https?$/ })),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.MONOBANK_MODE !== "fake", {
     path: ["MONOBANK_MODE"],
@@ -56,6 +67,19 @@ const envSchema = z
     path: ["GEMINI_API_KEY"],
     message: "Required when LLM_MODE is gemini",
   })
+  .refine((env) => env.NODE_ENV !== "production" || env.DOCS_MODE !== "open", {
+    path: ["DOCS_MODE"],
+    message: "Open API documentation cannot be used in production; use protected or off",
+  })
+  .refine(
+    (env) =>
+      env.DOCS_MODE !== "protected" ||
+      (env.DOCS_USERNAME !== undefined && env.DOCS_PASSWORD !== undefined),
+    {
+      path: ["DOCS_PASSWORD"],
+      message: "DOCS_USERNAME and DOCS_PASSWORD are required when DOCS_MODE is protected",
+    },
+  )
   .refine((env) => env.NODE_ENV !== "production" || env.REDIS_URL !== undefined, {
     path: ["REDIS_URL"],
     message: "REDIS_URL is required in production",
@@ -72,6 +96,10 @@ export interface AppConfig {
   auth: AuthConfig;
   monobank: MonobankConfig;
   llm: LlmConfig;
+  docs: DocsConfig;
+  logLevel: string;
+  trustProxy: boolean;
+  alertWebhookUrl: string | undefined;
 }
 
 export interface LlmConfig {
@@ -92,6 +120,16 @@ export interface AuthConfig {
   refreshTokenTtlDays: number;
   refreshCookieSecure: boolean;
   rateLimit: { max: number; windowSeconds: number } | false;
+}
+
+function resolveDocs(env: Env): DocsConfig {
+  const mode = env.DOCS_MODE ?? (env.NODE_ENV === "production" ? "off" : "open");
+
+  if (mode === "protected" && env.DOCS_USERNAME && env.DOCS_PASSWORD) {
+    return { mode, username: env.DOCS_USERNAME, password: env.DOCS_PASSWORD };
+  }
+
+  return { mode: mode === "protected" ? "off" : mode };
 }
 
 /**
@@ -121,6 +159,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       tokenKeys: env.MONOBANK_TOKEN_KEYS,
       publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/+$/, ""),
     },
+    docs: resolveDocs(env),
+    logLevel: env.LOG_LEVEL ?? "info",
+    trustProxy: env.TRUST_PROXY ?? false,
+    alertWebhookUrl: env.ALERT_WEBHOOK_URL,
     llm: {
       mode: env.LLM_MODE ?? (env.GEMINI_API_KEY ? "gemini" : "disabled"),
       apiKey: env.GEMINI_API_KEY,

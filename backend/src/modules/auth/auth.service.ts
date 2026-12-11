@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AuthConfig } from "../../app/config/env.js";
 import { isUniqueViolation, type Database } from "../../infrastructure/database/client.js";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
-import { AppError } from "../../shared/errors/app-error.js";
+import { AppError, unauthorized } from "../../shared/errors/app-error.js";
 import { createUsersRepository } from "../users/users.repository.js";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh-token.js";
@@ -27,6 +27,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const invalidCredentials = () =>
   new AppError(401, "invalid_credentials", "Invalid email or password");
+
+const invalidPassword = () =>
+  new AppError(403, "invalid_password", "The current password is not correct");
 
 const invalidRefreshToken = () =>
   new AppError(401, "invalid_refresh_token", "Refresh token is invalid or expired");
@@ -137,6 +140,39 @@ export function createAuthService(deps: {
       if (!outcome.ok) throw invalidRefreshToken();
 
       return outcome.tokens;
+    },
+
+    /**
+     * Sets a new password and ends every session, then starts a fresh one so
+     * the device that changed the password stays signed in. Access tokens that
+     * were already issued stay valid until they expire (at most the access TTL).
+     */
+    async changePassword(
+      userId: string,
+      input: { currentPassword: string; newPassword: string },
+    ): Promise<IssuedTokens> {
+      const user = await createUsersRepository(db).findById(userId);
+
+      // A valid token for a deleted user is treated as unauthenticated.
+      if (!user) throw unauthorized();
+
+      if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
+        throw invalidPassword();
+      }
+
+      const passwordHash = await hashPassword(input.newPassword);
+
+      return db.transaction(async (tx) => {
+        await createUsersRepository(tx).update(userId, { passwordHash });
+        await createRefreshTokensRepository(tx).revokeAllForUser(userId);
+
+        return issueTokens(tx, userId);
+      });
+    },
+
+    /** Ends every session of the user, including this one. */
+    async logoutEverywhere(userId: string): Promise<void> {
+      await createRefreshTokensRepository(db).revokeAllForUser(userId);
     },
 
     /** Revokes the token family of the given refresh token. Unknown tokens are ignored. */

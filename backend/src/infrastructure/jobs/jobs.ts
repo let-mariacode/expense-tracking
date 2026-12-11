@@ -1,6 +1,7 @@
 import { UnrecoverableError, type ConnectionOptions, type Job, type JobsOptions } from "bullmq";
 import type { Logger } from "pino";
 import type { z } from "zod";
+import { serializeError } from "../../shared/logging/errors.js";
 
 /**
  * Job conventions (see docs/phase-0-foundations.md, Background jobs):
@@ -131,6 +132,16 @@ export function createJobProcessor(
   };
 }
 
+/** True when no retry follows: the attempts are used up or the error is permanent. */
+export function isFinalFailure(
+  job: Pick<Job, "attemptsMade" | "opts"> | undefined,
+  err: Error,
+): boolean {
+  const maxAttempts = job?.opts.attempts ?? 1;
+
+  return err instanceof UnrecoverableError || (job?.attemptsMade ?? 0) >= maxAttempts;
+}
+
 /**
  * Logs a failed attempt. `final` is true when no retry follows: the attempts
  * are used up or the error is permanent. Only the error message is logged;
@@ -143,8 +154,7 @@ export function logJobFailure(
   err: Error,
 ): void {
   const maxAttempts = job?.opts.attempts ?? 1;
-  const permanent = err instanceof UnrecoverableError;
-  const final = permanent || (job?.attemptsMade ?? 0) >= maxAttempts;
+  const final = isFinalFailure(job, err);
 
   const fields = {
     queue: queueName,
@@ -153,11 +163,13 @@ export function logJobFailure(
     attemptsMade: job?.attemptsMade,
     maxAttempts,
     final,
-    err: permanent ? { type: err.name, message: err.message } : err,
+    // Query parameters are cut out of the message and stack (see shared/logging/errors.ts).
+    err: serializeError(err),
   };
 
   if (final) {
-    logger.error(fields, "Job failed permanently");
+    // `alert` is a stable key for log-based alerting (a log shipper rule can match it).
+    logger.error({ ...fields, alert: "job_failed" }, "Job failed permanently");
   } else {
     logger.warn(fields, "Job attempt failed; will retry");
   }

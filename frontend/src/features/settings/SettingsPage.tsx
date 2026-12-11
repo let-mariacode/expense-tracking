@@ -7,6 +7,7 @@ import { useApi } from "@/app/api-context.ts";
 import { NAV_ITEMS } from "@/app/layouts/nav-items.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
+import { ApiError } from "@/api/client.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
@@ -16,12 +17,15 @@ import { analyticsQueryKey } from "@/features/analytics/queries.ts";
 import { meQueryKey, meQueryOptions } from "@/features/auth/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
+import { newPasswordSchema, emailSchema } from "@/features/auth/validation.ts";
+import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
+import { downloadJson, exportFilename } from "@/lib/download.ts";
 import { cn } from "@/lib/utils.ts";
 import { activeLanguage, LANGUAGES } from "@/i18n/index.ts";
 import { applyTheme, THEME_PREFERENCES } from "@/theme/theme.ts";
 import { useThemePreference } from "@/theme/useTheme.ts";
-import { ACTION_BUTTON, SettingRow, SettingsSection, SoonDialog } from "./SettingsParts.tsx";
+import { ACTION_BUTTON, FormDialog, SettingRow, SettingsSection } from "./SettingsParts.tsx";
 import { timeZoneOptions } from "./time-zones.ts";
 
 const SEGMENT_ITEM = "h-9 flex-none px-3.5 text-13";
@@ -122,22 +126,35 @@ function SettingsSkeleton() {
   );
 }
 
-/** The name and e-mail cannot be changed yet; base currency and time zone can. */
+/** The name, e-mail, base currency and time zone. */
 function ProfileSection({ user }: { user: User }) {
   const { t } = useTranslation();
 
-  const [soon, setSoon] = useState<"name" | "email" | undefined>();
+  const [dialog, setDialog] = useState<"name" | "email" | undefined>();
+  const [note, setNote] = useState<string | undefined>();
 
   return (
     <SettingsSection title={t("settings.profile.title")}>
-      <SettingRow title={t("settings.profile.name")} description={emailName(user.email)}>
-        <Button variant="secondary" className={ACTION_BUTTON} onClick={() => setSoon("name")}>
+      <SettingRow
+        title={t("settings.profile.name")}
+        description={displayName(user)}
+        note={note === "name" ? <SavedNote>{t("settings.profile.nameSaved")}</SavedNote> : null}
+      >
+        <Button variant="secondary" className={ACTION_BUTTON} onClick={() => setDialog("name")}>
           {t("settings.change")}
         </Button>
       </SettingRow>
 
-      <SettingRow title={t("settings.profile.email")} description={user.email}>
-        <Button variant="secondary" className={ACTION_BUTTON} onClick={() => setSoon("email")}>
+      <SettingRow
+        title={t("settings.profile.email")}
+        description={user.email}
+        note={
+          note === "email" ? (
+            <SavedNote>{t("settings.profile.emailChanged", { email: user.email })}</SavedNote>
+          ) : null
+        }
+      >
+        <Button variant="secondary" className={ACTION_BUTTON} onClick={() => setDialog("email")}>
           {t("settings.change")}
         </Button>
       </SettingRow>
@@ -146,37 +163,171 @@ function ProfileSection({ user }: { user: User }) {
 
       <TimeZoneRow user={user} />
 
-      <SoonDialog
-        open={soon === "name"}
-        onOpenChange={(open) => setSoon(open ? "name" : undefined)}
-        title={t("settings.profile.changeName")}
-        description={t("settings.soonDescription")}
-        confirmLabel={t("common.save")}
-        fields={[{ id: "settings-name", label: t("settings.profile.name"), autoComplete: "name" }]}
+      <ChangeNameDialog
+        user={user}
+        open={dialog === "name"}
+        onOpenChange={(open) => setDialog(open ? "name" : undefined)}
+        onDone={() => {
+          setNote("name");
+          setDialog(undefined);
+        }}
       />
 
-      <SoonDialog
-        open={soon === "email"}
-        onOpenChange={(open) => setSoon(open ? "email" : undefined)}
-        title={t("settings.profile.changeEmail")}
-        description={t("settings.soonDescription")}
-        confirmLabel={t("common.save")}
-        fields={[
-          {
-            id: "settings-email",
-            label: t("settings.profile.email"),
-            type: "email",
-            autoComplete: "email",
-          },
-        ]}
+      <ChangeEmailDialog
+        open={dialog === "email"}
+        onOpenChange={(open) => setDialog(open ? "email" : undefined)}
+        onDone={() => {
+          setNote("email");
+          setDialog(undefined);
+        }}
       />
     </SettingsSection>
   );
 }
 
-/** The API has no display name; as in the sidebar it is the part of the e-mail before the @. */
-function emailName(email: string): string {
-  return email.split("@")[0] ?? email;
+/** The saved name, or as in the sidebar the part of the e-mail before the @. */
+function displayName(user: User): string {
+  return user.name ?? user.email.split("@")[0] ?? user.email;
+}
+
+/** What a failed request shows: a message per field when the server named fields, else one for the form. */
+function serverErrors(error: unknown) {
+  const fields = fieldErrorKeys(error);
+
+  return {
+    fieldErrors: fields,
+    error: Object.keys(fields).length === 0 && error ? errorMessageKey(error) : undefined,
+  };
+}
+
+function ChangeNameDialog(props: {
+  user: User;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onDone(): void;
+}) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const update = useMutation({
+    mutationFn: (name: string | null) => api.updateMe({ name }),
+
+    onSuccess: (updated) => {
+      queryClient.setQueryData(meQueryKey, updated);
+      props.onDone();
+    },
+  });
+
+  return (
+    <FormDialog
+      open={props.open}
+      onOpenChange={(open) => {
+        if (!open) update.reset();
+
+        props.onOpenChange(open);
+      }}
+      title={t("settings.profile.changeName")}
+      description={t("settings.profile.nameDescription")}
+      submitLabel={t("common.save")}
+      pendingLabel={t("common.saving")}
+      pending={update.isPending}
+      {...serverErrors(update.error)}
+      fields={[
+        {
+          name: "name",
+          label: t("settings.profile.name"),
+          autoComplete: "name",
+          initial: props.user.name ?? "",
+          hint: t("settings.profile.nameHint"),
+          maxLength: 100,
+        },
+      ]}
+      validate={(values) =>
+        (values["name"] ?? "").trim().length > 100 ? { name: "validation.nameInvalid" } : {}
+      }
+      // An empty field clears the name.
+      onSubmit={(values) => update.mutate((values["name"] ?? "").trim() || null)}
+    />
+  );
+}
+
+function ChangeEmailDialog(props: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onDone(): void;
+}) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const update = useMutation({
+    mutationFn: (input: { email: string; current_password: string }) => api.changeEmail(input),
+
+    onSuccess: (updated) => {
+      queryClient.setQueryData(meQueryKey, updated);
+      props.onDone();
+    },
+  });
+
+  return (
+    <FormDialog
+      open={props.open}
+      onOpenChange={(open) => {
+        if (!open) update.reset();
+
+        props.onOpenChange(open);
+      }}
+      title={t("settings.profile.changeEmail")}
+      description={t("settings.profile.emailDescription")}
+      submitLabel={t("common.save")}
+      pendingLabel={t("common.saving")}
+      pending={update.isPending}
+      {...emailErrors(update.error)}
+      fields={[
+        { name: "email", label: t("auth.email"), type: "email", autoComplete: "email" },
+        {
+          name: "current_password",
+          label: t("settings.security.currentPassword"),
+          type: "password",
+          autoComplete: "current-password",
+        },
+      ]}
+      validate={(values) => {
+        const found: Record<string, TranslationKey> = {};
+
+        if (!emailSchema.safeParse(values["email"]).success)
+          found["email"] = "validation.emailInvalid";
+        if (!values["current_password"]) found["current_password"] = "validation.passwordRequired";
+
+        return found;
+      }}
+      onSubmit={(values) =>
+        update.mutate({
+          email: emailSchema.parse(values["email"]),
+          current_password: values["current_password"] ?? "",
+        })
+      }
+    />
+  );
+}
+
+/** A taken address is a message on the e-mail field; a wrong password on the password field. */
+function emailErrors(error: unknown) {
+  if (error instanceof ApiError && error.code === "email_taken") {
+    return { fieldErrors: { email: errorMessageKey(error) }, error: undefined };
+  }
+
+  if (error instanceof ApiError && error.code === "invalid_password") {
+    return { fieldErrors: { current_password: errorMessageKey(error) }, error: undefined };
+  }
+
+  return serverErrors(error);
+}
+
+/** A short confirmation that something was saved. */
+function SavedNote({ children }: { children: ReactNode }) {
+  return <output className="text-13 leading-normal text-muted-foreground">{children}</output>;
 }
 
 function AppearanceSection() {
@@ -250,25 +401,34 @@ function AppearanceSection() {
   );
 }
 
-/** Password and sessions. Only signing out of this device is real. */
+/** Password and sessions. */
 function SessionSection({ user }: { user: User | undefined }) {
   const api = useApi();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
-  const [soon, setSoon] = useState<"password" | "everywhere" | undefined>();
-  const [everywhereNote, setEverywhereNote] = useState(false);
+  const [dialog, setDialog] = useState<"password" | "everywhere" | undefined>();
+  const [passwordChanged, setPasswordChanged] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  async function leave() {
+    queryClient.clear();
+
+    await router.navigate({ to: "/login" });
+  }
 
   async function logout() {
     setLoggingOut(true);
 
     await api.logout();
-    queryClient.clear();
-
-    await router.navigate({ to: "/login" });
+    await leave();
   }
+
+  const everywhere = useMutation({
+    mutationFn: () => api.logoutEverywhere(),
+    onSuccess: leave,
+  });
 
   return (
     <SettingsSection title={t("settings.security.title")}>
@@ -276,8 +436,15 @@ function SessionSection({ user }: { user: User | undefined }) {
         <SettingRow
           title={t("settings.security.password")}
           description={t("settings.security.passwordHint")}
+          note={
+            passwordChanged ? <SavedNote>{t("settings.security.passwordChanged")}</SavedNote> : null
+          }
         >
-          <Button variant="secondary" className={ACTION_BUTTON} onClick={() => setSoon("password")}>
+          <Button
+            variant="secondary"
+            className={ACTION_BUTTON}
+            onClick={() => setDialog("password")}
+          >
             {t("settings.security.changePassword")}
           </Button>
         </SettingRow>
@@ -301,105 +468,241 @@ function SessionSection({ user }: { user: User | undefined }) {
         <SettingRow
           title={t("settings.security.everywhere")}
           description={t("settings.security.everywhereHint")}
-          note={everywhereNote ? <SoonNote /> : null}
+          note={
+            everywhere.isError ? <ErrorNotice message={errorMessageKey(everywhere.error)} /> : null
+          }
         >
           <Button
             variant="secondary"
             className={ACTION_BUTTON}
-            onClick={() => setSoon("everywhere")}
+            disabled={everywhere.isPending}
+            onClick={() => {
+              everywhere.reset();
+              setDialog("everywhere");
+            }}
           >
             {t("settings.security.everywhereAction")}
           </Button>
         </SettingRow>
       ) : null}
 
-      <SoonDialog
-        open={soon === "password"}
-        onOpenChange={(open) => setSoon(open ? "password" : undefined)}
-        title={t("settings.security.changePassword")}
-        description={t("settings.soonDescription")}
-        confirmLabel={t("common.save")}
-        fields={[
-          {
-            id: "settings-password-current",
-            label: t("settings.security.currentPassword"),
-            type: "password",
-            autoComplete: "current-password",
-          },
-          {
-            id: "settings-password-new",
-            label: t("settings.security.newPassword"),
-            type: "password",
-            autoComplete: "new-password",
-          },
-        ]}
+      <ChangePasswordDialog
+        open={dialog === "password"}
+        onOpenChange={(open) => setDialog(open ? "password" : undefined)}
+        onDone={() => {
+          setPasswordChanged(true);
+          setDialog(undefined);
+        }}
       />
 
       <ConfirmDialog
-        open={soon === "everywhere"}
-        onOpenChange={(open) => setSoon(open ? "everywhere" : undefined)}
+        open={dialog === "everywhere"}
+        onOpenChange={(open) => setDialog(open ? "everywhere" : undefined)}
         title={t("settings.security.everywhereTitle")}
         description={t("settings.security.everywhereText")}
         confirmLabel={t("settings.security.everywhereAction")}
-        onConfirm={() => setEverywhereNote(true)}
+        onConfirm={() => everywhere.mutate()}
       />
     </SettingsSection>
   );
 }
 
-/** Export and account deletion: neither exists on the server, so both only explain that. */
-function DataSection() {
+function ChangePasswordDialog(props: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onDone(): void;
+}) {
+  const api = useApi();
   const { t } = useTranslation();
 
-  const [exportNote, setExportNote] = useState(false);
-  const [deleteNote, setDeleteNote] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const change = useMutation({
+    mutationFn: (input: { current_password: string; new_password: string }) =>
+      api.changePassword(input),
+
+    onSuccess: props.onDone,
+  });
+
+  const wrongPassword =
+    change.error instanceof ApiError && change.error.code === "invalid_password";
+  const other = serverErrors(change.error);
+
+  return (
+    <FormDialog
+      open={props.open}
+      onOpenChange={(open) => {
+        if (!open) change.reset();
+
+        props.onOpenChange(open);
+      }}
+      title={t("settings.security.changePassword")}
+      description={t("settings.security.passwordDescription")}
+      submitLabel={t("common.save")}
+      pendingLabel={t("common.saving")}
+      pending={change.isPending}
+      error={wrongPassword ? undefined : other.error}
+      fieldErrors={
+        wrongPassword ? { current_password: errorMessageKey(change.error) } : other.fieldErrors
+      }
+      fields={[
+        {
+          name: "current_password",
+          label: t("settings.security.currentPassword"),
+          type: "password",
+          autoComplete: "current-password",
+        },
+        {
+          name: "new_password",
+          label: t("settings.security.newPassword"),
+          type: "password",
+          autoComplete: "new-password",
+        },
+        {
+          name: "confirm",
+          label: t("settings.security.confirmPassword"),
+          type: "password",
+          autoComplete: "new-password",
+        },
+      ]}
+      validate={(values) => {
+        const found: Record<string, TranslationKey> = {};
+        const checked = newPasswordSchema.safeParse(values["new_password"]);
+
+        if (!values["current_password"]) found["current_password"] = "validation.passwordRequired";
+        if (!checked.success)
+          found["new_password"] = checked.error.issues[0]?.message as TranslationKey;
+        if (values["confirm"] !== values["new_password"])
+          found["confirm"] = "validation.passwordMismatch";
+
+        return found;
+      }}
+      onSubmit={(values) =>
+        change.mutate({
+          current_password: values["current_password"] ?? "",
+          new_password: values["new_password"] ?? "",
+        })
+      }
+    />
+  );
+}
+
+/** Export and account deletion. */
+function DataSection() {
+  const api = useApi();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const [deleting, setDeleting] = useState(false);
+  const [saved, setSaved] = useState<string | undefined>();
+
+  const word = t("ui.confirmationWord");
+
+  const exportData = useMutation({
+    mutationFn: async () => {
+      const data = await api.exportData();
+      const filename = exportFilename();
+
+      downloadJson(data, filename);
+
+      return filename;
+    },
+
+    onSuccess: setSaved,
+  });
+
+  const remove = useMutation({
+    mutationFn: (password: string) => api.deleteAccount({ current_password: password }),
+
+    onSuccess: async () => {
+      queryClient.clear();
+
+      await router.navigate({ to: "/login" });
+    },
+  });
+
+  const wrongPassword =
+    remove.error instanceof ApiError && remove.error.code === "invalid_password";
+  const other = serverErrors(remove.error);
 
   return (
     <SettingsSection title={t("settings.data.title")}>
       <SettingRow
         title={t("settings.data.export")}
         description={t("settings.data.exportHint")}
-        note={exportNote ? <SoonNote /> : null}
+        note={
+          exportData.isError ? (
+            <ErrorNotice message={errorMessageKey(exportData.error)} />
+          ) : saved ? (
+            <SavedNote>{t("settings.data.exportDone", { name: saved })}</SavedNote>
+          ) : null
+        }
       >
-        <Button variant="secondary" className={ACTION_BUTTON} onClick={() => setExportNote(true)}>
-          {t("settings.data.exportAction")}
+        <Button
+          variant="secondary"
+          className={ACTION_BUTTON}
+          disabled={exportData.isPending}
+          onClick={() => {
+            setSaved(undefined);
+            exportData.mutate();
+          }}
+        >
+          {exportData.isPending ? t("settings.data.exporting") : t("settings.data.exportAction")}
         </Button>
       </SettingRow>
 
-      <SettingRow
-        title={t("settings.data.delete")}
-        description={t("settings.data.deleteHint")}
-        note={deleteNote ? <SoonNote /> : null}
-      >
+      <SettingRow title={t("settings.data.delete")} description={t("settings.data.deleteHint")}>
         <Button
           variant="destructive"
           className="h-10 rounded-12 px-4 text-14"
-          onClick={() => setConfirming(true)}
+          onClick={() => setDeleting(true)}
         >
           {t("settings.data.delete")}
         </Button>
       </SettingRow>
 
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
+      <FormDialog
+        open={deleting}
+        onOpenChange={(open) => {
+          if (!open) remove.reset();
+
+          setDeleting(open);
+        }}
+        tone="danger"
         title={t("settings.data.deleteTitle")}
         description={t("settings.data.deleteText")}
-        confirmLabel={t("settings.data.delete")}
-        typedConfirmation
-        onConfirm={() => setDeleteNote(true)}
+        submitLabel={t("settings.data.delete")}
+        pendingLabel={t("settings.data.deleting")}
+        pending={remove.isPending}
+        error={wrongPassword ? undefined : other.error}
+        fieldErrors={
+          wrongPassword ? { current_password: errorMessageKey(remove.error) } : other.fieldErrors
+        }
+        fields={[
+          {
+            name: "current_password",
+            label: t("settings.security.currentPassword"),
+            type: "password",
+            autoComplete: "current-password",
+          },
+          {
+            name: "confirmation",
+            label: t("ui.confirmationLabel"),
+            placeholder: word,
+          },
+        ]}
+        // The button stays off until the password is typed and the word matches, as in the other deletions.
+        canSubmit={(values) =>
+          (values["current_password"] ?? "") !== "" &&
+          (values["confirmation"] ?? "").trim() === word
+        }
+        validate={(values) =>
+          (values["confirmation"] ?? "").trim() === word
+            ? {}
+            : { confirmation: "settings.data.confirmMismatch" }
+        }
+        onSubmit={(values) => remove.mutate(values["current_password"] ?? "")}
       />
     </SettingsSection>
-  );
-}
-
-/** Shown after pressing something the server cannot do yet. Nothing was changed. */
-function SoonNote(): ReactNode {
-  const { t } = useTranslation();
-
-  return (
-    <output className="text-13 leading-normal text-muted-foreground">{t("settings.soon")}</output>
   );
 }
 

@@ -81,9 +81,10 @@ describe.each(["dark", "light"] as const)("axe, %s theme", (theme) => {
     const { user } = renderApp("/profile");
 
     await user.click(await screen.findByRole("button", { name: "Delete account" }));
-    expect(await violations(await screen.findByRole("alertdialog"))).toEqual([]);
+    expect(await violations(await screen.findByRole("dialog"))).toEqual([]);
     await user.keyboard("{Escape}");
 
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Change password" }));
     expect(await violations(await screen.findByRole("dialog"))).toEqual([]);
     await user.keyboard("{Escape}");

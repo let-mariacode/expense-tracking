@@ -3,6 +3,7 @@
 import { loadConfig } from "../app/config/env.js";
 import { createLogger } from "../app/logger.js";
 import { createDatabase } from "../infrastructure/database/client.js";
+import { createWebhookAlertSink } from "../infrastructure/jobs/alerts.js";
 import { bullmqConnection } from "../infrastructure/jobs/jobs.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { createClassifier } from "../modules/categorization/config.js";
@@ -15,7 +16,7 @@ try {
 }
 
 const config = loadConfig();
-const logger = createLogger({ name: "worker" });
+const logger = createLogger({ name: "worker", level: config.logLevel });
 
 if (!config.redisUrl) {
   logger.fatal("REDIS_URL is required to run the worker");
@@ -30,6 +31,9 @@ const app = await startWorkerApp(
     logger,
     monobank: createMonobankSetup(config.monobank),
     classifier: createClassifier(config.llm),
+    alert: config.alertWebhookUrl
+      ? createWebhookAlertSink(config.alertWebhookUrl, logger)
+      : undefined,
   },
   { connection: bullmqConnection(config.redisUrl) },
 );
