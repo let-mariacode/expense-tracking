@@ -106,6 +106,13 @@ export function createAuthService(deps: {
 
       if (!user || !valid) throw invalidCredentials();
 
+      // Signing in again, with the right password, cancels a pending deletion.
+      if (user.deletedAt) {
+        const restored = await createUsersRepository(db).update(user.id, { deletedAt: null });
+
+        return { user: restored ?? user, tokens: await issueTokens(db, user.id) };
+      }
+
       return { user, tokens: await issueTokens(db, user.id) };
     },
 

@@ -37,6 +37,7 @@ import { createRateCache } from "../modules/currencies/rate-cache.js";
 import { createRatesService, type RatesService } from "../modules/currencies/rates.service.js";
 import { createMonobankProvider } from "../modules/currencies/providers/monobank.provider.js";
 import { createNbuProvider } from "../modules/currencies/providers/nbu.provider.js";
+import { accountPurgeJob, accountPurgeSchedule } from "../modules/users/account-deletion.job.js";
 import {
   refreshTokenCleanupJob,
   refreshTokenCleanupSchedule,
@@ -45,6 +46,7 @@ import {
 /** Every recurring job. Upserted on each worker start. */
 export const RECURRING_JOBS: readonly RecurringJob[] = [
   refreshTokenCleanupSchedule,
+  accountPurgeSchedule,
   syncNbuRatesSchedule,
   importRetentionSchedule,
   monobankRetentionSchedule,
@@ -112,6 +114,7 @@ export async function startWorkerApp(
       QUEUES.maintenance,
       [
         refreshTokenCleanupJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
+        accountPurgeJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
         importRetentionJob({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) }),
         monobankRetentionJob({ db: deps.db, now: deps.now }),
       ],

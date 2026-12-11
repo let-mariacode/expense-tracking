@@ -1,6 +1,7 @@
 import { isUniqueViolation, type Database } from "../../infrastructure/database/client.js";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, invalidField, unauthorized } from "../../shared/errors/app-error.js";
+import { createRefreshTokensRepository } from "../auth/refresh-tokens.repository.js";
 import { verifyPassword } from "../auth/password.js";
 import { buildAccountExport } from "./account-export.js";
 import { createUsersRepository } from "./users.repository.js";
@@ -28,7 +29,8 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
       const user = await repo.findById(userId);
 
       // A valid token for a deleted user is treated as unauthenticated.
-      if (!user) throw unauthorized();
+      // An account waiting for deletion no longer works, whatever access token is left.
+      if (!user || user.deletedAt) throw unauthorized();
 
       return user;
     },
@@ -96,14 +98,18 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
     },
 
     /**
-     * Permanently deletes the account and everything it owns (foreign keys
-     * cascade). Needs the password. Queued jobs that still name the user's
-     * rows find nothing and finish without doing anything.
+     * Schedules the account for deletion: every session ends at once and the
+     * account stops working. After ACCOUNT_DELETION_GRACE_DAYS the daily purge
+     * job deletes it and everything it owns. Logging in again before that
+     * cancels the deletion. Needs the password.
      */
     async deleteAccount(userId: string, input: { currentPassword: string }): Promise<void> {
       await requirePassword(userId, input.currentPassword);
 
-      await repo.delete(userId);
+      await deps.db.transaction(async (tx) => {
+        await createUsersRepository(tx).update(userId, { deletedAt: now() });
+        await createRefreshTokensRepository(tx).revokeAllForUser(userId);
+      });
     },
   };
 }

@@ -13,6 +13,8 @@ export const users = pgTable(
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("UAH"),
     /** IANA time zone that decides which day or month a transaction falls into in analytics. */
     timezone: text("timezone").notNull().default("Europe/Kyiv"),
+    /** Set when the user asked to delete the account; a daily job removes it after the grace period. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

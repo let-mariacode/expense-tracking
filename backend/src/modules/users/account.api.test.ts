@@ -2,12 +2,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../../infrastructure/database/client.js";
-import {
-  refreshTokens,
-  transactions,
-  users,
-  wallets,
-} from "../../infrastructure/database/schema/index.js";
+import { users, wallets } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
 
@@ -287,29 +282,55 @@ describe("account deletion", () => {
     );
   });
 
-  it("removes the account and everything it owns, and leaves other users alone", async () => {
+  it("ends every session and stops the account, but keeps the data during the grace period", async () => {
     await seedData(alice);
     await seedData(bob);
+
+    const other = refreshCookieOf(await login("alice@example.com", PASSWORD))?.value ?? "";
 
     const res = await alice.delete("/users/me", { current_password: PASSWORD });
 
     expect(res.statusCode).toBe(204);
     expect(res.cookies.find((cookie) => cookie.name === "refresh_token")?.value).toBe("");
 
-    expect(await db.select().from(users).where(eq(users.id, alice.userId))).toHaveLength(0);
-    expect(await db.select().from(wallets).where(eq(wallets.userId, alice.userId))).toHaveLength(0);
-    expect(
-      await db.select().from(transactions).where(eq(transactions.userId, alice.userId)),
-    ).toHaveLength(0);
-    expect(
-      await db.select().from(refreshTokens).where(eq(refreshTokens.userId, alice.userId)),
-    ).toHaveLength(0);
+    const [row] = await db.select().from(users).where(eq(users.id, alice.userId));
+
+    expect(row?.deletedAt).toBeInstanceOf(Date);
+    expect(await db.select().from(wallets).where(eq(wallets.userId, alice.userId))).toHaveLength(1);
+
+    // Already issued access tokens stop working for the profile, refresh tokens are dead.
+    expect((await alice.get("/users/me")).statusCode).toBe(401);
+    expect((await refresh(other)).statusCode).toBe(401);
 
     expect(await db.select().from(wallets).where(eq(wallets.userId, bob.userId))).toHaveLength(1);
+  });
 
-    // The old token is dead and the address is free again.
-    expect((await alice.get("/users/me")).statusCode).toBe(401);
-    expect((await login("alice@example.com", PASSWORD)).statusCode).toBe(401);
+  it("is cancelled by signing in again with the right password", async () => {
+    await alice.delete("/users/me", { current_password: PASSWORD });
+
+    expect((await login("alice@example.com", "wrong password")).statusCode).toBe(401);
+
+    const [still] = await db.select().from(users).where(eq(users.id, alice.userId));
+
+    expect(still?.deletedAt).toBeInstanceOf(Date);
+
+    expect((await login("alice@example.com", PASSWORD)).statusCode).toBe(200);
+
+    const [restored] = await db.select().from(users).where(eq(users.id, alice.userId));
+
+    expect(restored?.deletedAt).toBeNull();
+  });
+
+  it("keeps the address reserved while the account waits", async () => {
+    await alice.delete("/users/me", { current_password: PASSWORD });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { email: "alice@example.com", password: PASSWORD },
+    });
+
+    expect(res.statusCode).toBe(409);
   });
 
   it("requires authentication and a body", async () => {
