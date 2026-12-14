@@ -107,6 +107,39 @@ export function TransactionDetail(props: {
           value={t(`transactions.sources.${transaction.source}`)}
         />
 
+        {transaction.counterparty_name ? (
+          <Row
+            label={t("transactions.detail.counterparty")}
+            value={
+              transaction.counterparty_tax_id
+                ? `${transaction.counterparty_name} (${transaction.counterparty_tax_id})`
+                : transaction.counterparty_name
+            }
+          />
+        ) : null}
+
+        {transaction.bank_comment ? (
+          <Row label={t("transactions.detail.bankComment")} value={transaction.bank_comment} />
+        ) : null}
+
+        {transaction.cashback_amount ? (
+          <Row
+            label={t("transactions.detail.cashback")}
+            value={formatMoney(transaction.cashback_amount, transaction.settlement_currency, {
+              locale: i18n.language,
+            })}
+          />
+        ) : null}
+
+        {transaction.commission_amount ? (
+          <Row
+            label={t("transactions.detail.commission")}
+            value={formatMoney(transaction.commission_amount, transaction.settlement_currency, {
+              locale: i18n.language,
+            })}
+          />
+        ) : null}
+
         {variant !== "aside" ? (
           <Row
             label={t("transactions.detail.note")}

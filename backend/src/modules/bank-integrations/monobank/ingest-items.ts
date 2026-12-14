@@ -11,7 +11,7 @@ import { Decimal } from "../../../shared/money/decimal.js";
 import { dedupFingerprint } from "../../statement-import/fingerprint.js";
 import { ingestTransactions } from "../../statement-import/ingest.js";
 import { STATEMENT_PAGE_SIZE, type StatementItem } from "./client.js";
-import { toTransaction } from "./mapping.js";
+import { toDetails, toTransaction } from "./mapping.js";
 
 type Mutation = Pick<MonobankAccountRow, "walletId" | "userId" | "connectedAt">;
 
@@ -99,7 +99,12 @@ async function settleKnownItems(
 
     await tx
       .update(transactions)
-      .set({ status: settled ? "posted" : "pending", ...amounts, updatedAt: sql`now()` })
+      .set({
+        status: settled ? "posted" : "pending",
+        ...amounts,
+        ...toDetails(item, walletCurrency),
+        updatedAt: sql`now()`,
+      })
       .where(eq(transactions.id, row.id));
 
     if (changed && !split && row.occurredAt <= account.connectedAt) {
@@ -197,6 +202,7 @@ export async function ingestStatementItems(
         item,
         transaction,
         pending: item.hold,
+        details: toDetails(item, walletCurrency),
         mcc: item.mcc ? String(item.mcc).padStart(4, "0") : undefined,
         fingerprint: dedupFingerprint(account.walletId, transaction, 0),
       },

@@ -515,6 +515,64 @@ describe("holds", () => {
   });
 });
 
+describe("bank details", () => {
+  beforeEach(async () => {
+    await connect();
+    clock = new Date("2026-12-08T12:00:00Z");
+  });
+
+  it("keeps the counterparty, the bank comment, cashback and fee, and shows them in the API", async () => {
+    await push({
+      ...movement("d1", "2026-12-08T11:00:00Z", -95_000),
+      originalMcc: 7997,
+      cashbackAmount: 1_900,
+      commissionRate: 0,
+      comment: "  За каву  ",
+      counterName: "ТОВ «ВОРОНА»",
+      counterEdrpou: "3096889974",
+      counterIban: "UA898999980000355639201001404",
+    });
+
+    expect(await stored()).toMatchObject([
+      {
+        originalMcc: "7997",
+        counterpartyName: "ТОВ «ВОРОНА»",
+        counterpartyTaxId: "3096889974",
+        bankComment: "За каву",
+        cashbackAmount: "19.00",
+        commissionAmount: null,
+        merchantName: "ТОВ «ВОРОНА»",
+      },
+    ]);
+
+    const [listed] = (await alice.get("/transactions")).json().transactions;
+
+    expect(listed).toMatchObject({
+      counterparty_name: "ТОВ «ВОРОНА»",
+      bank_comment: "За каву",
+      cashback_amount: "19.00",
+      commission_amount: null,
+      original_mcc: "7997",
+    });
+    expect(JSON.stringify(listed)).not.toContain("UA89899998");
+  });
+
+  it("stores nothing extra for a plain card purchase", async () => {
+    await push(movement("d2", "2026-12-08T11:00:00Z", -5_000));
+
+    expect(await stored()).toMatchObject([
+      { originalMcc: null, counterpartyName: null, bankComment: null, merchantName: null },
+    ]);
+  });
+
+  it("refreshes the details when a hold is settled", async () => {
+    await push({ ...movement("d3", "2026-12-08T11:00:00Z", -5_000), hold: true });
+    await push({ ...movement("d3", "2026-12-08T11:00:00Z", -5_000), comment: "Подарунок" });
+
+    expect(await stored()).toMatchObject([{ status: "posted", bankComment: "Подарунок" }]);
+  });
+});
+
 describe("webhook logging", () => {
   it("never writes the secret to the log", async () => {
     const lines: string[] = [];

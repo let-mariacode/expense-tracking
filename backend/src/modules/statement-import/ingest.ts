@@ -23,6 +23,17 @@ export interface IngestItem {
   mcc?: string | undefined;
   /** A blocked amount that may still change (a bank hold). Defaults to posted. */
   pending?: boolean | undefined;
+  /** Extra facts a bank gives about the movement (Monobank). */
+  details?:
+    | {
+        originalMcc: string | null;
+        counterpartyName: string | null;
+        counterpartyTaxId: string | null;
+        bankComment: string | null;
+        cashbackAmount: string | null;
+        commissionAmount: string | null;
+      }
+    | undefined;
 }
 
 /** Rows per INSERT: well under PostgreSQL's limit on bound parameters. */
@@ -61,7 +72,7 @@ export async function ingestTransactions(
     const rows = await db
       .insert(transactions)
       .values(
-        chunk.map(({ transaction, fingerprint, mcc, pending }) => ({
+        chunk.map(({ transaction, fingerprint, mcc, pending, details }) => ({
           userId: target.userId,
           walletId: target.walletId,
           source: target.source ?? ("import" as const),
@@ -77,6 +88,14 @@ export async function ingestTransactions(
           providerTransactionId: transaction.providerTransactionId ?? null,
           dedupFingerprint: fingerprint,
           mcc: mcc ?? null,
+          originalMcc: details?.originalMcc ?? null,
+          counterpartyName: details?.counterpartyName ?? null,
+          counterpartyTaxId: details?.counterpartyTaxId ?? null,
+          bankComment: details?.bankComment ?? null,
+          cashbackAmount: details?.cashbackAmount ?? null,
+          commissionAmount: details?.commissionAmount ?? null,
+          // The bank's own name for the other side is the best merchant name there is.
+          merchantName: details?.counterpartyName ?? null,
         })),
       )
       .onConflictDoNothing()

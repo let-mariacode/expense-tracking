@@ -19,6 +19,35 @@ export function fromMinorUnits(amount: number, currency: string): string {
   return serializeMoney(value, currency);
 }
 
+export interface BankDetails {
+  originalMcc: string | null;
+  counterpartyName: string | null;
+  counterpartyTaxId: string | null;
+  bankComment: string | null;
+  cashbackAmount: string | null;
+  commissionAmount: string | null;
+}
+
+const text = (value: string | undefined, max: number) => value?.trim().slice(0, max) || null;
+
+const code = (value: number | undefined) =>
+  value === undefined ? null : String(value).padStart(4, "0");
+
+const positive = (value: number | undefined, currency: string) =>
+  value === undefined || value <= 0 ? null : fromMinorUnits(value, currency);
+
+/** What the bank says about a movement beyond its amount, in the account's currency. */
+export function toDetails(item: StatementItem, accountCurrency: string): BankDetails {
+  return {
+    originalMcc: code(item.originalMcc),
+    counterpartyName: text(item.counterName, 300),
+    counterpartyTaxId: text(item.counterEdrpou, 40),
+    bankComment: text(item.comment, 1000),
+    cashbackAmount: positive(item.cashbackAmount, accountCurrency),
+    commissionAmount: positive(item.commissionRate, accountCurrency),
+  };
+}
+
 /**
  * A statement item as the ingest pipeline takes it, or undefined when it moves
  * no money.

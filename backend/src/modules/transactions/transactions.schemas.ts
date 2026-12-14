@@ -104,6 +104,12 @@ export const transactionResponseSchema = z.object({
   status: z
     .enum(TRANSACTION_STATUSES)
     .describe("pending: a blocked amount the bank may still change; posted: final"),
+  original_mcc: z.string().nullable().describe("The code the bank first used, when it differs"),
+  counterparty_name: z.string().nullable().describe("Who got the money, as the bank names them"),
+  counterparty_tax_id: z.string().nullable(),
+  bank_comment: z.string().nullable().describe("The note written in the bank's own app"),
+  cashback_amount: z.string().nullable().describe("Cashback in the settlement currency"),
+  commission_amount: z.string().nullable().describe("The bank's fee in the settlement currency"),
   merchant_key: z
     .string()
     .nullable()
@@ -166,6 +172,14 @@ export function toTransactionResponse(
     merchant_name: row.merchantName,
     mcc: row.mcc,
     status: row.status,
+    original_mcc: row.originalMcc,
+    counterparty_name: row.counterpartyName,
+    counterparty_tax_id: row.counterpartyTaxId,
+    bank_comment: row.bankComment,
+    cashback_amount: row.cashbackAmount ? money(row.cashbackAmount, row.settlementCurrency) : null,
+    commission_amount: row.commissionAmount
+      ? money(row.commissionAmount, row.settlementCurrency)
+      : null,
     merchant_key: row.merchantKey,
     merchant_flag: row.merchantFlag === "none" ? null : row.merchantFlag,
     category_id: row.categoryId,

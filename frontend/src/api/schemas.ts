@@ -160,6 +160,13 @@ export const transactionSchema = z.object({
   /** Why the purchase deserves a second look: an online store or an unclear merchant. */
   merchant_flag: z.enum(["online_store", "unclear"]).nullable().default(null),
   status: z.enum(["pending", "posted"]).default("posted"),
+  /** What the bank says beyond the amount (Monobank). */
+  original_mcc: z.string().nullable().default(null),
+  counterparty_name: z.string().nullable().default(null),
+  counterparty_tax_id: z.string().nullable().default(null),
+  bank_comment: z.string().nullable().default(null),
+  cashback_amount: z.string().nullable().default(null),
+  commission_amount: z.string().nullable().default(null),
   /** The parts of a divided purchase; empty when it is not divided. */
   splits: z.array(splitPartSchema).default([]),
   /** The other side of an internal transfer between the user's wallets. */

@@ -99,6 +99,13 @@
       "when": 1797234674299,
       "tag": "0013_transaction_status",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797235002270,
+      "tag": "0014_monobank_item_details",
+      "breakpoints": true
     }
   ]
 }

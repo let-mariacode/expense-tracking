@@ -75,6 +75,17 @@ export const transactions = pgTable(
     normalizedDescription: text("normalized_description").notNull().default(""),
     merchantName: text("merchant_name"),
     mcc: char("mcc", { length: 4 }),
+    /** What the bank first coded the purchase as, when it differs from `mcc`. */
+    originalMcc: char("original_mcc", { length: 4 }),
+    /** Who got the money, as the bank names them (companies, sole traders and IBAN payments). */
+    counterpartyName: text("counterparty_name"),
+    /** Tax number (EDRPOU or RNOKPP) of the counterparty. */
+    counterpartyTaxId: text("counterparty_tax_id"),
+    /** The note the client wrote in the bank's app; the user's own note is separate. */
+    bankComment: text("bank_comment"),
+    /** In the settlement currency; null when there was none. */
+    cashbackAmount: money("cashback_amount"),
+    commissionAmount: money("commission_amount"),
     /**
      * The description cleaned of card numbers, ids and cities, used to
      * recognise a merchant. Null until categorization has looked at the row,

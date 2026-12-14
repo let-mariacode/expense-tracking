@@ -35,6 +35,17 @@ export const statementItemSchema = z.looseObject({
   operationAmount: minorUnits,
   currencyCode: z.number().int(),
   balance: minorUnits.optional(),
+  /** The code before the bank re-coded it; differs from `mcc` for some transfers. */
+  originalMcc: z.number().int().min(0).max(9999).optional(),
+  /** In the account's currency. */
+  cashbackAmount: minorUnits.optional(),
+  /** The bank's commission in the account's currency. */
+  commissionRate: minorUnits.optional(),
+  /** The client's own note in the Monobank app. */
+  comment: z.string().max(2000).optional(),
+  counterName: z.string().max(500).optional(),
+  counterEdrpou: z.string().max(40).optional(),
+  counterIban: z.string().max(64).optional(),
 });
 
 export const statementSchema = z.array(statementItemSchema);
