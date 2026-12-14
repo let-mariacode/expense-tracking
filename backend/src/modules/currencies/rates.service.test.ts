@@ -329,8 +329,71 @@ describe("live rates", () => {
     expect(live.unavailable).toEqual([]);
   });
 
+  it("serves a recent Monobank rate marked stale before turning to the NBU", async () => {
+    const { service, mono, nbu, memory, setNow } = setup({
+      mono: MONO,
+      nbu: { "2026-12-02": [rate("USD", "41.3", "2026-12-02")] },
+    });
+
+    await service.getLive(["USD"]);
+
+    for (const key of memory.data.keys()) if (key.includes(":fresh:")) memory.data.delete(key);
+
+    mono.state.down = true;
+    setNow(new Date("2026-12-02T10:30:00Z"));
+
+    const live = await service.getLive(["USD"]);
+
+    expect(live.rates[0]).toMatchObject({
+      rate: "41.4",
+      provider: "monobank",
+      stale: true,
+      fetchedAt: "2026-12-02T10:00:00.000Z",
+    });
+    expect(nbu.fetchRates).not.toHaveBeenCalled();
+  });
+
+  it("turns to the NBU when the last Monobank rate is older than two hours", async () => {
+    const { service, mono, memory, setNow } = setup({
+      mono: MONO,
+      nbu: { "2026-12-02": [rate("USD", "41.3", "2026-12-02")] },
+    });
+
+    await service.getLive(["USD"]);
+
+    for (const key of memory.data.keys()) if (key.includes(":fresh:")) memory.data.delete(key);
+
+    mono.state.down = true;
+    setNow(new Date("2026-12-02T12:30:00Z"));
+
+    expect((await service.getLive(["USD"])).rates[0]).toMatchObject({
+      rate: "41.3",
+      provider: "nbu",
+      stale: false,
+    });
+  });
+
+  it("does not ask Monobank again for a minute after it failed", async () => {
+    const { service, mono, setNow } = setup({
+      nbu: { "2026-12-02": [rate("USD", "41.3", "2026-12-02")] },
+    });
+
+    mono.state.down = true;
+
+    await service.getLive(["USD"]);
+    await service.getLive(["USD"]);
+    expect(mono.fetchCurrentRates).toHaveBeenCalledTimes(1);
+
+    setNow(new Date("2026-12-02T10:01:01Z"));
+    mono.state.down = false;
+    mono.state.rates = MONO;
+
+    expect((await service.getLive(["USD"])).rates[0]).toMatchObject({ provider: "monobank" });
+    expect(mono.fetchCurrentRates).toHaveBeenCalledTimes(2);
+  });
+
   it("reports unavailable instead of inventing a rate", async () => {
-    const { service, mono, nbu } = setup();
+    const { service, mono, nbu, setNow } = setup();
 
     mono.state.down = true;
     nbu.state.down = true;
@@ -341,6 +404,8 @@ describe("live rates", () => {
 
     mono.state.down = false;
     nbu.state.down = false;
+    // Past the minute Monobank is left alone after a failure.
+    setNow(new Date("2026-12-02T10:02:00Z"));
 
     expect((await service.getLive(["USD"])).unavailable).toEqual([
       { currency: "USD", reason: "not_published" },

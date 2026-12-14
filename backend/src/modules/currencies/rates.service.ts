@@ -17,6 +17,16 @@ import {
   type UnavailableReason,
 } from "./rates.types.js";
 
+/** After a failed Monobank call, nothing asks it again for this long (it limits how often it can be asked). */
+export const MONOBANK_COOLDOWN_MS = 60 * 1000;
+
+/**
+ * A card rate older than the 15 minutes of the cache but newer than this is
+ * still served, marked stale, when Monobank cannot be reached: a card rate a
+ * little old is a better answer than another kind of rate (the NBU's).
+ */
+export const MONOBANK_STALE_MAX_MS = 2 * 60 * 60 * 1000;
+
 export interface RatesServiceDeps {
   db: Database;
   historical: HistoricalRateProvider;
@@ -135,6 +145,9 @@ export function createRatesService(deps: RatesServiceDeps) {
   const now = deps.now ?? (() => new Date());
   const repo = createExchangeRatesRepository(db);
 
+  // No new Monobank call before this instant, after a failure.
+  let monobankRetryAt = 0;
+
   // One provider call at a time per key: concurrent requests share the answer.
   const inFlight = new Map<string, Promise<unknown>>();
 
@@ -208,10 +221,14 @@ export function createRatesService(deps: RatesServiceDeps) {
       for (const [code, rate] of await cache.getFresh("monobank", wanted)) found.set(code, rate);
     }
 
-    if (missing().length > 0) {
+    if (missing().length > 0 && now().getTime() < monobankRetryAt) {
+      providerFailed = true;
+    } else if (missing().length > 0) {
       try {
         const rates = await once("monobank", () => current.fetchCurrentRates());
         const fetchedAt = now().toISOString();
+
+        monobankRetryAt = 0;
 
         const live: LiveRate[] = rates.map((rate) => ({
           currency: rate.currency,
@@ -227,8 +244,20 @@ export function createRatesService(deps: RatesServiceDeps) {
         for (const rate of live) if (wanted.includes(rate.currency)) found.set(rate.currency, rate);
       } catch (err) {
         providerFailed = true;
+        monobankRetryAt = now().getTime() + MONOBANK_COOLDOWN_MS;
 
         logger.warn({ err: { message: (err as Error).message } }, "Monobank rates unavailable");
+      }
+    }
+
+    // Monobank could not be asked: its own last rate, if recent, before another provider's.
+    if (providerFailed && missing().length > 0) {
+      for (const [code, rate] of await cache.getLastKnown(missing())) {
+        const age = now().getTime() - Date.parse(rate.fetchedAt);
+
+        if (rate.provider === "monobank" && age <= MONOBANK_STALE_MAX_MS) {
+          found.set(code, { ...rate, stale: true });
+        }
       }
     }
 
