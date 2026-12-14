@@ -19,6 +19,8 @@ export const accountSchema = z.object({
 
 export const clientInfoSchema = z.object({
   clientId: z.string().min(1),
+  /** The URL the bank sends events to; empty or absent when there is none. */
+  webHookUrl: z.string().max(2000).optional(),
   accounts: z.array(accountSchema).default([]),
 });
 

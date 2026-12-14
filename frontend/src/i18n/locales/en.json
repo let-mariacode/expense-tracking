@@ -947,7 +947,9 @@
       "off": "Off",
       "on": "On",
       "textOff": "This needs a public HTTPS address of the server. Until there is one, transactions are pulled by the scheduled sync.",
-      "textOn": "New transactions arrive at once, plus an hourly check."
+      "textOn": "New transactions arrive at once, plus an hourly check.",
+      "textLost": "The bank no longer holds our webhook and it could not be registered again. Transactions come from the hourly sync; the check is repeated every few hours.",
+      "textRepaired": "The bank had lost the webhook, so it was registered again. New transactions arrive at once again."
     },
     "connectCard": {
       "title": "Connect Monobank",

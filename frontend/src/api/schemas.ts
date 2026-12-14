@@ -374,6 +374,8 @@ export const monobankStatusSchema = z.object({
   connected: z.boolean(),
   status: z.enum(["active", "invalid_token"]).nullable(),
   webhook_registered: z.boolean(),
+  /** What the last check of the webhook at the bank found. */
+  webhook_state: z.enum(["ok", "repaired", "repair_failed"]).nullable().default(null),
   accounts: z.array(
     z.object({
       wallet_id: z.string(),

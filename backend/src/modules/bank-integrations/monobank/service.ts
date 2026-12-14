@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Logger } from "pino";
 import type { Database } from "../../../infrastructure/database/client.js";
@@ -17,13 +16,14 @@ import { MonobankError, type MonobankClient, type StatementItem } from "./client
 import { ingestStatementItems } from "./ingest-items.js";
 import { currencyOf, fromMinorUnits } from "./mapping.js";
 import type { TokenCipher } from "./token-cipher.js";
+import { hashSecret, registerWebhook as registerWebhookFor, WEBHOOK_PATH } from "./webhook.js";
+
+export { WEBHOOK_PATH };
 
 /** Monobank opened in 2017: nothing older is ever asked for. */
 export const EARLIEST_HISTORY = new Date("2017-01-01T00:00:00Z");
 
 export const MAX_HISTORY_MONTHS = 120;
-
-export const WEBHOOK_PATH = "/api/v1/webhooks/monobank";
 
 export interface MonobankServiceDeps {
   db: Database;
@@ -41,8 +41,6 @@ const notConnected = () => notFound("monobank_not_connected", "Monobank is not c
 
 const queueUnavailable = () =>
   new AppError(503, "queue_unavailable", "Synchronization is not available");
-
-const hashSecret = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 /** `months` before `now`, or undefined when no older history is asked for. */
 function historyTarget(now: Date, months: number): Date | undefined {
@@ -105,35 +103,12 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       row.userId,
     );
 
-  /**
-   * The hash is stored before the bank is told the URL, because the bank checks
-   * the URL with a GET during that call. A failure is not fatal: scheduled sync
-   * still works.
-   */
-  async function registerWebhook(userId: string, token: string): Promise<void> {
-    if (!deps.publicBaseUrl) return;
-
-    const secret = randomBytes(32).toString("base64url");
-    const mine = eq(monobankIntegrations.userId, userId);
-
-    await db
-      .update(monobankIntegrations)
-      .set({ webhookSecretHash: hashSecret(secret), webhookRegisteredAt: null })
-      .where(mine);
-
-    try {
-      await client.setWebhook(token, `${deps.publicBaseUrl}${WEBHOOK_PATH}/${secret}`);
-
-      await db.update(monobankIntegrations).set({ webhookRegisteredAt: now() }).where(mine);
-    } catch (err) {
-      logger.warn(
-        { code: err instanceof MonobankError ? err.kind : "failed" },
-        "Monobank webhook was not registered",
-      );
-
-      await db.update(monobankIntegrations).set({ webhookSecretHash: null }).where(mine);
-    }
-  }
+  const registerWebhook = (userId: string, token: string) =>
+    registerWebhookFor(
+      { db, client, publicBaseUrl: deps.publicBaseUrl, logger, now: deps.now },
+      userId,
+      token,
+    ).then(() => undefined);
 
   async function status(userId: string) {
     const integration = await findIntegration(userId);
@@ -152,6 +127,8 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       connected: integration !== undefined,
       status: integration?.status ?? null,
       webhook_registered: Boolean(integration?.webhookRegisteredAt),
+      webhook_state: integration?.webhookState ?? null,
+      webhook_checked_at: integration?.webhookCheckedAt?.toISOString() ?? null,
       accounts: accounts.map(({ account, wallet }) => ({
         wallet_id: wallet.id,
         wallet_name: wallet.name,

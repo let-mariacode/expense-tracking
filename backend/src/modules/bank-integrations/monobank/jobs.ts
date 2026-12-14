@@ -10,6 +10,7 @@ import type { RecurringJob } from "../../../infrastructure/jobs/runtime.js";
 import { RAW_DATA_RETENTION_DAYS } from "../../statement-import/imports.job.js";
 import type { MonobankClient } from "./client.js";
 import { runSyncStep } from "./sync.js";
+import { checkWebhook } from "./webhook.js";
 import type { TokenCipher } from "./token-cipher.js";
 
 export const MONOBANK_SYNC_JOB = "monobank.sync";
@@ -40,6 +41,8 @@ export function monobankSyncJob(deps: {
   client: MonobankClient;
   cipher: TokenCipher;
   now?: (() => Date) | undefined;
+  /** Where Monobank can reach this API; without it the webhook is not checked. */
+  publicBaseUrl?: string | undefined;
   afterImport?: (() => Promise<void>) | undefined;
 }): RegisteredJob {
   return defineJob({
@@ -60,6 +63,8 @@ export function monobankSyncJob(deps: {
       let imported = 0;
 
       for (const integration of due) {
+        await checkWebhook({ ...deps, logger }, integration).catch(() => undefined);
+
         const result = await runSyncStep({ ...deps, logger }, integration);
 
         if (result.outcome === "synced") imported += result.imported;

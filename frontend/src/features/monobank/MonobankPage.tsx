@@ -549,7 +549,7 @@ function Connected({ status, mobile }: { status: MonobankStatus; mobile: boolean
 
       {accounts}
 
-      <WebhookCard on={status.webhook_registered} />
+      <WebhookCard on={status.webhook_registered} state={status.webhook_state} />
 
       {confirm}
 
@@ -655,7 +655,13 @@ function AccountsCard(props: { accounts: readonly Account[]; mobile: boolean; lo
   );
 }
 
-function WebhookCard({ on }: { on: boolean }) {
+function WebhookCard({
+  on,
+  state,
+}: {
+  on: boolean;
+  state: "ok" | "repaired" | "repair_failed" | null;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -664,7 +670,15 @@ function WebhookCard({ on }: { on: boolean }) {
         <h2 className="text-15 font-extrabold">{t("monobank.webhook.title")}</h2>
 
         <p className="text-13 leading-normal text-muted-foreground">
-          {t(on ? "monobank.webhook.textOn" : "monobank.webhook.textOff")}
+          {t(
+            state === "repair_failed"
+              ? "monobank.webhook.textLost"
+              : state === "repaired"
+                ? "monobank.webhook.textRepaired"
+                : on
+                  ? "monobank.webhook.textOn"
+                  : "monobank.webhook.textOff",
+          )}
         </p>
       </div>
 

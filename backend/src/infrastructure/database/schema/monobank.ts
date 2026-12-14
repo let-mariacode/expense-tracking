@@ -18,6 +18,9 @@ import { wallets } from "./wallets.js";
 
 export const MONOBANK_INTEGRATION_STATUSES = ["active", "invalid_token"] as const;
 
+/** What the last check of the webhook found: ours (ok), gone and registered again, or gone for good. */
+export const MONOBANK_WEBHOOK_STATES = ["ok", "repaired", "repair_failed"] as const;
+
 const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
 
 /**
@@ -40,6 +43,9 @@ export const monobankIntegrations = pgTable(
     /** SHA-256 of the secret in the webhook URL; the secret itself is not stored. */
     webhookSecretHash: char("webhook_secret_hash", { length: 64 }),
     webhookRegisteredAt: instant("webhook_registered_at"),
+    /** When the bank was last asked which webhook it holds. */
+    webhookCheckedAt: instant("webhook_checked_at"),
+    webhookState: text("webhook_state", { enum: MONOBANK_WEBHOOK_STATES }),
     /** No statement request before this instant (one per 60 seconds per token). */
     nextStatementAt: instant("next_statement_at").notNull().defaultNow(),
     createdAt: instant("created_at").notNull().defaultNow(),
@@ -49,6 +55,10 @@ export const monobankIntegrations = pgTable(
     uniqueIndex("monobank_integrations_user_unique").on(t.userId),
     uniqueIndex("monobank_integrations_webhook_unique").on(t.webhookSecretHash),
     check("monobank_integrations_status_valid", sql`${t.status} IN ('active', 'invalid_token')`),
+    check(
+      "monobank_integrations_webhook_state_valid",
+      sql`${t.webhookState} IN ('ok', 'repaired', 'repair_failed')`,
+    ),
   ],
 );
 

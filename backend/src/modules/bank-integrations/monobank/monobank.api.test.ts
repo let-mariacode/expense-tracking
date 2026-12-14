@@ -22,6 +22,7 @@ import {
 } from "./client.js";
 import type { MonobankSetup } from "./config.js";
 import { runSyncStep } from "./sync.js";
+import { checkWebhook, WEBHOOK_CHECK_INTERVAL_MS } from "./webhook.js";
 import { createTokenCipher, parseTokenKeys } from "./token-cipher.js";
 
 const TOKEN = "good-token";
@@ -50,6 +51,9 @@ const bank = {
   items: [] as StatementItem[],
   requests: [] as StatementRequest[],
   webhooks: [] as string[],
+  /** The URL the bank holds, as client-info reports it. */
+  held: undefined as string | undefined,
+  webhookFailure: false,
   failure: undefined as MonobankError | undefined,
 };
 
@@ -59,6 +63,7 @@ const client: MonobankClient = {
 
     return {
       clientId: "c1",
+      ...(bank.held ? { webHookUrl: bank.held } : {}),
       accounts: [
         {
           id: "acc-uah",
@@ -93,7 +98,10 @@ const client: MonobankClient = {
   },
 
   async setWebhook(_token, url) {
+    if (bank.webhookFailure) throw new MonobankError("unavailable", "refused");
+
     bank.webhooks.push(url);
+    bank.held = url || undefined;
   },
 };
 
@@ -135,7 +143,14 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncateAll(db);
 
-  Object.assign(bank, { items: [], requests: [], webhooks: [], failure: undefined });
+  Object.assign(bank, {
+    items: [],
+    requests: [],
+    webhooks: [],
+    held: undefined,
+    webhookFailure: false,
+    failure: undefined,
+  });
   clock = new Date("2026-12-07T12:00:00Z");
   wakes = 0;
   alice = await registerClient(app, "alice@example.com");
@@ -589,6 +604,119 @@ describe("bank details", () => {
     await push({ ...movement("d3", "2026-12-08T11:00:00Z", -5_000), comment: "Подарунок" });
 
     expect(await stored()).toMatchObject([{ status: "posted", bankComment: "Подарунок" }]);
+  });
+});
+
+describe("webhook check", () => {
+  const check = async () => {
+    const [integration] = await db.select().from(monobankIntegrations);
+
+    return checkWebhook(
+      { db, client, cipher, publicBaseUrl: BASE_URL, logger: silent, now: () => clock },
+      integration!,
+    );
+  };
+
+  const later = (ms = WEBHOOK_CHECK_INTERVAL_MS + 1000) => {
+    clock = new Date(clock.getTime() + ms);
+  };
+
+  beforeEach(async () => {
+    await connect();
+  });
+
+  it("leaves a webhook alone when the bank holds ours", async () => {
+    expect(await check()).toBe("ok");
+    expect(bank.webhooks).toHaveLength(1);
+    expect((await alice.get("/integrations/monobank")).json()).toMatchObject({
+      webhook_state: "ok",
+    });
+  });
+
+  it("asks the bank at most every six hours", async () => {
+    expect(await check()).toBe("ok");
+
+    later(120_000);
+    expect(await check()).toBe("skipped");
+
+    later();
+    expect(await check()).toBe("ok");
+  });
+
+  it("registers a new webhook when the bank has none, and the old URL stops working", async () => {
+    const oldPath = webhookPath();
+
+    bank.held = undefined;
+
+    expect(await check()).toBe("repaired");
+    expect(bank.webhooks).toHaveLength(2);
+    expect(webhookPath()).not.toBe(oldPath);
+    expect((await app.inject({ method: "GET", url: oldPath })).statusCode).toBe(404);
+    expect((await app.inject({ method: "GET", url: webhookPath() })).statusCode).toBe(200);
+    expect((await alice.get("/integrations/monobank")).json()).toMatchObject({
+      webhook_registered: true,
+      webhook_state: "repaired",
+    });
+  });
+
+  it("also replaces a webhook that is not ours", async () => {
+    bank.held = "https://elsewhere.example.test/hook";
+
+    expect(await check()).toBe("repaired");
+  });
+
+  it("reports a webhook that could not be registered again, and tries again next time", async () => {
+    bank.held = undefined;
+    bank.webhookFailure = true;
+
+    expect(await check()).toBe("repair_failed");
+    expect((await alice.get("/integrations/monobank")).json()).toMatchObject({
+      webhook_registered: false,
+      webhook_state: "repair_failed",
+    });
+
+    bank.webhookFailure = false;
+    later();
+
+    expect(await check()).toBe("repaired");
+  });
+
+  it("retries soon after the bank could not be reached, keeping the last state", async () => {
+    expect(await check()).toBe("ok");
+    later();
+    const original = client.getClientInfo;
+
+    client.getClientInfo = async () => {
+      throw new MonobankError("unavailable", "down");
+    };
+
+    expect(await check()).toBe("failed");
+    client.getClientInfo = original;
+    later(WEBHOOK_CHECK_INTERVAL_MS / 6);
+
+    expect(await check()).toBe("ok");
+  });
+
+  it("marks the connection invalid when the bank refuses the token", async () => {
+    later();
+
+    const original = client.getClientInfo;
+
+    client.getClientInfo = async () => {
+      throw new MonobankError("invalid_token", "refused");
+    };
+
+    expect(await check()).toBe("failed");
+    client.getClientInfo = original;
+    expect((await db.select().from(monobankIntegrations))[0]?.status).toBe("invalid_token");
+  });
+
+  it("does nothing without a public URL", async () => {
+    const [integration] = await db.select().from(monobankIntegrations);
+
+    expect(
+      await checkWebhook({ db, client, cipher, logger: silent, now: () => clock }, integration!),
+    ).toBe("skipped");
   });
 });
 

@@ -34,6 +34,11 @@ const statusSchema = z.object({
   connected: z.boolean(),
   status: z.enum(["active", "invalid_token"]).nullable(),
   webhook_registered: z.boolean(),
+  webhook_state: z
+    .enum(["ok", "repaired", "repair_failed"])
+    .nullable()
+    .describe("What the last check of the webhook found; null before the first check"),
+  webhook_checked_at: z.iso.datetime().nullable(),
   accounts: z.array(accountSchema),
 });
 
@@ -100,6 +105,8 @@ export const monobankRoutes: FastifyPluginAsyncZod<{
             connected: false,
             status: null,
             webhook_registered: false,
+            webhook_state: null,
+            webhook_checked_at: null,
             accounts: [],
           },
   );
