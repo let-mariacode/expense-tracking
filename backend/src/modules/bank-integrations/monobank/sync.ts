@@ -15,7 +15,7 @@ import {
   type MonobankClient,
   type StatementItem,
 } from "./client.js";
-import { ingestStatementItems } from "./ingest-items.js";
+import { dropReplacedHolds, ingestStatementItems } from "./ingest-items.js";
 import type { TokenCipher } from "./token-cipher.js";
 
 /** How often an account is caught up without being asked. Webhooks can be missed. */
@@ -208,6 +208,8 @@ export async function runSyncStep(
 
     const imported = await db.transaction(async (tx) => {
       const count = await ingestStatementItems(tx, work.account, work.currency, items);
+
+      await dropReplacedHolds(tx, work.account, { from: range.from, to: range.to }, items);
 
       await tx
         .update(monobankAccounts)

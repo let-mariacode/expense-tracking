@@ -700,6 +700,7 @@
       "online_store": "Онлайн",
       "unclear": "Перевірте продавця"
     },
+    "pendingBadge": "В обробці",
     "splitBadge": "Розбито ×{{count}}"
   },
   "conversion": {

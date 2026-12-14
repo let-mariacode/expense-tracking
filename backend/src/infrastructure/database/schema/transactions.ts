@@ -20,6 +20,13 @@ import { wallets } from "./wallets.js";
 
 export const TRANSACTION_SOURCES = ["manual", "import", "monobank"] as const;
 
+/**
+ * "pending" is a blocked amount (a Monobank hold): it is already in the bank's
+ * balance, but the bank may still change its amount or replace it with another
+ * item. "posted" is final. Rows from every other source are posted.
+ */
+export const TRANSACTION_STATUSES = ["pending", "posted"] as const;
+
 export const CATEGORY_SOURCES = ["manual", "mcc", "merchant_rule", "llm"] as const;
 
 /**
@@ -59,6 +66,7 @@ export const transactions = pgTable(
     source: text("source", { enum: TRANSACTION_SOURCES }).notNull(),
     /** Import or sync batch that created the row (Phases 4 and 5). */
     batchId: uuid("batch_id"),
+    status: text("status", { enum: TRANSACTION_STATUSES }).notNull().default("posted"),
     amount: money("amount").notNull(),
     currency: char("currency", { length: 3 }).notNull(),
     settlementAmount: money("settlement_amount").notNull(),
@@ -158,6 +166,11 @@ export const transactions = pgTable(
       "transactions_transfer_not_self",
       sql`${t.transferTransactionId} IS NULL OR ${t.transferTransactionId} <> ${t.id}`,
     ),
+    check("transactions_status_valid", sql`${t.status} IN ('pending', 'posted')`),
+    // Pending rows of a wallet, for reconciling holds after a sync.
+    index("transactions_wallet_pending_idx")
+      .on(t.walletId, t.occurredAt)
+      .where(sql`${t.status} = 'pending' AND ${t.deletedAt} IS NULL`),
     check("transactions_source_valid", sql`${t.source} IN ('manual', 'import', 'monobank')`),
     check(
       "transactions_category_source_valid",

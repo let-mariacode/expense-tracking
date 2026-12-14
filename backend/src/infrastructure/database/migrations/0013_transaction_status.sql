@@ -1,0 +1,3 @@
+ALTER TABLE "transactions" ADD COLUMN "status" text DEFAULT 'posted' NOT NULL;--> statement-breakpoint
+CREATE INDEX "transactions_wallet_pending_idx" ON "transactions" USING btree ("wallet_id","occurred_at") WHERE "transactions"."status" = 'pending' AND "transactions"."deleted_at" IS NULL;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_status_valid" CHECK ("transactions"."status" IN ('pending', 'posted'));

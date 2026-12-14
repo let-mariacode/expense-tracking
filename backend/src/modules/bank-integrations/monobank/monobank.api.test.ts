@@ -442,6 +442,79 @@ describe("webhook", () => {
   });
 });
 
+describe("holds", () => {
+  const hold = (id: string, iso: string, amount: number): StatementItem => ({
+    ...movement(id, iso, amount),
+    hold: true,
+  });
+
+  beforeEach(async () => {
+    await connect();
+    clock = new Date("2026-12-08T12:00:00Z");
+  });
+
+  it("stores a hold as pending and counts it in the balance", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    expect(await stored()).toMatchObject([{ status: "pending" }]);
+    expect((await wallet()).balance).toBe("9950.00");
+
+    const [listed] = (await alice.get("/transactions")).json().transactions;
+
+    expect(listed.status).toBe("pending");
+  });
+
+  it("posts the same item with its final amount and keeps the user's category", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+    await db.update(transactions).set({ categoryOverridden: true });
+
+    await push(movement("h1", "2026-12-08T11:00:00Z", -5_400));
+
+    expect(await stored()).toMatchObject([
+      { status: "posted", settlementAmount: "-54.00", categoryOverridden: true },
+    ]);
+    expect((await wallet()).balance).toBe("9946.00");
+    expect(await db.select().from(monobankRawItems)).toHaveLength(1);
+  });
+
+  it("does not change a posted movement when the bank repeats it with another amount", async () => {
+    await push(movement("p1", "2026-12-08T11:00:00Z", -5_000));
+    await push(movement("p1", "2026-12-08T11:00:00Z", -9_000));
+
+    expect(await stored()).toMatchObject([{ status: "posted", settlementAmount: "-50.00" }]);
+  });
+
+  it("drops a hold the bank replaced with an item of another id", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    clock = new Date("2026-12-08T13:00:00Z");
+    bank.items = [movement("final", "2026-12-08T11:05:00Z", -5_400)];
+    await sync();
+
+    expect((await stored()).map((t) => [t.providerTransactionId, t.status])).toEqual([
+      ["final", "posted"],
+    ]);
+    expect((await wallet()).balance).toBe("9946.00");
+  });
+
+  it("keeps a hold the bank still lists, and one outside the synchronized window", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    clock = new Date("2026-12-08T13:00:00Z");
+    bank.items = [hold("h1", "2026-12-08T11:00:00Z", -5_000)];
+    await sync();
+
+    expect(await stored()).toMatchObject([{ providerTransactionId: "h1", status: "pending" }]);
+
+    bank.items = [];
+    clock = new Date("2026-12-20T13:00:00Z");
+    await db.update(monobankAccounts).set({ syncedTo: new Date("2026-12-19T00:00:00Z") });
+    await sync();
+
+    expect(await stored()).toHaveLength(1);
+  });
+});
+
 describe("webhook logging", () => {
   it("never writes the secret to the log", async () => {
     const lines: string[] = [];

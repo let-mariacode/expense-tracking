@@ -700,6 +700,7 @@
       "online_store": "Online",
       "unclear": "Check merchant"
     },
+    "pendingBadge": "Pending",
     "splitBadge": "Split ×{{count}}"
   },
   "conversion": {

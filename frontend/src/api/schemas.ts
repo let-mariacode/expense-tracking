@@ -159,6 +159,7 @@ export const transactionSchema = z.object({
   merchant_key: z.string().nullable().default(null),
   /** Why the purchase deserves a second look: an online store or an unclear merchant. */
   merchant_flag: z.enum(["online_store", "unclear"]).nullable().default(null),
+  status: z.enum(["pending", "posted"]).default("posted"),
   /** The parts of a divided purchase; empty when it is not divided. */
   splits: z.array(splitPartSchema).default([]),
   /** The other side of an internal transfer between the user's wallets. */

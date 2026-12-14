@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CATEGORY_SOURCES,
   TRANSACTION_SOURCES,
+  TRANSACTION_STATUSES,
   type TransactionRow,
   type TransactionSplitRow,
 } from "../../infrastructure/database/schema/index.js";
@@ -100,6 +101,9 @@ export const transactionResponseSchema = z.object({
   description: z.string(),
   merchant_name: z.string().nullable(),
   mcc: z.string().nullable(),
+  status: z
+    .enum(TRANSACTION_STATUSES)
+    .describe("pending: a blocked amount the bank may still change; posted: final"),
   merchant_key: z
     .string()
     .nullable()
@@ -161,6 +165,7 @@ export function toTransactionResponse(
     description: row.description,
     merchant_name: row.merchantName,
     mcc: row.mcc,
+    status: row.status,
     merchant_key: row.merchantKey,
     merchant_flag: row.merchantFlag === "none" ? null : row.merchantFlag,
     category_id: row.categoryId,

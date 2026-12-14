@@ -21,6 +21,8 @@ export interface IngestItem {
   fingerprint: string;
   /** Four-digit merchant category code, when the source has one. */
   mcc?: string | undefined;
+  /** A blocked amount that may still change (a bank hold). Defaults to posted. */
+  pending?: boolean | undefined;
 }
 
 /** Rows per INSERT: well under PostgreSQL's limit on bound parameters. */
@@ -59,11 +61,12 @@ export async function ingestTransactions(
     const rows = await db
       .insert(transactions)
       .values(
-        chunk.map(({ transaction, fingerprint, mcc }) => ({
+        chunk.map(({ transaction, fingerprint, mcc, pending }) => ({
           userId: target.userId,
           walletId: target.walletId,
           source: target.source ?? ("import" as const),
           batchId: target.batchId,
+          status: pending ? ("pending" as const) : ("posted" as const),
           occurredAt: transaction.occurredAt,
           amount: transaction.amount,
           currency: transaction.currency,
