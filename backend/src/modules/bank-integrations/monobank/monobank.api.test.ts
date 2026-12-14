@@ -557,6 +557,25 @@ describe("bank details", () => {
     expect(JSON.stringify(listed)).not.toContain("UA89899998");
   });
 
+  it("hints that a transfer-coded movement may be a transfer between wallets", async () => {
+    await push({ ...movement("t1", "2026-12-08T11:00:00Z", -50_000), mcc: 4829 });
+    await push({ ...movement("t2", "2026-12-08T11:01:00Z", -5_000), originalMcc: 6011 });
+    await push(movement("t3", "2026-12-08T11:02:00Z", -5_000));
+
+    const hints = (await alice.get("/transactions"))
+      .json()
+      .transactions.map((t: { description: string; transfer_hint: boolean }) => [
+        t.description,
+        t.transfer_hint,
+      ]);
+
+    expect(hints).toEqual([
+      ["Movement t3", false],
+      ["Movement t2", true],
+      ["Movement t1", true],
+    ]);
+  });
+
   it("stores nothing extra for a plain card purchase", async () => {
     await push(movement("d2", "2026-12-08T11:00:00Z", -5_000));
 

@@ -59,9 +59,14 @@ export function TransferPicker(props: {
     },
   });
 
-  const options = (candidates.data?.transactions ?? []).filter(
-    (candidate) => candidate.wallet_id !== transaction.wallet_id,
-  );
+  const sameAmount = (candidate: Transaction) =>
+    candidate.settlement_currency === transaction.settlement_currency &&
+    candidate.settlement_amount.replace("-", "") === transaction.settlement_amount.replace("-", "");
+
+  // The same amount in the same currency is the likeliest other side: list it first.
+  const options = (candidates.data?.transactions ?? [])
+    .filter((candidate) => candidate.wallet_id !== transaction.wallet_id)
+    .toSorted((a, b) => Number(sameAmount(b)) - Number(sameAmount(a)));
 
   const describe = (candidate: Transaction) => {
     const wallet = props.wallets.find((item) => item.id === candidate.wallet_id);

@@ -72,6 +72,15 @@ export const MCC_CATEGORIES: Record<string, MccRange[]> = {
   fees_taxes: [9211, 9222, 9311, 9399],
 };
 
+/**
+ * Codes of money moving rather than being spent: transfers, top-ups, cash and
+ * quasi-cash. They carry no category (see above), but they often are the one
+ * side of a movement between the user's own wallets.
+ */
+export const TRANSFER_MCC: ReadonlySet<number> = new Set([
+  4829, 6010, 6011, 6012, 6051, 6536, 6537, 6538, 6540,
+]);
+
 /** The system category of an expense with this code, if the code says enough. */
 export function categoryOfMcc(mcc: string | null): string | undefined {
   if (!mcc) return undefined;

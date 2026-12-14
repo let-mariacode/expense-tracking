@@ -613,6 +613,7 @@
       "badge": "Transfer",
       "mark": "Mark as transfer",
       "unmark": "Not a transfer",
+      "hintBadge": "Possible transfer",
       "pickTitle": "Mark as a transfer between your wallets",
       "pickIn": "Choose the matching money-in transaction in another wallet, within {{days}} days of this one.",
       "pickOut": "Choose the matching money-out transaction in another wallet, within {{days}} days of this one.",

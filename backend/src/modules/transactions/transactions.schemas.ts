@@ -1,3 +1,4 @@
+import { looksLikeTransfer } from "./transfer-hint.js";
 import { z } from "zod";
 import {
   CATEGORY_SOURCES,
@@ -104,6 +105,11 @@ export const transactionResponseSchema = z.object({
   status: z
     .enum(TRANSACTION_STATUSES)
     .describe("pending: a blocked amount the bank may still change; posted: final"),
+  transfer_hint: z
+    .boolean()
+    .describe(
+      "True when the code of the operation says money was moved (transfer, top-up, cash) and it is not linked yet: it may be a transfer between the user's own wallets",
+    ),
   original_mcc: z.string().nullable().describe("The code the bank first used, when it differs"),
   counterparty_name: z.string().nullable().describe("Who got the money, as the bank names them"),
   counterparty_tax_id: z.string().nullable(),
@@ -172,6 +178,7 @@ export function toTransactionResponse(
     merchant_name: row.merchantName,
     mcc: row.mcc,
     status: row.status,
+    transfer_hint: looksLikeTransfer(row),
     original_mcc: row.originalMcc,
     counterparty_name: row.counterpartyName,
     counterparty_tax_id: row.counterpartyTaxId,

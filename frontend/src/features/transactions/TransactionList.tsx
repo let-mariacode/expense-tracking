@@ -35,9 +35,9 @@ function dayLabel(
 /** Small pills next to a title: why the purchase deserves a look, and that it is divided. */
 export function TransactionBadges(props: { transaction: Transaction }) {
   const { t } = useTranslation();
-  const { merchant_flag: flag, splits, status } = props.transaction;
+  const { merchant_flag: flag, splits, status, transfer_hint: transferHint } = props.transaction;
 
-  if (flag === null && splits.length === 0 && status === "posted") return null;
+  if (flag === null && splits.length === 0 && status === "posted" && !transferHint) return null;
 
   const pill = "shrink-0 rounded-pill px-2 py-0.5 text-11 font-bold";
 
@@ -46,6 +46,12 @@ export function TransactionBadges(props: { transaction: Transaction }) {
       {status === "pending" ? (
         <span className={cn(pill, "border border-border text-chip-foreground")}>
           {t("transactions.pendingBadge")}
+        </span>
+      ) : null}
+
+      {transferHint ? (
+        <span className={cn(pill, "bg-accent-from/10 text-accent-text")}>
+          {t("transactions.transfer.hintBadge")}
         </span>
       ) : null}
 
