@@ -87,6 +87,21 @@ describe("Monobank provider", () => {
     expect(rates[0]?.effectiveAt.toISOString()).toBe(new Date(date * 1000).toISOString());
   });
 
+  it("prefers buy/sell over the cross rate and falls back to the cross rate for one-sided pairs", async () => {
+    const fetch = json([
+      { currencyCodeA: 840, currencyCodeB: 980, date, rateBuy: 41, rateSell: 42, rateCross: 99 },
+      { currencyCodeA: 978, currencyCodeB: 980, date, rateBuy: 45, rateCross: 46 },
+      { currencyCodeA: 826, currencyCodeB: 980, date, rateSell: 53 },
+    ]);
+
+    const rates = await createMonobankProvider({ fetch }).fetchCurrentRates();
+
+    expect(rates.map((r) => [r.currency, r.rate])).toEqual([
+      ["USD", "41.5"],
+      ["EUR", "46"],
+    ]);
+  });
+
   it("treats 429 and malformed answers as provider errors", async () => {
     await expect(
       createMonobankProvider({
