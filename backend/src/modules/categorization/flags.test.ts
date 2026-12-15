@@ -11,16 +11,30 @@ const input = (patch: Partial<FlagInput>): FlagInput => ({
 });
 
 describe("merchantFlag", () => {
-  it.each(["5964", "5965", "5966", "5967", "5968", "5969", "5815", "5816", "5817", "5818"])(
-    "marks MCC %s as an online store",
+  it.each([
+    "5961",
+    "5962",
+    "5964",
+    "5965",
+    "5966",
+    "5967",
+    "5968",
+    "5969",
+    "5815",
+    "5816",
+    "5817",
+    "5818",
+    "5262",
+  ])("marks MCC %s as an online store", (mcc) => {
+    expect(merchantFlag(input({ mcc }))).toBe("online_store");
+  });
+
+  it.each(["5960", "5963", "5970", "5814", "5819", "5411", "5263", "5299"])(
+    "does not mark MCC %s",
     (mcc) => {
-      expect(merchantFlag(input({ mcc }))).toBe("online_store");
+      expect(merchantFlag(input({ mcc }))).toBe("none");
     },
   );
-
-  it.each(["5963", "5970", "5814", "5819", "5411"])("does not mark MCC %s", (mcc) => {
-    expect(merchantFlag(input({ mcc }))).toBe("none");
-  });
 
   it.each([
     "rozetka",

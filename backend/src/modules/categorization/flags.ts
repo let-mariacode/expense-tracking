@@ -3,8 +3,14 @@ import { Decimal } from "../../shared/money/decimal.js";
 
 export type MerchantFlag = NonNullable<TransactionRow["merchantFlag"]>;
 
-/** MCC codes of online and remote sellers (Q23): 5964-5969 direct marketing, 5815-5818 digital goods. */
-const ONLINE_MCC = /^(596[4-9]|581[5-8])$/;
+/**
+ * MCC codes of online and remote sellers: 5961-5962 and 5964-5969 direct
+ * marketing (mail order, travel by phone, catalogues, telemarketing; Q23 had
+ * 5964-5969, 5961 and 5962 were added in the review of 2026-12-15), 5815-5818
+ * digital goods, 5262 marketplaces. 5960 (insurance sold by direct marketing)
+ * is left out: it is not a purchase in a shop.
+ */
+const ONLINE_MCC = /^(5961|5962|596[4-9]|581[5-8]|5262)$/;
 
 /** Marketplaces and web shops recognised by name (Q23). Matched as whole words of the merchant key. */
 export const ONLINE_MERCHANTS = [
