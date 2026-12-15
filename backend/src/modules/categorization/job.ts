@@ -1,3 +1,4 @@
+import { mccInfo } from "./mcc-reference.js";
 import { and, asc, eq, isNotNull, isNull, ne, notExists, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import { z } from "zod";
@@ -28,6 +29,13 @@ export const categorizeSchedule: RecurringJob = {
   data: {},
   repeat: { every: 60_000 },
 };
+
+/** "Grocery, Retail Outlet Services": what a code means, for the model. */
+function describeMcc(mcc: string | null): string | null {
+  const info = mccInfo(mcc);
+
+  return info ? `${info.nameEn}, ${info.groupNameEn}` : null;
+}
 
 /** Uncategorized merchants the model has not answered about yet. */
 function unanswered(db: Database) {
@@ -115,6 +123,7 @@ export async function runCategorization(
         answer = await classifier.classify({
           merchant: key,
           mcc,
+          mccDescription: describeMcc(mcc),
           direction: kind,
           categorySlugs: options.map((category) => category.slug as string),
         });

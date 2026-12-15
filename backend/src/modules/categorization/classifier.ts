@@ -5,6 +5,8 @@ import type { CategoryKind } from "./apply.js";
 export interface ClassificationRequest {
   merchant: string;
   mcc: string | null;
+  /** What the code means in English ("Grocery, Retail Outlet Services"); null without a code or for an unlisted one. */
+  mccDescription?: string | null | undefined;
   direction: CategoryKind;
   categorySlugs: string[];
 }

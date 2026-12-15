@@ -135,6 +135,33 @@ describe("model answers", () => {
     });
   });
 
+  it("tells Gemini what the MCC means, and says nothing extra without one", async () => {
+    const text = '{"category_slug":"shopping","merchant_name":null}';
+    const send = vi.fn<typeof fetch>(async () =>
+      Response.json({ candidates: [{ content: { parts: [{ text }] } }] }),
+    );
+
+    const gemini = createGeminiClassifier({ apiKey: "test-key", fetch: send });
+
+    await gemini.classify({
+      ...request,
+      mcc: "5732",
+      mccDescription: "Household appliance, Miscellaneous Stores",
+    });
+
+    const [, init] = send.mock.calls[0] ?? [];
+    const body = JSON.parse(String(init?.body));
+
+    expect(JSON.parse(body.contents[0].parts[0].text)).toEqual({
+      merchant: "aroma kava",
+      mcc: "5732",
+      mcc_description: "Household appliance, Miscellaneous Stores",
+      direction: "expense",
+      allowed_category_slugs: SLUGS,
+    });
+    expect(body.systemInstruction.parts[0].text).toContain("mcc_description");
+  });
+
   it("reports an HTTP error as unavailable", async () => {
     const gemini = createGeminiClassifier({
       apiKey: "test-key",

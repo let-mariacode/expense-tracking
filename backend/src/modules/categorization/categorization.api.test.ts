@@ -8,6 +8,8 @@ import {
   type CategoryClassifier,
   type ClassificationRequest,
 } from "./classifier.js";
+import { eq } from "drizzle-orm";
+import { transactions } from "../../infrastructure/database/schema/index.js";
 import { runCategorization } from "./job.js";
 
 let db: Database;
@@ -87,6 +89,17 @@ const choose = (id: string, slug: string) =>
   user.patch(`/transactions/${id}`, { category_id: categoryIds.get(slug) });
 
 describe("automatic categorization", () => {
+  it("sends the model what the MCC means, not only the code", async () => {
+    const row = await add("Mystery Shop 12");
+
+    await db.update(transactions).set({ mcc: "5732" }).where(eq(transactions.id, row.id));
+    await runCategorization(db, classifier, silent);
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ mcc: "5732" });
+    expect(asked[0]?.mccDescription).toMatch(/Miscellaneous Stores/);
+  });
+
   it("asks the model once per merchant and marks the source", async () => {
     const first = await add("Aroma Kava #101");
     const second = await add("Aroma Kava #202");
