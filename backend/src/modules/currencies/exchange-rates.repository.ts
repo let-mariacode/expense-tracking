@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
 import { exchangeRates, type ExchangeRateRow } from "../../infrastructure/database/schema/index.js";
 import type { ProviderRate } from "./rates.types.js";
@@ -52,6 +52,46 @@ export function createExchangeRatesRepository(db: Database) {
             inArray(exchangeRates.currency, [...currencies]),
           ),
         );
+    },
+
+    /**
+     * For each currency, the stored rate of the nearest other day: the closest
+     * earlier one, or the closest later one when nothing earlier is stored.
+     */
+    async neighbours(
+      date: string,
+      currencies: readonly string[],
+    ): Promise<Map<string, { rate: string; date: string }>> {
+      const found = new Map<string, { rate: string; date: string }>();
+
+      if (currencies.length === 0) return found;
+
+      const query = (side: "before" | "after") =>
+        db
+          .selectDistinctOn([exchangeRates.currency], {
+            currency: exchangeRates.currency,
+            rate: exchangeRates.rate,
+            date: exchangeRates.rateDate,
+          })
+          .from(exchangeRates)
+          .where(
+            and(
+              eq(exchangeRates.provider, "nbu"),
+              inArray(exchangeRates.currency, [...currencies]),
+              side === "before"
+                ? lt(exchangeRates.rateDate, date)
+                : gt(exchangeRates.rateDate, date),
+            ),
+          )
+          .orderBy(
+            exchangeRates.currency,
+            side === "before" ? desc(exchangeRates.rateDate) : exchangeRates.rateDate,
+          );
+
+      for (const row of await query("after")) found.set(row.currency, row);
+      for (const row of await query("before")) found.set(row.currency, row);
+
+      return found;
     },
 
     /**

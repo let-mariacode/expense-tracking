@@ -128,6 +128,36 @@ const tx = (id: string, iso: string, amount: string, currency: string) => ({
   currency,
 });
 
+describe("sharp rate moves", () => {
+  it("stores the rate and logs a warning when it jumps against a stored day", async () => {
+    const warnings: { fields: Record<string, unknown>; message: string }[] = [];
+    const nbu = fakeNbu({
+      "2026-11-29": [rate("USD", "41", "2026-11-29")],
+      "2026-11-30": [rate("USD", "60", "2026-11-30")],
+    });
+
+    const service = createRatesService({
+      db,
+      historical: nbu.provider,
+      current: fakeMonobank().provider,
+      cache: createRateCache(memoryRateStore().store, logger),
+      logger: { warn: (fields, message) => warnings.push({ fields: fields as never, message }) },
+    });
+
+    await service.ensureDay("2026-11-29");
+    await service.ensureDay("2026-11-30");
+
+    expect(warnings).toMatchObject([
+      { message: "NBU rate moved sharply against a stored day", fields: { date: "2026-11-30" } },
+    ]);
+
+    // Refusing a true rate would leave the day without one: it is stored.
+    const stored = await service.getHistorical("2026-11-30", ["USD"]);
+
+    expect(stored.get("USD")).toMatchObject({ ok: true, value: { rate: "60" } });
+  });
+});
+
 describe("conversion at transaction dates", () => {
   it("converts across currencies through UAH with both legs from the transaction's day", async () => {
     const { service } = setup({

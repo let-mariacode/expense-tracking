@@ -5,6 +5,7 @@ import { isSupportedCurrency } from "../../shared/money/currencies.js";
 import type { RateCache } from "./rate-cache.js";
 import { convertAmount, MissingRateError } from "./conversion.js";
 import { createExchangeRatesRepository, kyivDate } from "./exchange-rates.repository.js";
+import { findRateJumps } from "./rate-sanity.js";
 import { NUMERIC_TO_ALPHA } from "./providers/iso-numeric.js";
 import {
   PIVOT_CURRENCY,
@@ -173,6 +174,22 @@ export function createRatesService(deps: RatesServiceDeps) {
 
     return once(`nbu:${date}`, async () => {
       const rates = await historical.fetchRates(date);
+
+      try {
+        const jumps = findRateJumps(
+          rates,
+          await repo.neighbours(
+            date,
+            rates.map((item) => item.currency),
+          ),
+        );
+
+        if (jumps.length > 0) {
+          logger.warn({ date, jumps }, "NBU rate moved sharply against a stored day");
+        }
+      } catch (err) {
+        logger.warn({ date, err: { message: (err as Error).message } }, "NBU rate check failed");
+      }
 
       await repo.insertDay(date, rates);
 
