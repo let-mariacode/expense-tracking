@@ -40,6 +40,53 @@ describe("categoryOfMcc", () => {
     expect(categoryOfMcc(null)).toBeUndefined();
   });
 
+  it("falls back to the group of the MCC dataset for codes the table does not list", () => {
+    // Airlines 3300-3302 are outside the table's airline range; 5561 is a car dealer; 7833 a cinema.
+    expect(categoryOfMcc("3301")).toBe("travel");
+    expect(categoryOfMcc("5561")).toBe("transport");
+    expect(categoryOfMcc("7833")).toBe("entertainment");
+    expect(categoryOfMcc("7801")).toBe("entertainment");
+  });
+
+  it("lets the table win over the group, and never uses mixed groups", () => {
+    // 7512 is car rental (CR) and in the table as travel; 4411 is in the table, not in a travel group.
+    expect(categoryOfMcc("7512")).toBe("travel");
+    expect(categoryOfMcc("4411")).toBe("travel");
+
+    // Retail (5299), service providers (6022), business services (7389): listed one by one or not at all.
+    expect(categoryOfMcc("5299")).toBeUndefined();
+    expect(categoryOfMcc("6022")).toBeUndefined();
+    expect(categoryOfMcc("7389")).toBeUndefined();
+  });
+
+  it("never categorizes transfers, catch-alls or the dataset's misfiled securities code", () => {
+    for (const code of [
+      "4829",
+      "6010",
+      "6011",
+      "6051",
+      "6236",
+      "6538",
+      "5999",
+      "7299",
+      "7399",
+      "8999",
+    ]) {
+      expect(categoryOfMcc(code)).toBeUndefined();
+    }
+  });
+
+  it("maps the codes added to the table in the review of 2026-12-15", () => {
+    expect(categoryOfMcc("4815")).toBe("communication");
+    expect(categoryOfMcc("7511")).toBe("transport");
+    expect(categoryOfMcc("7524")).toBe("transport");
+    expect(categoryOfMcc("7280")).toBe("health");
+    expect(categoryOfMcc("8044")).toBe("health");
+    expect(categoryOfMcc("7211")).toBe("personal_care");
+    expect(categoryOfMcc("5964")).toBe("shopping");
+    expect(categoryOfMcc("9411")).toBe("fees_taxes");
+  });
+
   it("puts no code in two categories", () => {
     const codes = Object.values(MCC_CATEGORIES)
       .flat()
