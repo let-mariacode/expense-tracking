@@ -160,6 +160,18 @@ export const transactionSchema = z.object({
   /** Why the purchase deserves a second look: an online store or an unclear merchant. */
   merchant_flag: z.enum(["online_store", "unclear"]).nullable().default(null),
   status: z.enum(["pending", "posted"]).default("posted"),
+  /** The merchant category code and what it means (names in both languages). */
+  mcc: z.string().nullable().default(null),
+  mcc_info: z
+    .object({
+      group: z.string(),
+      group_name_uk: z.string(),
+      group_name_en: z.string(),
+      name_uk: z.string(),
+      name_en: z.string(),
+    })
+    .nullable()
+    .default(null),
   /** The operation code says money was moved: it may be a transfer between own wallets. */
   transfer_hint: z.boolean().default(false),
   /** What the bank says beyond the amount (Monobank). */

@@ -662,6 +662,7 @@
       "wallet": "Гаманець",
       "source": "Джерело",
       "note": "Нотатка",
+      "mcc": "MCC",
       "counterparty": "Отримувач",
       "bankComment": "Коментар у банку",
       "cashback": "Кешбек",

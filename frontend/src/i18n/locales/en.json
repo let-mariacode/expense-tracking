@@ -662,6 +662,7 @@
       "wallet": "Wallet",
       "source": "Source",
       "note": "Note",
+      "mcc": "MCC",
       "counterparty": "Counterparty",
       "bankComment": "Bank comment",
       "cashback": "Cashback",

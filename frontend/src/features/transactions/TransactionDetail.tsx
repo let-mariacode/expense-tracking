@@ -107,6 +107,17 @@ export function TransactionDetail(props: {
           value={t(`transactions.sources.${transaction.source}`)}
         />
 
+        {transaction.mcc ? (
+          <Row
+            label={t("transactions.detail.mcc")}
+            value={
+              transaction.mcc_info
+                ? `${transaction.mcc} · ${i18n.language.startsWith("uk") ? transaction.mcc_info.name_uk : transaction.mcc_info.name_en}`
+                : transaction.mcc
+            }
+          />
+        ) : null}
+
         {transaction.counterparty_name ? (
           <Row
             label={t("transactions.detail.counterparty")}

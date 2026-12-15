@@ -1,4 +1,19 @@
+import { mccInfo } from "../categorization/mcc-reference.js";
 import { looksLikeTransfer } from "./transfer-hint.js";
+
+function toMccInfo(code: string | null) {
+  const info = mccInfo(code);
+
+  return info
+    ? {
+        group: info.group,
+        group_name_uk: info.groupNameUk,
+        group_name_en: info.groupNameEn,
+        name_uk: info.nameUk,
+        name_en: info.nameEn,
+      }
+    : null;
+}
 import { z } from "zod";
 import {
   CATEGORY_SOURCES,
@@ -105,6 +120,16 @@ export const transactionResponseSchema = z.object({
   status: z
     .enum(TRANSACTION_STATUSES)
     .describe("pending: a blocked amount the bank may still change; posted: final"),
+  mcc_info: z
+    .object({
+      group: z.string().describe("Group code of the MCC dataset, e.g. ROS or TS"),
+      group_name_uk: z.string(),
+      group_name_en: z.string(),
+      name_uk: z.string(),
+      name_en: z.string(),
+    })
+    .nullable()
+    .describe("What the merchant category code means; null without a code or for an unlisted one"),
   transfer_hint: z
     .boolean()
     .describe(
@@ -178,6 +203,7 @@ export function toTransactionResponse(
     merchant_name: row.merchantName,
     mcc: row.mcc,
     status: row.status,
+    mcc_info: toMccInfo(row.mcc),
     transfer_hint: looksLikeTransfer(row),
     original_mcc: row.originalMcc,
     counterparty_name: row.counterpartyName,

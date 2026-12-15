@@ -569,6 +569,7 @@ describe("bank details", () => {
       commission_amount: null,
       original_mcc: "7997",
     });
+    expect(listed.mcc_info).toMatchObject({ group: "ROS", name_uk: "Продукти" });
     expect(JSON.stringify(listed)).not.toContain("UA89899998");
   });
 
