@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { Logger } from "pino";
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
@@ -119,7 +119,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
           .from(monobankAccounts)
           .innerJoin(wallets, eq(wallets.id, monobankAccounts.walletId))
           .where(eq(monobankAccounts.userId, userId))
-          .orderBy(asc(wallets.createdAt), asc(wallets.id))
+          .orderBy(desc(wallets.kind), asc(wallets.createdAt), asc(wallets.id))
       : [];
 
     return {
@@ -132,6 +132,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       accounts: accounts.map(({ account, wallet }) => ({
         wallet_id: wallet.id,
         wallet_name: wallet.name,
+        kind: wallet.kind,
         currency: wallet.currency,
         masked_pan: account.maskedPan,
         bank_balance: serializeMoney(new Decimal(account.bankBalance), wallet.currency),
@@ -182,7 +183,22 @@ export function createMonobankService(deps: MonobankServiceDeps) {
           .values({ userId, ...credentials, nextStatementAt: at })
           .onConflictDoUpdate({ target: monobankIntegrations.userId, set: credentials });
 
-        for (const account of info.accounts) {
+        // A jar is read like an account; it only differs in the wallet it gets.
+        const entries = [
+          ...info.accounts.map((account) => ({ ...account, jarTitle: undefined })),
+          ...info.jars.map((jar) => ({
+            id: jar.id,
+            type: "jar",
+            currencyCode: jar.currencyCode,
+            balance: jar.balance,
+            creditLimit: 0,
+            maskedPan: [] as string[],
+            jarTitle: jar.title.trim(),
+          })),
+        ];
+
+        for (const account of entries) {
+          const isJar = account.jarTitle !== undefined;
           const currency = currencyOf(account.currencyCode);
           const maskedPan = account.maskedPan[0] ?? null;
 
@@ -217,12 +233,18 @@ export function createMonobankService(deps: MonobankServiceDeps) {
 
           const suffix = maskedPan ? ` *${maskedPan.slice(-4)}` : "";
 
+          const name = isJar
+            ? `Monobank jar${account.jarTitle ? ` ${account.jarTitle.slice(0, 60)}` : ""}`
+            : `Monobank ${account.type}${suffix}`;
+
           const [wallet] = await tx
             .insert(wallets)
             .values({
               userId,
-              name: `Monobank ${account.type}${suffix}`,
-              type: "bank_card",
+              name,
+              // A jar is not a card; it is an account of the bank inside the app.
+              type: isJar ? "ewallet" : "bank_card",
+              kind: isJar ? "jar" : "regular",
               currency,
               // Own money: the bank's balance includes the credit limit.
               initialBalance: new Decimal(balance.bankBalance).sub(balance.creditLimit).toFixed(),

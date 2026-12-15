@@ -216,7 +216,8 @@
     },
     "sources": {
       "manual": "Вручну",
-      "monobank": "Monobank"
+      "monobank": "Monobank",
+      "monobankJar": "Банка Monobank"
     },
     "sync": {
       "manual": "Редагується вручну",

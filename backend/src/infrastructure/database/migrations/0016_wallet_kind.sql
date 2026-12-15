@@ -1,0 +1,2 @@
+ALTER TABLE "wallets" ADD COLUMN "kind" text DEFAULT 'regular' NOT NULL;--> statement-breakpoint
+ALTER TABLE "wallets" ADD CONSTRAINT "wallets_kind_valid" CHECK ("wallets"."kind" IN ('regular', 'jar'));

@@ -31,6 +31,14 @@ export const FAKE_ACCOUNTS: readonly MonobankAccount[] = [
   },
 ];
 
+/** A fake savings jar: its statement is read by its id, like an account's. */
+export const FAKE_JAR = {
+  id: "fake-jar-trip",
+  title: "Відпустка",
+  currencyCode: 980,
+  balance: 1_500_000,
+} as const;
+
 const DAY_SECONDS = 24 * 60 * 60;
 
 /** One movement per step, cycled in order. The last one is a EUR purchase. */
@@ -42,6 +50,13 @@ const PATTERN = [
   { description: "Booking.com", mcc: 7011, amount: -214_000, operation: [-4_500, 978] as const },
 ];
 
+/** What moves a jar: top-ups from the card, now and then a small interest. */
+const JAR_PATTERN = [
+  { description: "З чорної картки", amount: 300_000 },
+  { description: "З чорної картки", amount: 200_000 },
+  { description: "Відсотки на залишок", amount: 1_850 },
+];
+
 /** Movements every 3 days, generated from their time alone: every process sees the same ones. */
 function movements(account: MonobankAccount, from: Date, to: Date): StatementItem[] {
   const step = 3 * DAY_SECONDS;
@@ -51,7 +66,8 @@ function movements(account: MonobankAccount, from: Date, to: Date): StatementIte
   const items: StatementItem[] = [];
 
   for (let index = last; index >= first && items.length < STATEMENT_PAGE_SIZE; index--) {
-    const { operation, ...entry } = PATTERN[index % PATTERN.length] as (typeof PATTERN)[number];
+    const pattern = account.type === "jar" ? JAR_PATTERN : PATTERN;
+    const { operation, ...entry } = pattern[index % pattern.length] as (typeof PATTERN)[number];
     const time = opened + index * step;
 
     items.push({
@@ -79,13 +95,16 @@ export function createFakeMonobankClient(): MonobankClient {
     async getClientInfo(token) {
       check(token);
 
-      return { clientId: "fake-client", accounts: [...FAKE_ACCOUNTS] };
+      return { clientId: "fake-client", accounts: [...FAKE_ACCOUNTS], jars: [FAKE_JAR] };
     },
 
     async getStatement(token, { accountId, from, to }) {
       check(token);
 
-      const account = FAKE_ACCOUNTS.find((candidate) => candidate.id === accountId);
+      const jar = accountId === FAKE_JAR.id ? { ...FAKE_JAR, type: "jar" } : undefined;
+      const account = jar
+        ? { ...jar, creditLimit: 0, maskedPan: [] as string[] }
+        : FAKE_ACCOUNTS.find((candidate) => candidate.id === accountId);
 
       return account ? movements(account, from, to) : [];
     },

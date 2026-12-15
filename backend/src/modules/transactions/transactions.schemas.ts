@@ -189,6 +189,8 @@ export function toSplitPartResponse(part: TransactionSplitRow, currency: string)
 export function toTransactionResponse(
   row: TransactionRow,
   splits: readonly TransactionSplitRow[] = [],
+  /** Whether the row belongs to a savings jar wallet: every unlinked movement of one is a transfer hint. */
+  inJar = false,
 ): TransactionResponse {
   return {
     id: row.id,
@@ -204,7 +206,7 @@ export function toTransactionResponse(
     mcc: row.mcc,
     status: row.status,
     mcc_info: toMccInfo(row.mcc),
-    transfer_hint: looksLikeTransfer(row),
+    transfer_hint: looksLikeTransfer(row, inJar),
     original_mcc: row.originalMcc,
     counterparty_name: row.counterpartyName,
     counterparty_tax_id: row.counterpartyTaxId,

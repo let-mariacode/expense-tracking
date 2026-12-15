@@ -113,6 +113,13 @@
       "when": 1797243454135,
       "tag": "0015_monobank_webhook_check",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797335050952,
+      "tag": "0016_wallet_kind",
+      "breakpoints": true
     }
   ]
 }

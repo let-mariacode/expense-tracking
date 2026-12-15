@@ -53,6 +53,8 @@ const bank = {
   webhooks: [] as string[],
   /** The URL the bank holds, as client-info reports it. */
   held: undefined as string | undefined,
+  /** Savings jars client-info reports. */
+  jars: [] as { id: string; title: string; currencyCode: number; balance: number }[],
   webhookFailure: false,
   failure: undefined as MonobankError | undefined,
 };
@@ -64,6 +66,7 @@ const client: MonobankClient = {
     return {
       clientId: "c1",
       ...(bank.held ? { webHookUrl: bank.held } : {}),
+      jars: bank.jars,
       accounts: [
         {
           id: "acc-uah",
@@ -148,6 +151,7 @@ beforeEach(async () => {
     requests: [],
     webhooks: [],
     held: undefined,
+    jars: [],
     webhookFailure: false,
     failure: undefined,
   });
@@ -739,5 +743,75 @@ describe("webhook logging", () => {
     await logged.close();
 
     expect(lines.join("")).not.toContain(path.split("/").at(-1));
+  });
+});
+
+describe("jars", () => {
+  const jar = { id: "jar-1", title: "Trip", currencyCode: 980, balance: 250_000 };
+
+  const wallets = async () =>
+    (await alice.get("/wallets")).json<{
+      wallets: { id: string; name: string; type: string; kind: string; balance: string }[];
+    }>().wallets;
+
+  it("makes each jar a wallet marked as a jar, with the jar's balance", async () => {
+    bank.jars = [jar];
+
+    const res = await connect();
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json().accounts.map((a: { kind: string }) => a.kind)).toEqual(["regular", "jar"]);
+
+    const jarWallet = (await wallets()).find((w) => w.kind === "jar");
+
+    expect(jarWallet).toMatchObject({
+      name: "Monobank jar Trip",
+      type: "ewallet",
+      balance: "2500.00",
+    });
+    expect((await wallets()).filter((w) => w.kind === "regular")).toHaveLength(1);
+  });
+
+  it("matches the same jar again and skips a jar in an unsupported currency", async () => {
+    bank.jars = [jar, { id: "jar-2", title: "Odd", currencyCode: 414, balance: 1 }];
+
+    await connect();
+    await connect();
+
+    expect((await wallets()).filter((w) => w.kind === "jar")).toHaveLength(1);
+    expect(await db.select().from(monobankAccounts)).toHaveLength(2);
+  });
+
+  it("reads a jar's statement by its id within the shared one-request-a-minute limit", async () => {
+    bank.jars = [jar];
+    bank.items = [movement("m1", "2026-12-06T10:00:00Z", 100_000)];
+
+    await connect();
+    await sync();
+
+    expect(new Set(bank.requests.map((r) => r.accountId))).toEqual(new Set(["acc-uah", "jar-1"]));
+
+    const times = bank.requests.map((r) => r.to.getTime());
+
+    expect(bank.requests.length).toBeGreaterThanOrEqual(2);
+    expect(times).toEqual(times.toSorted((a, b) => a - b));
+  });
+
+  it("hints that any unlinked movement of a jar may be a transfer, but not a card purchase", async () => {
+    bank.jars = [jar];
+
+    await connect();
+
+    await push(movement("c1", "2026-12-06T10:00:00Z", -5_000));
+    await push(movement("j1", "2026-12-06T10:05:00Z", 100_000), "jar-1");
+
+    const listed = (await alice.get("/transactions")).json<{
+      transactions: { description: string; transfer_hint: boolean }[];
+    }>().transactions;
+
+    expect(Object.fromEntries(listed.map((t) => [t.description, t.transfer_hint]))).toEqual({
+      "Movement c1": false,
+      "Movement j1": true,
+    });
   });
 });

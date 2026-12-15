@@ -216,7 +216,8 @@
     },
     "sources": {
       "manual": "Manual",
-      "monobank": "Monobank"
+      "monobank": "Monobank",
+      "monobankJar": "Monobank jar"
     },
     "sync": {
       "manual": "Edited by hand",

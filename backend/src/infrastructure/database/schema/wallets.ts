@@ -14,6 +14,9 @@ import { users } from "./users.js";
 
 export const WALLET_TYPES = ["bank_card", "cash", "ewallet"] as const;
 
+/** A jar is a Monobank savings jar kept as its own wallet; everything else is a regular wallet. */
+export const WALLET_KINDS = ["regular", "jar"] as const;
+
 export const WALLET_SOURCES = ["manual", "monobank"] as const;
 
 /**
@@ -32,6 +35,7 @@ export const wallets = pgTable(
     currency: char("currency", { length: 3 }).notNull(),
     initialBalance: numeric("initial_balance", { precision: 14, scale: 2 }).notNull().default("0"),
     source: text("source", { enum: WALLET_SOURCES }).notNull().default("manual"),
+    kind: text("kind", { enum: WALLET_KINDS }).notNull().default("regular"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -43,6 +47,7 @@ export const wallets = pgTable(
     index("wallets_user_id_idx").on(t.userId),
     check("wallets_type_valid", sql`${t.type} IN ('bank_card', 'cash', 'ewallet')`),
     check("wallets_source_valid", sql`${t.source} IN ('manual', 'monobank')`),
+    check("wallets_kind_valid", sql`${t.kind} IN ('regular', 'jar')`),
     check("wallets_currency_format", sql`${t.currency} ~ '^[A-Z]{3}$'`),
   ],
 );

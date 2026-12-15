@@ -22,7 +22,9 @@ function SourceChip({ wallet }: { wallet: Wallet }) {
           : "bg-sidebar-border text-muted-foreground",
       )}
     >
-      {t(`wallets.sources.${wallet.source}`)}
+      {wallet.kind === "jar"
+        ? t("wallets.sources.monobankJar")
+        : t(`wallets.sources.${wallet.source}`)}
     </span>
   );
 }

@@ -1,4 +1,6 @@
+import { and, eq } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
+import { wallets } from "../../infrastructure/database/schema/index.js";
 import type {
   AuditChanges,
   TransactionRow,
@@ -221,6 +223,16 @@ export function createTransactionsService(deps: { db: Database }) {
   const { db } = deps;
 
   return {
+    /** The user's wallets that are savings jars. */
+    async jarWalletIds(userId: string): Promise<Set<string>> {
+      const rows = await db
+        .select({ id: wallets.id })
+        .from(wallets)
+        .where(and(eq(wallets.userId, userId), eq(wallets.kind, "jar")));
+
+      return new Set(rows.map((row) => row.id));
+    },
+
     async list(
       userId: string,
       query: TransactionFilters & { limit: number; cursor?: string | undefined },

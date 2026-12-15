@@ -17,11 +17,20 @@ export const accountSchema = z.object({
   maskedPan: z.array(z.string().max(32)).default([]),
 });
 
+/** A savings jar. Its statement is read like an account's, by its id. */
+export const jarSchema = z.object({
+  id: z.string().min(1).max(128),
+  title: z.string().max(200).default(""),
+  currencyCode: z.number().int(),
+  balance: minorUnits,
+});
+
 export const clientInfoSchema = z.object({
   clientId: z.string().min(1),
   /** The URL the bank sends events to; empty or absent when there is none. */
   webHookUrl: z.string().max(2000).optional(),
   accounts: z.array(accountSchema).default([]),
+  jars: z.array(jarSchema).default([]),
 });
 
 export const statementItemSchema = z.looseObject({
@@ -53,6 +62,7 @@ export const statementItemSchema = z.looseObject({
 export const statementSchema = z.array(statementItemSchema);
 
 export type MonobankAccount = z.infer<typeof accountSchema>;
+export type MonobankJar = z.infer<typeof jarSchema>;
 export type ClientInfo = z.infer<typeof clientInfoSchema>;
 export type StatementItem = z.infer<typeof statementItemSchema>;
 

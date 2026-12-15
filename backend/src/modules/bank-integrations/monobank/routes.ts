@@ -17,6 +17,7 @@ const accountSchema = z.object({
   wallet_id: z.uuid(),
   wallet_name: z.string(),
   currency: z.string(),
+  kind: z.enum(["regular", "jar"]).describe("jar: a Monobank savings jar kept as its own wallet"),
   masked_pan: z.string().nullable(),
   bank_balance: z.string().describe("As Monobank reports it, credit limit included"),
   credit_limit: z.string(),

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { WALLET_SOURCES, WALLET_TYPES } from "../../infrastructure/database/schema/index.js";
+import {
+  WALLET_KINDS,
+  WALLET_SOURCES,
+  WALLET_TYPES,
+} from "../../infrastructure/database/schema/index.js";
 import { getMinorUnits } from "../../shared/money/currencies.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { serializeMoney } from "../../shared/money/money.js";
@@ -41,6 +45,7 @@ export const walletResponseSchema = z.object({
   initial_balance: z.string(),
   balance: z.string().describe("Initial balance plus all transactions, in the wallet currency"),
   source: z.enum(WALLET_SOURCES),
+  kind: z.enum(WALLET_KINDS).describe("jar: a Monobank savings jar; regular: any other wallet"),
   archived: z.boolean(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
@@ -62,6 +67,7 @@ export function toWalletResponse(wallet: WalletWithBalance): WalletResponse {
     // padded to the currency's minor units, not range-checked.
     balance: new Decimal(wallet.balance).toFixed(getMinorUnits(wallet.currency)),
     source: wallet.source,
+    kind: wallet.kind,
     archived: wallet.archivedAt !== null,
     created_at: wallet.createdAt.toISOString(),
     updated_at: wallet.updatedAt.toISOString(),

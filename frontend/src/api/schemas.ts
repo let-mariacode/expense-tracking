@@ -101,6 +101,8 @@ export const walletSchema = z.object({
   initial_balance: decimalString,
   balance: decimalString,
   source: z.enum(["manual", "monobank"]),
+  /** jar: a Monobank savings jar kept as its own wallet. */
+  kind: z.enum(["regular", "jar"]).default("regular"),
   archived: z.boolean(),
   converted_balance: liveConversionSchema.optional(),
 });

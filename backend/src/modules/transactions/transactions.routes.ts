@@ -92,12 +92,14 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
           )
         : undefined;
 
+      const jars = await transactionsService.jarWalletIds(request.userId);
+
       return {
         transactions: rows.map((row) => {
           const converted = conversions?.get(row.id);
 
           return {
-            ...toTransactionResponse(row, parts.get(row.id)),
+            ...toTransactionResponse(row, parts.get(row.id), jars.has(row.walletId)),
             ...(converted ? { converted: toHistoricalConversionResponse(converted) } : {}),
           };
         }),
@@ -160,7 +162,9 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
 
       const parts = await splitsService.forTransactions(request.userId, [row.id]);
 
-      return toTransactionResponse(row, parts.get(row.id));
+      const jars = await transactionsService.jarWalletIds(request.userId);
+
+      return toTransactionResponse(row, parts.get(row.id), jars.has(row.walletId));
     },
   );
 
@@ -228,9 +232,13 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         request.params.id,
       );
 
+      const jars = await transactionsService.jarWalletIds(request.userId);
+
       return {
-        transaction: toTransactionResponse(transaction),
-        ...(counterpart ? { counterpart: toTransactionResponse(counterpart) } : {}),
+        transaction: toTransactionResponse(transaction, [], jars.has(transaction.walletId)),
+        ...(counterpart
+          ? { counterpart: toTransactionResponse(counterpart, [], jars.has(counterpart.walletId)) }
+          : {}),
       };
     },
   );
