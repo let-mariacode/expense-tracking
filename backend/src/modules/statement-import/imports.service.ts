@@ -43,7 +43,7 @@ const ACCEPTED_MIME_TYPES = {
 } as const;
 
 /** The formats whose statement can be read from a PDF. */
-const PDF_FORMATS: readonly ImportFormat[] = ["wise", "privatbank"];
+const PDF_FORMATS: readonly ImportFormat[] = ["wise", "privatbank", "revolut"];
 
 const unsupported = (code: string, message: string) => new AppError(415, code, message);
 
@@ -121,7 +121,7 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
       if (extension === "pdf" && !PDF_FORMATS.includes(upload.format)) {
         throw unsupported(
           "pdf_not_supported",
-          "A PDF can only be imported in the Wise or PrivatBank format. Export this statement as CSV or XLSX",
+          "A PDF can only be imported in the Wise, PrivatBank or Revolut format. Export this statement as CSV or XLSX",
         );
       }
 

@@ -546,7 +546,7 @@ describe("POST /transactions/import", () => {
 
     expect(result).toMatchObject({ status: "completed", imported_count: 1, file_kind: "pdf" });
 
-    for (const bank_format of ["revolut", "generic"]) {
+    for (const bank_format of ["generic"]) {
       const res = await upload(alice, walletId, pdf, { bank_format });
 
       expect([bank_format, res.statusCode]).toEqual([bank_format, 415]);

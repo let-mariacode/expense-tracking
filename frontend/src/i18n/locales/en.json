@@ -239,7 +239,7 @@
   },
   "imports": {
     "title": "Import statements",
-    "intro": "Upload a bank statement (CSV or XLSX, up to 10 MB; PDF for Wise and PrivatBank). Transactions that are already in your wallet are skipped, so overlapping statements are safe to upload.",
+    "intro": "Upload a bank statement (CSV or XLSX, up to 10 MB; PDF for Wise, PrivatBank and Revolut). Transactions that are already in your wallet are skipped, so overlapping statements are safe to upload.",
     "needWallet": "Create a wallet first: a statement is imported into one of your wallets.",
     "uploadTitle": "Upload a statement",
     "wallet": "Wallet",
@@ -252,13 +252,13 @@
     },
     "formatHints": {
       "privatbank": "The card statement from Privat24: an Excel file (XLSX) with the table in columns A to I, or the PDF statement (Виписка) with the table of operations. The one page summary (Довідка) has no operations and cannot be imported.",
-      "revolut": "The CSV or Excel statement of one Revolut currency account. This format has not been checked against a real statement yet.",
+      "revolut": "The statement of one Revolut currency account: CSV, Excel or PDF. A PDF with several accounts (EUR, GBP, ...) is read for the account in the wallet's currency. The PDF has been checked against a real statement; the CSV and Excel formats not yet.",
       "wise": "The statement of one Wise currency account: CSV, Excel or PDF. This format has not been checked against a real statement yet, the PDF least of all.",
       "generic": "Any CSV or XLSX file: say which column holds the date, the description and the amount."
     },
     "currencyNote": "The statement must be in the currency of the wallet ({{currency}}). Rows in another currency are reported, not imported.",
     "file": "Statement file",
-    "fileHint": "CSV or XLSX, up to 10 MB (PDF only for Wise and PrivatBank). The file is not kept after it has been read.",
+    "fileHint": "CSV or XLSX, up to 10 MB (PDF only for Wise, PrivatBank and Revolut). The file is not kept after it has been read.",
     "upload": "Upload and import",
     "uploading": "Uploading…",
     "fileRequired": "Choose a file to upload.",
@@ -296,7 +296,7 @@
       "file_too_large": "The file is larger than 10 MB.",
       "unsupported_file_type": "Only .csv, .xlsx and .pdf files can be imported.",
       "file_content_mismatch": "The content of the file does not match its type. Export the statement again as CSV or XLSX.",
-      "pdf_not_supported": "A PDF can only be imported in the Wise or PrivatBank format. For other banks, export the statement as CSV or XLSX.",
+      "pdf_not_supported": "A PDF can only be imported in the Wise, PrivatBank or Revolut format. For other banks, export the statement as CSV or XLSX.",
       "mapping_invalid": "The column settings are not valid. Check them and try again.",
       "queue_unavailable": "The import could not be started. Try again in a few minutes.",
       "invalid_upload": "The upload was not understood. Choose the file again and retry."
@@ -310,6 +310,7 @@
       "pdf_encrypted": "The PDF is protected with a password. Download the statement again without a password.",
       "too_many_pages": "The PDF has too many pages.",
       "pdf_not_supported": "This bank format cannot be read from a PDF.",
+      "currency_mismatch": "The PDF has no statement in the currency of this wallet.",
       "malformed_csv": "The CSV file is damaged: a quoted value is never closed.",
       "too_many_rows": "The file has too many rows.",
       "parse_failed": "The file could not be read.",
