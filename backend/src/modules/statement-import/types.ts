@@ -25,7 +25,18 @@ export interface NormalizedTransaction {
 }
 
 export type RowOutcome =
-  | { kind: "transaction"; rowNumber: number; transaction: NormalizedTransaction; raw: RawCell[] }
+  | {
+      kind: "transaction";
+      rowNumber: number;
+      transaction: NormalizedTransaction;
+      raw: RawCell[];
+      /**
+       * The wallet's balance after this transaction, as the statement shows it
+       * (when the format has such a column and the cell is usable). Used to
+       * work out the balance before the statement.
+       */
+      balanceAfter?: string | undefined;
+    }
   | { kind: "skipped"; rowNumber: number; code: string; message: string; raw: RawCell[] }
   | { kind: "error"; rowNumber: number; code: string; message: string; raw: RawCell[] };
 

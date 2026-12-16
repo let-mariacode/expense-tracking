@@ -2,7 +2,6 @@ import { Decimal } from "../../../shared/money/decimal.js";
 import { normalizeText } from "../../../shared/text/normalize.js";
 import { toNormalizedTransaction, rowOutcome } from "../normalize.js";
 import {
-  RowError,
   StatementFileError,
   toRaw,
   type Cell,
@@ -18,7 +17,11 @@ import {
   parseDateTimeCell,
 } from "../values.js";
 
-/** Columns A to I of the PrivatBank card statement, in this order. */
+/**
+ * Columns A to J of the PrivatBank card statement, in this order. Only A, D
+ * and E to H are read; the category, card, balance and balance currency
+ * (B, C, I, J) are not.
+ */
 const COLUMN = {
   date: 0,
   category: 1,
@@ -29,6 +32,7 @@ const COLUMN = {
   transactionAmount: 6,
   transactionCurrency: 7,
   balance: 8,
+  balanceCurrency: 9,
 } as const;
 
 /** Rows scanned from the top for the header row; the title block above it is 4 to 6 rows. */
@@ -56,36 +60,25 @@ function parseRow(row: Cell[], walletCurrency: string) {
     timeZone: PRIVATBANK_TIME_ZONE,
   });
 
-  // The transaction columns are empty or repeat the card columns when the
-  // purchase was made in the card's currency.
-  const hasTransaction =
-    !isEmptyCell(row[COLUMN.transactionAmount]) || !isEmptyCell(row[COLUMN.transactionCurrency]);
+  // E is the real operation on the card, in the card's currency, signed:
+  // negative for money out. G is the magnitude in the transaction currency H.
+  // When H is empty or equals the card currency, E is the amount as it is: G
+  // can differ from it in that case (e.g. a transfer where G is the sender's
+  // amount before a fee) and is not used. Otherwise the amount is |G| in H,
+  // with the sign of E.
+  const hasForeign =
+    !isEmptyCell(row[COLUMN.transactionCurrency]) &&
+    !isEmptyCell(row[COLUMN.transactionAmount]) &&
+    parseCurrencyCell(row[COLUMN.transactionCurrency]) !== cardCurrency;
 
   let currency = cardCurrency;
   let amount = cardAmount;
 
-  if (hasTransaction) {
-    currency = isEmptyCell(row[COLUMN.transactionCurrency])
-      ? cardCurrency
-      : parseCurrencyCell(row[COLUMN.transactionCurrency]);
-
-    const transactionAmount = isEmptyCell(row[COLUMN.transactionAmount])
-      ? cardAmount
-      : parseAmountCell(row[COLUMN.transactionAmount]);
-
-    // Money out is negative in the card amount. The sign of the card amount
-    // decides, in case the other column shows the magnitude only.
-    amount =
-      currency === cardCurrency
-        ? transactionAmount
-        : transactionAmount.abs().times(cardAmount.isNegative() ? -1 : 1);
-
-    if (currency === cardCurrency && !transactionAmount.eq(cardAmount)) {
-      throw new RowError(
-        "amount_mismatch",
-        "The amount in the transaction currency differs from the card amount in the same currency",
-      );
-    }
+  if (hasForeign) {
+    currency = parseCurrencyCell(row[COLUMN.transactionCurrency]);
+    amount = parseAmountCell(row[COLUMN.transactionAmount])
+      .abs()
+      .times(cardAmount.isNegative() ? -1 : 1);
   }
 
   return toNormalizedTransaction({
@@ -97,6 +90,30 @@ function parseRow(row: Cell[], walletCurrency: string) {
     walletCurrency,
     description: cellText(row[COLUMN.description]),
   });
+}
+
+/**
+ * The balance after the operation (column I, its currency in J when present),
+ * or undefined when the cell is empty, unreadable or in another currency than
+ * the card. Never an error: the balance is only used to work out the opening one.
+ */
+function readBalance(row: Cell[], walletCurrency: string): string | undefined {
+  try {
+    if (isEmptyCell(row[COLUMN.balance])) return undefined;
+
+    if (
+      !isEmptyCell(row[COLUMN.balanceCurrency]) &&
+      parseCurrencyCell(row[COLUMN.balanceCurrency]) !== parseCurrencyCell(row[COLUMN.cardCurrency])
+    ) {
+      return undefined;
+    }
+
+    if (parseCurrencyCell(row[COLUMN.cardCurrency]) !== walletCurrency) return undefined;
+
+    return parseAmountCell(row[COLUMN.balance]).toString();
+  } catch {
+    return undefined;
+  }
 }
 
 /** True when column A of the row holds something that reads as a date. */
@@ -144,7 +161,15 @@ export const privatbankParser: StatementParser = {
 
       if (row.every(isEmptyCell)) continue;
 
-      outcomes.push(rowOutcome(index + 1, toRaw(row), () => parseRow(row, context.walletCurrency)));
+      const outcome = rowOutcome(index + 1, toRaw(row), () =>
+        parseRow(row, context.walletCurrency),
+      );
+
+      if (outcome.kind === "transaction") {
+        outcome.balanceAfter = readBalance(row, context.walletCurrency);
+      }
+
+      outcomes.push(outcome);
     }
 
     return outcomes;

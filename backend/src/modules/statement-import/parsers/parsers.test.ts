@@ -113,7 +113,6 @@ describe("PrivatBank parser", () => {
         privatRow("03.11.2026 14:05:09", "euro card", "-10.00", { currency: "EUR" }),
         privatRow("03.11.2026 14:05:09", "no currency", "-10.00", { currency: "грн" }),
         privatRow("03.11.2026 14:05:09", "zero", "0.00"),
-        privatRow("03.11.2026 14:05:09", "mismatch", "-10.00", { foreignAmount: "-11.00" }),
       ]),
     );
 
@@ -131,7 +130,27 @@ describe("PrivatBank parser", () => {
       [11, "error", "currency_mismatch"],
       [12, "error", "invalid_currency"],
       [13, "skipped", "zero_amount"],
-      [14, "error", "amount_mismatch"],
+    ]);
+  });
+
+  it("reads the real layout: G is a magnitude, the sign and the amount come from E", () => {
+    const rows = transactions(
+      parse(
+        privatXlsx([
+          privatRow("28.11.2026 04:48:35", "Округлення", -1, { foreignAmount: 1 }),
+          privatRow("27.11.2026 04:55:41", "Переказ", 2200, { foreignAmount: 2211.06 }),
+          privatRow("20.11.2026 12:00:00", "Budapest", -395, {
+            foreignAmount: 2940,
+            foreignCurrency: "HUF",
+          }),
+        ]),
+      ),
+    );
+
+    expect(rows.map((row) => [row.amount, row.currency, row.settlementAmount])).toEqual([
+      ["-1.00", "UAH", "-1.00"],
+      ["2200.00", "UAH", "2200.00"],
+      ["-2940.00", "HUF", "-395.00"],
     ]);
   });
 

@@ -1,9 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import type { Database } from "../../infrastructure/database/client.js";
-import { wallets, type NewImportRowRecord } from "../../infrastructure/database/schema/index.js";
+import {
+  transactions,
+  wallets,
+  type NewImportRowRecord,
+} from "../../infrastructure/database/schema/index.js";
+import { Decimal } from "../../shared/money/decimal.js";
 import { fingerprintStatement } from "./fingerprint.js";
 import { ingestTransactions } from "./ingest.js";
+import { inferOpeningBalance } from "./opening-balance.js";
 import { createImportsRepository } from "./imports.repository.js";
 import { getParser } from "./parsers/index.js";
 import { readXlsx } from "./readers/xlsx.reader.js";
@@ -39,6 +45,24 @@ async function readOutcomes(
   }
 
   return parser.parse(kind === "xlsx" ? readXlsx(bytes) : readCsv(bytes), context);
+}
+
+async function openingBalanceToApply(
+  db: Database,
+  wallet: typeof wallets.$inferSelect,
+  outcomes: RowOutcome[],
+): Promise<string | undefined> {
+  if (!new Decimal(wallet.initialBalance).isZero()) return undefined;
+
+  const [existing] = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(eq(transactions.walletId, wallet.id))
+    .limit(1);
+
+  if (existing) return undefined;
+
+  return inferOpeningBalance(outcomes, wallet.currency);
 }
 
 /**
@@ -98,6 +122,12 @@ export async function processImport(
     return fail("parse_failed", "The file could not be read");
   }
 
+  // The opening balance is optional for the user: a wallet with no initial
+  // balance entered (zero) and no transactions yet gets it from the statement.
+  // A balance the user did enter is never touched. Worked out before anything
+  // is inserted, stored with the first batch.
+  const openingBalance = await openingBalanceToApply(db, wallet, outcomes);
+
   const transactionRows = outcomes.filter((outcome) => outcome.kind === "transaction");
 
   const fingerprints = fingerprintStatement(
@@ -113,6 +143,15 @@ export async function processImport(
     const batch = outcomes.slice(start, start + ROWS_PER_BATCH);
 
     await db.transaction(async (tx) => {
+      // Together with the first batch, so a retry after a crash cannot see the
+      // transactions without the balance.
+      if (start === 0 && openingBalance !== undefined) {
+        await tx
+          .update(wallets)
+          .set({ initialBalance: openingBalance, updatedAt: new Date() })
+          .where(and(eq(wallets.id, wallet.id), sql`${wallets.initialBalance} = 0`));
+      }
+
       const items = batch.flatMap((outcome) =>
         outcome.kind === "transaction"
           ? [

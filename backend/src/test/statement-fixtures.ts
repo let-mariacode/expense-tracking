@@ -60,7 +60,7 @@ export const privatRow = (
   options.currency ?? "UAH",
   options.foreignAmount ?? amount,
   options.foreignCurrency ?? options.currency ?? "UAH",
-  options.balance ?? "1000.00",
+  options.balance ?? null,
 ];
 
 /** A PrivatBank XLSX: title rows, header, the given rows, and two total rows. */

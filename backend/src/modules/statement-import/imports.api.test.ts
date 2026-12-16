@@ -197,6 +197,58 @@ describe("POST /transactions/import", () => {
     expect(wallets.wallets.find((item) => item.id === walletId)?.balance).toBe("29794.50");
   });
 
+  describe("the balance before the statement", () => {
+    // Newest first, as PrivatBank writes it: 30 before, 20 after.
+    const withBalances = () =>
+      privatXlsx([
+        privatRow(excelSerial(2026, 11, 28, 4, 0, 0), "Округлення", -1, { balance: 20 }),
+        privatRow(excelSerial(2026, 9, 9, 15, 0, 0), "Транспорт", -9, { balance: 21 }),
+      ]);
+
+    const walletOf = async (client: TestClient, id: string) =>
+      (await client.get("/wallets"))
+        .json<{ wallets: { id: string; initial_balance: string; balance: string }[] }>()
+        .wallets.find((item) => item.id === id);
+
+    it("is worked out from the statement when no initial balance was entered", async () => {
+      const walletId = await wallet(alice);
+
+      await importFile(alice, walletId, xlsxFile(withBalances()));
+
+      expect(await walletOf(alice, walletId)).toMatchObject({
+        initial_balance: "30.00",
+        balance: "20.00",
+      });
+    });
+
+    it("leaves an initial balance the user entered as it is", async () => {
+      const created = await alice.post("/wallets", {
+        name: "Card",
+        type: "bank_card",
+        currency: "UAH",
+        initial_balance: "100.00",
+      });
+
+      const walletId = created.json<{ id: string }>().id;
+
+      await importFile(alice, walletId, xlsxFile(withBalances()));
+
+      expect(await walletOf(alice, walletId)).toMatchObject({
+        initial_balance: "100.00",
+        balance: "90.00",
+      });
+    });
+
+    it("does not touch a wallet that already has transactions", async () => {
+      const walletId = await wallet(alice);
+
+      await importFile(alice, walletId, xlsxFile(november()));
+      await importFile(alice, walletId, xlsxFile(withBalances(), "later.xlsx"));
+
+      expect((await walletOf(alice, walletId))?.initial_balance).toBe("0.00");
+    });
+  });
+
   it("is idempotent: the same statement again adds nothing", async () => {
     const walletId = await wallet(alice);
 
