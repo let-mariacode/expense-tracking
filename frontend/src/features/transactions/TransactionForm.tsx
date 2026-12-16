@@ -41,6 +41,9 @@ interface TransactionFormProps {
 
 const LABEL = "text-13 font-semibold text-muted-foreground";
 
+/** The body of an edit of a bank or imported transaction. */
+type CategoryOnlyInput = Pick<TransactionInput, "category_id">;
+
 /**
  * Add or edit a transaction. The person enters positive amounts and picks
  * expense, income or transfer; the API's signed amount is built here, on the
@@ -97,8 +100,13 @@ export function TransactionForm({
     currencies.data?.find((c) => c.code === code)?.minor_units ?? 2;
 
   const save = useMutation({
-    mutationFn: async (input: TransactionInput): Promise<Transaction | undefined> => {
+    mutationFn: async (
+      input: TransactionInput | CategoryOnlyInput,
+    ): Promise<Transaction | undefined> => {
       if (transaction) return api.updateTransaction(transaction.id, input);
+
+      // Only a locked (bank or imported) row sends the category alone, and it is never new.
+      if (!("wallet_id" in input)) return undefined;
 
       if (mode !== "transfer") return api.createTransaction(input);
 
@@ -180,21 +188,16 @@ export function TransactionForm({
   });
 
   /** The request body, or the key of the first problem. */
-  function buildInput(): TransactionInput | TranslationKey {
-    if (!wallet) return "validation.walletRequired";
-
-    // Bank and imported rows: only the category can change.
+  function buildInput(): TransactionInput | CategoryOnlyInput | TranslationKey {
+    // Bank and imported rows: only the category can change. Any other field in the
+    // request, even an unchanged one, is refused by the API (`source_data_immutable`).
     if (locked) {
-      return {
-        wallet_id: wallet.id,
-        amount: transaction.amount,
-        currency: transaction.currency,
-        description: transaction.description,
-        ...(categoryId !== (transaction.category_id ?? "")
-          ? { category_id: categoryId || null }
-          : {}),
-      };
+      return categoryId !== (transaction.category_id ?? "")
+        ? { category_id: categoryId || null }
+        : {};
     }
+
+    if (!wallet) return "validation.walletRequired";
 
     if (mode === "transfer" && !editing) {
       if (!toWallet || toWallet.id === wallet.id) return "validation.transferWalletRequired";

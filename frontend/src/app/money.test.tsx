@@ -215,6 +215,27 @@ describe("transactions", () => {
     );
   });
 
+  it("sends only the category when an imported transaction is edited", async () => {
+    backend.wallets = [testWallet];
+    backend.transactions = [{ ...existing("t1", "-2108.00", "Одяг та взуття"), source: "import" }];
+
+    const user = renderApp("/transactions");
+
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+
+    const form = within(await screen.findByRole("dialog"));
+
+    await user.click(await form.findByRole("button", { name: "Groceries" }));
+    await user.click(form.getByRole("button", { name: "Save" }));
+
+    // Any other field, even unchanged, is refused by the API for a bank or imported row.
+    await waitFor(() =>
+      expect(sentBody("PATCH", "/api/v1/transactions/t1")).toEqual({
+        category_id: "cat-groceries",
+      }),
+    );
+  });
+
   it("filters through the API", async () => {
     backend.wallets = [testWallet];
     backend.transactions = [existing("t1", "-10.00", "Tea")];
