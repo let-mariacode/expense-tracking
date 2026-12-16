@@ -516,7 +516,7 @@ describe("POST /transactions/import", () => {
     });
   });
 
-  it("imports a Wise PDF, and refuses a PDF in any other format", async () => {
+  it("imports a Wise PDF, and refuses a PDF in a format that has no PDF reader", async () => {
     const walletId = await wallet(alice, "EUR");
 
     const pdf = {
@@ -546,7 +546,7 @@ describe("POST /transactions/import", () => {
 
     expect(result).toMatchObject({ status: "completed", imported_count: 1, file_kind: "pdf" });
 
-    for (const bank_format of ["privatbank", "revolut"]) {
+    for (const bank_format of ["revolut", "generic"]) {
       const res = await upload(alice, walletId, pdf, { bank_format });
 
       expect([bank_format, res.statusCode]).toEqual([bank_format, 415]);
@@ -564,6 +564,23 @@ describe("POST /transactions/import", () => {
         )
       ).statusCode,
     ).toBe(415);
+  });
+
+  it("accepts a PDF in the PrivatBank format and fails one that is not its statement", async () => {
+    const walletId = await wallet(alice, "UAH");
+
+    const result = await importFile(
+      alice,
+      walletId,
+      {
+        name: "statement.pdf",
+        type: "application/pdf",
+        content: buildPdf([[[{ text: "Some other document", x: 40 }]]]),
+      },
+      { bank_format: "privatbank" },
+    );
+
+    expect(result).toMatchObject({ status: "failed", error: { code: "layout_not_recognized" } });
   });
 
   it("fails an import of a PDF that cannot be read", async () => {

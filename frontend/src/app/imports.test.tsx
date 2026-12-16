@@ -290,7 +290,7 @@ describe("import page", () => {
   });
 
   it.each([
-    ["pdf_not_supported", 415, "A PDF can only be imported in the Wise format"],
+    ["pdf_not_supported", 415, "A PDF can only be imported in the Wise or PrivatBank format"],
     ["file_content_mismatch", 415, "The content of the file does not match its type"],
     ["file_too_large", 413, "The file is larger than 10 MB."],
     ["queue_unavailable", 503, "The import could not be started"],

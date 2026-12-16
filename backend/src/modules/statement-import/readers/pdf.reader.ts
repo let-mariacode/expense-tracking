@@ -138,6 +138,10 @@ function groupIntoLines(pieces: Piece[], page: number): PdfLine[] {
       }
     }
 
-    return { page, cells: cells.map((cell) => ({ ...cell, text: cell.text.trim() })) };
+    return {
+      page,
+      y: row[0]?.y ?? 0,
+      cells: cells.map((cell) => ({ ...cell, text: cell.text.trim() })),
+    };
   });
 }

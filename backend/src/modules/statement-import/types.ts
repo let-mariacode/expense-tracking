@@ -50,6 +50,8 @@ export interface PdfCell {
 /** A line of a PDF page: cells left to right; lines top to bottom, page after page. */
 export interface PdfLine {
   page: number;
+  /** Baseline of the line (PDF units, y grows upwards); lets a parser tell how far apart lines are. */
+  y?: number;
   cells: PdfCell[];
 }
 
