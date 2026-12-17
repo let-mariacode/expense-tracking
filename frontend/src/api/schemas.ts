@@ -364,6 +364,21 @@ export const importDetailSchema = importSchema.extend({
     z.object({ row_number: z.number().int(), code: z.string(), message: z.string() }),
   ),
   errors_truncated: z.boolean(),
+  /** Rows stored by this import that match another source in amount and time but not in text. */
+  possible_duplicates_count: z.number().int().default(0),
+  possible_duplicates: z
+    .array(
+      z.object({
+        transaction_id: z.string(),
+        existing_transaction_id: z.string(),
+        description: z.string(),
+        existing_description: z.string(),
+        occurred_at: z.string(),
+        amount: z.string(),
+        currency: z.string(),
+      }),
+    )
+    .default([]),
 });
 
 export type ImportDetail = z.infer<typeof importDetailSchema>;

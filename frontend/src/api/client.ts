@@ -423,6 +423,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
         schema: ruleCreatedSchema,
       }),
 
+    /** A rule typed in by the user: a merchant name and the category it always gets. */
+    createMerchantRuleByName: (merchant: string, categoryId: string) =>
+      request("/api/v1/merchant-rules", {
+        method: "POST",
+        body: { merchant, category_id: categoryId },
+        schema: ruleCreatedSchema,
+      }),
+
     reclassifyTransaction: (id: string) =>
       request(`${resource("transactions", id)}/reclassify`, {
         method: "POST",

@@ -641,9 +641,7 @@ function Dashboard({ timezone }: { timezone: string }) {
               negative ? "text-danger-foreground" : "text-accent-text",
             )}
           >
-            {mobile
-              ? changeText
-              : t("analytics.balance.change", { amount: changeText, count: points.length })}
+            {t("analytics.balance.change", { amount: changeText, count: points.length })}
           </span>
         ) : null}
       </div>
@@ -653,6 +651,7 @@ function Dashboard({ timezone }: { timezone: string }) {
           months={points.map((item) => item.key)}
           balances={balances}
           currency={display}
+          compact={mobile}
         />
       ) : (
         <p className="text-14 text-muted-foreground">{t("analytics.balance.unavailable")}</p>

@@ -35,7 +35,10 @@ const balanceCell = (text: string) => cell(text, 556 - text.length * 4, 556);
 const detail = (text: string) => cell(text, 125);
 
 const footer = () => [
-  line(cell("Report lost or stolen card", 85, 178), cell("Your deposit is eligible for protection", 188, 549)),
+  line(
+    cell("Report lost or stolen card", 85, 178),
+    cell("Your deposit is eligible for protection", 188, 549),
+  ),
   line(cell("© 2026 Revolut Bank UK Ltd", 40, 143), cell("Page 1 of 3", 514, 556)),
 ];
 
@@ -44,7 +47,10 @@ function statement(): PdfLine[] {
 
   return [
     ...header("EUR"),
-    line(cell("Balance summary", 40, 138), cell("From 1 December 2026 to 16 December 2026", 434, 556)),
+    line(
+      cell("Balance summary", 40, 138),
+      cell("From 1 December 2026 to 16 December 2026", 434, 556),
+    ),
     line(cell("Product", 43), cell("Opening balance", 253, 314)),
     line(cell("Account (Current Account)", 43, 140), cell("€64.64", 253, 278)),
     line(cell("Pending from 1 December 2026 to 16 December 2026", 40, 335)),
@@ -58,7 +64,12 @@ function statement(): PdfLine[] {
     line(detail("Revolut Rate €1.00 = £0.83 (ECB rate* €1.00 = £0.83)"), cell("£19.40", 335, 349)),
     line(detail("To: Starbucks 24317, Truro")),
     line(detail("Card:")),
-    line(cell("3 Dec 2026", 43, 84), detail("Payment from ANNA B"), into("€130.00"), balanceCell("€171.31")),
+    line(
+      cell("3 Dec 2026", 43, 84),
+      detail("Payment from ANNA B"),
+      into("€130.00"),
+      balanceCell("€171.31"),
+    ),
     line(detail("Reference: Pocket money")),
     line(detail("From: ANNA B")),
     ...footer(),
@@ -68,14 +79,27 @@ function statement(): PdfLine[] {
       return [
         ...header("EUR"),
         tableHeader(),
-        line(cell("5 Dec 2026", 43, 84), detail("Transfer to MISS V"), cell("€54.76", 241, 266), balanceCell("€116.55")),
+        line(
+          cell("5 Dec 2026", 43, 84),
+          detail("Transfer to MISS V"),
+          cell("€54.76", 241, 266),
+          balanceCell("€116.55"),
+        ),
         line(detail("Reference: To Victoria L")),
         line(detail("Fee: €0.54"), cell("€54.22", 335, 349)),
         line(cell("£45.00", 335, 349)),
         line(detail("To: MISS V")),
-        line(cell("13 Dec 2026", 43, 84), detail("Midjourney"), out("€11.30"), balanceCell("€105.25")),
+        line(
+          cell("13 Dec 2026", 43, 84),
+          detail("Midjourney"),
+          out("€11.30"),
+          balanceCell("€105.25"),
+        ),
         line(detail("Fee: €0.11"), cell("€11.19", 335, 349)),
-        line(detail("Revolut Rate €1.00 = $1.07 (ECB rate* €1.00 = $1.08)"), cell("$12.00", 335, 349)),
+        line(
+          detail("Revolut Rate €1.00 = $1.07 (ECB rate* €1.00 = $1.08)"),
+          cell("$12.00", 335, 349),
+        ),
         line(detail("To: Midjourney Inc., CA")),
         ...footer(),
       ];

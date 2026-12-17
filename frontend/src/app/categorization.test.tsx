@@ -80,4 +80,15 @@ describe("merchant rules", () => {
 
     expect(backend.merchantRules).toHaveLength(0);
   });
+
+  it("does not ask when the transaction names no merchant: it only changes the category", async () => {
+    backend.transactions = backend.transactions.map((row) => ({ ...row, merchant_key: null }));
+
+    const { row } = await chooseCategory();
+
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+
+    expect(screen.queryByRole("button", { name: "Apply to this merchant" })).toBeNull();
+    expect(backend.merchantRules).toHaveLength(0);
+  });
 });

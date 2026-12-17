@@ -55,6 +55,36 @@ export const categorizationRoutes: FastifyPluginAsyncZod<{
     async (request) => ({ rules: (await service.listRules(request.userId)).map(toRule) }),
   );
 
+  app.post(
+    "/merchant-rules",
+    {
+      schema: {
+        ...common,
+        summary: "Create a merchant rule from a merchant name and a category",
+        description:
+          "The rule is stored under the first word of the name and applied to the merchant's " +
+          "transactions that were not categorized by hand.",
+        body: z.object({
+          merchant: z.string().trim().min(1).max(100),
+          category_id: z.uuid(),
+        }),
+        response: {
+          201: z.object({ rule: ruleSchema, updated_count: z.number().int() }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { rule, updated } = await service.createRuleByName(
+        request.userId,
+        request.body.merchant,
+        request.body.category_id,
+      );
+
+      return reply.status(201).send({ rule: toRule(rule), updated_count: updated });
+    },
+  );
+
   app.delete(
     "/merchant-rules/:id",
     {

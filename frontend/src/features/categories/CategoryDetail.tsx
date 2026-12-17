@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
+import { invalidateMoney } from "@/features/transactions/queries.ts";
 import { categoriesQueryKey, merchantRulesQueryKey } from "./queries.ts";
 import type { CategoryRowData } from "./view.ts";
 
@@ -31,6 +32,8 @@ export function CategoryAvatar(props: { row: CategoryRowData; className?: string
 
 /** Merchant rules of one category, with the delete button of each and the note under them. */
 export function RulesList(props: {
+  /** The category new rules are made for. */
+  categoryId: string;
   rules: readonly MerchantRule[];
   mobile: boolean;
   failed: boolean;
@@ -39,6 +42,27 @@ export function RulesList(props: {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const [deleting, setDeleting] = useState<MerchantRule>();
+  const [merchant, setMerchant] = useState("");
+
+  const add = useMutation({
+    mutationFn: (name: string) => api.createMerchantRuleByName(name, props.categoryId),
+
+    onSuccess: async () => {
+      setMerchant("");
+
+      await Promise.all([
+        invalidateMoney(queryClient),
+        queryClient.invalidateQueries({ queryKey: merchantRulesQueryKey }),
+        queryClient.invalidateQueries({ queryKey: categoriesQueryKey }),
+      ]);
+    },
+  });
+
+  function onAdd(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (merchant.trim()) add.mutate(merchant.trim());
+  }
 
   const remove = useMutation({
     mutationFn: (id: string) => api.deleteMerchantRule(id),
@@ -72,6 +96,21 @@ export function RulesList(props: {
           ))}
         </ul>
       )}
+
+      <form onSubmit={onAdd} className="flex gap-2">
+        <Input
+          aria-label={t("categories.detail.merchantName")}
+          placeholder={t("categories.detail.merchantPlaceholder")}
+          value={merchant}
+          onChange={(event) => setMerchant(event.target.value)}
+        />
+
+        <Button type="submit" variant="secondary" disabled={add.isPending || !merchant.trim()}>
+          {t("categories.detail.addRule")}
+        </Button>
+      </form>
+
+      {add.isError ? <ErrorNotice message={errorMessageKey(add.error)} /> : null}
 
       {props.failed ? <ErrorNotice message="categories.loadError" /> : null}
 

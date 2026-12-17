@@ -167,6 +167,57 @@ describe("automatic categorization", () => {
     expect(await add("Silpo")).toMatchObject({ category_id: categoryIds.get("groceries") });
   });
 
+  it("stores a rule under the first word, so it covers the merchant's other spellings", async () => {
+    const chosen = await add("Uber trip");
+    const sibling = await add("Uber ride");
+    const stranger = await add("Uberlin kiosk");
+
+    await choose(chosen.id, "transport");
+
+    const created = await user.put(`/transactions/${chosen.id}/merchant-rule`, {});
+
+    expect(created.json()).toMatchObject({ rule: { merchant_key: "uber" }, updated_count: 1 });
+    expect(await find(sibling.id)).toMatchObject({ category_source: "merchant_rule" });
+    expect(await find(stranger.id)).toMatchObject({ category_id: null });
+    expect(await add("Uber eats 12")).toMatchObject({ category_id: categoryIds.get("transport") });
+  });
+
+  it("creates a rule from a typed merchant name and applies it", async () => {
+    const trip = await add("Uber trip");
+    const manual = await add("Uber ride");
+
+    await choose(manual.id, "restaurants");
+
+    const created = await user.post("/merchant-rules", {
+      merchant: "UBER trip 1234",
+      category_id: categoryIds.get("transport"),
+    });
+
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ rule: { merchant_key: "uber" }, updated_count: 1 });
+    expect(await find(trip.id)).toMatchObject({ category_source: "merchant_rule" });
+    expect(await find(manual.id)).toMatchObject({ category_source: "manual" });
+  });
+
+  it("refuses a rule with no usable merchant text or another user's category", async () => {
+    const empty = await user.post("/merchant-rules", {
+      merchant: "1234 5678",
+      category_id: categoryIds.get("transport"),
+    });
+
+    expect(empty.statusCode).toBe(400);
+
+    const other = await registerClient(app, "other-rules@example.test");
+    const own = await other.post("/categories", { name: "Mine", kind: "expense" });
+
+    const stolen = await user.post("/merchant-rules", {
+      merchant: "uber",
+      category_id: own.json().id,
+    });
+
+    expect(stolen.statusCode).toBe(404);
+  });
+
   it("reclassifies on request, dropping the manual choice", async () => {
     const row = await add("Aroma Kava");
 

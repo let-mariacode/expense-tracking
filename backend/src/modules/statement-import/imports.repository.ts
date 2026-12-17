@@ -24,8 +24,98 @@ const { fileContent: _fileContent, mapping: _mapping, ...publicColumns } = getTa
 
 const owned = (userId: string, id: string) => and(eq(imports.userId, userId), eq(imports.id, id));
 
+/** A row imported by one import that looks like a row already stored from another source. */
+export interface PossibleDuplicate {
+  newId: string;
+  newDescription: string;
+  existingId: string;
+  existingDescription: string;
+  occurredAt: Date;
+  amount: string;
+  currency: string;
+}
+
+/** How many possible duplicates are listed; the count is always complete. */
+export const POSSIBLE_DUPLICATES_LISTED = 50;
+
 export function createImportsRepository(db: Database) {
   return {
+    /**
+     * Rows this import stored that match a live row of the same wallet from
+     * another batch (another import, a bank sync or a manual entry) in amount
+     * and currency, at the same time, within a minute, or on the same day when
+     * either of the two has no time of day (midnight in the user's time zone),
+     * but with another description. The same operation read from a PDF and
+     * from an XLSX looks like this. Nothing is skipped or removed for it: the
+     * deduplication key (v1) is unchanged, so this is only a warning.
+     */
+    async findPossibleDuplicates(
+      userId: string,
+      importId: string,
+    ): Promise<{ total: number; items: PossibleDuplicate[] }> {
+      const result = (await db.execute(sql`
+        SELECT
+          count(*) OVER ()::int AS total,
+          n.id AS new_id,
+          n.description AS new_description,
+          o.id AS existing_id,
+          o.description AS existing_description,
+          n.occurred_at AS occurred_at,
+          n.settlement_amount::text AS amount,
+          n.settlement_currency AS currency
+        FROM transactions n
+        JOIN users u ON u.id = n.user_id
+        JOIN transactions o
+          ON o.user_id = n.user_id
+         AND o.wallet_id = n.wallet_id
+         AND o.id <> n.id
+         AND o.deleted_at IS NULL
+         AND o.batch_id IS DISTINCT FROM n.batch_id
+         AND o.settlement_amount = n.settlement_amount
+         AND o.settlement_currency = n.settlement_currency
+         AND o.normalized_description <> n.normalized_description
+         AND (
+           abs(extract(epoch FROM (o.occurred_at - n.occurred_at))) <= 60
+           OR (
+             (n.occurred_at AT TIME ZONE u.timezone)::date = (o.occurred_at AT TIME ZONE u.timezone)::date
+             AND (
+               (n.occurred_at AT TIME ZONE u.timezone)::time = time '00:00:00'
+               OR (o.occurred_at AT TIME ZONE u.timezone)::time = time '00:00:00'
+             )
+           )
+         )
+        WHERE n.user_id = ${userId}
+          AND n.batch_id = ${importId}
+          AND n.deleted_at IS NULL
+        ORDER BY n.occurred_at, n.id, o.id
+        LIMIT ${POSSIBLE_DUPLICATES_LISTED}
+      `)) as unknown as {
+        rows: {
+          total: number;
+          new_id: string;
+          new_description: string;
+          existing_id: string;
+          existing_description: string;
+          occurred_at: string | Date;
+          amount: string;
+          currency: string;
+        }[];
+      };
+
+      return {
+        total: result.rows[0]?.total ?? 0,
+        items: result.rows.map((row) => ({
+          newId: row.new_id,
+          newDescription: row.new_description,
+          existingId: row.existing_id,
+          existingDescription: row.existing_description,
+          occurredAt: new Date(row.occurred_at),
+          amount: row.amount,
+          currency: row.currency,
+        })),
+      };
+    },
+
     async insert(values: NewImportRow): Promise<ImportRow> {
       const [row] = await db.insert(imports).values(values).returning();
 

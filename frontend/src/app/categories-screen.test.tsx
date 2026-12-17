@@ -109,6 +109,27 @@ describe("categories screen (desktop)", () => {
     expect(backend.merchantRules).toHaveLength(1);
   });
 
+  it("adds a rule typed in by the user for the selected category", async () => {
+    const user = renderCategories();
+
+    await screen.findByText("silpo");
+
+    const add = screen.getByRole("button", { name: "Add rule" });
+
+    expect(add).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Merchant name"), "Uber trip");
+    await user.click(add);
+
+    expect(await screen.findByText("uber")).toBeInTheDocument();
+    expect(
+      JSON.parse(backend.lastRequest("POST", "/api/v1/merchant-rules")?.body ?? "{}"),
+    ).toMatchObject({
+      merchant: "Uber trip",
+    });
+    expect(screen.getByLabelText("Merchant name")).toHaveValue("");
+  });
+
   it("says so when a category has no rules, and switches the detail with the selection", async () => {
     const user = renderCategories();
 

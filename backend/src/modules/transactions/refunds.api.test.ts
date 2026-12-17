@@ -85,19 +85,24 @@ describe("refund link", () => {
     expect((await link(alice, refund.id, purchase.id)).statusCode).toBe(200);
   });
 
-  it("is still income in analytics", async () => {
+  it("is income in analytics until it is linked, then it reduces the expenses", async () => {
     const purchase = await add("-100.00");
     const refund = await add("40.00");
 
+    const summary = async () =>
+      (
+        await alice.get("/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH")
+      ).json<{ total_income: string; total_expenses: string; net: string }>();
+
+    expect(await summary()).toMatchObject({ total_income: "40.00", total_expenses: "100.00" });
+
     await link(alice, refund.id, purchase.id);
 
-    const res = await alice.get(
-      "/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH",
-    );
-    const body = res.json<{ total_income: string; total_expenses: string }>();
-
-    expect(body.total_income).toBe("40.00");
-    expect(body.total_expenses).toBe("100.00");
+    expect(await summary()).toMatchObject({
+      total_income: "0.00",
+      total_expenses: "60.00",
+      net: "-60.00",
+    });
   });
 
   it("audits the change", async () => {

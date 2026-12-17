@@ -32,7 +32,9 @@ export function transactionTitle(transaction: Transaction, t: TFunction): string
   return (
     transaction.merchant_name?.trim() ||
     transaction.description.trim() ||
-    t("transactions.noDescription")
+    (transaction.transfer_transaction_id
+      ? t("transactions.transfer.untitled")
+      : t("transactions.noDescription"))
   );
 }
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   categories,
@@ -9,9 +9,10 @@ import {
   type TransactionRow,
 } from "../../infrastructure/database/schema/index.js";
 import { AppError, notFound } from "../../shared/errors/app-error.js";
+import { categoryNotFound } from "../categories/categories.service.js";
 import { createTransactionsRepository } from "../transactions/transactions.repository.js";
 import { applyCategories, kindOf, merchantRows, type CategoryChange } from "./apply.js";
-import { merchantKey } from "./merchant.js";
+import { merchantKey, ruleKey } from "./merchant.js";
 
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
 
@@ -47,6 +48,54 @@ export function createCategorizationService(deps: {
         .orderBy(asc(merchantRules.merchantKey), asc(merchantRules.kind));
     },
 
+    /**
+     * A rule typed in by the user: a merchant name and a category. The rule is
+     * stored under the first word of the merchant key and applied to the
+     * merchant's transactions that were not categorized by hand.
+     */
+    async createRuleByName(
+      userId: string,
+      merchant: string,
+      categoryId: string,
+    ): Promise<{ rule: MerchantRuleRow; updated: number }> {
+      const key = ruleKey(merchantKey(merchant));
+
+      if (!key) throw new AppError(400, "no_merchant", "The merchant name has no usable text");
+
+      return db.transaction(async (tx) => {
+        const [category] = await tx
+          .select()
+          .from(categories)
+          .where(
+            and(
+              eq(categories.id, categoryId),
+              or(isNull(categories.userId), eq(categories.userId, userId)),
+            ),
+          )
+          .for("share");
+
+        if (!category) throw categoryNotFound();
+
+        const [rule] = await tx
+          .insert(merchantRules)
+          .values({ userId, merchantKey: key, kind: category.kind, categoryId })
+          .onConflictDoUpdate({
+            target: [merchantRules.userId, merchantRules.merchantKey, merchantRules.kind],
+            set: { categoryId, updatedAt: sql`now()` },
+          })
+          .returning();
+
+        const changes = await applyCategories(
+          tx,
+          await merchantRows(tx, userId, key, category.kind),
+        );
+
+        await audit(tx, changes);
+
+        return { rule: rule as MerchantRuleRow, updated: changes.length };
+      });
+    },
+
     /** Existing transactions keep their categories. */
     async deleteRule(userId: string, id: string): Promise<void> {
       const deleted = await db
@@ -75,10 +124,11 @@ export function createCategorizationService(deps: {
           throw new AppError(409, "no_category", "Choose a category for the transaction first");
         }
 
-        const key = merchantKey(row.description);
+        const fullKey = merchantKey(row.description);
 
-        if (!key) throw new AppError(409, "no_merchant", "The transaction names no merchant");
+        if (!fullKey) throw new AppError(409, "no_merchant", "The transaction names no merchant");
 
+        const key = ruleKey(fullKey);
         const kind = kindOf(row);
 
         const [category] = await tx
@@ -114,7 +164,11 @@ export function createCategorizationService(deps: {
         const changed = await applyCategories(tx, await merchantRows(tx, userId, key, kind));
 
         const changes = [
-          ...changedNow.filter(({ before }) => merchantKey(before.description) === key),
+          ...changedNow.filter(({ before }) => {
+            const other = merchantKey(before.description);
+
+            return other === key || other.startsWith(`${key} `);
+          }),
           ...changed,
         ];
 

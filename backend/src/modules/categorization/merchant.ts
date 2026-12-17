@@ -31,6 +31,17 @@ export function merchantKey(description: string): string {
   return words.join(" ").slice(0, MAX_KEY_LENGTH).trim();
 }
 
+/**
+ * The key a merchant rule is stored under: the first word of the merchant key
+ * ("uber" for "uber trip"), so one rule covers the merchant's other spellings.
+ * A key of one word, or one that starts with a very short word, is kept whole.
+ */
+export function ruleKey(key: string): string {
+  const [first = ""] = key.split(" ");
+
+  return first.length >= 3 ? first : key;
+}
+
 /** True when the text must not leave the system: it is likely about a person. */
 export function looksPersonal(key: string): boolean {
   return PERSONAL.test(key);

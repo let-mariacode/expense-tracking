@@ -77,6 +77,21 @@ describe("merchantFlag", () => {
     expect(merchantFlag(input({ mcc: null, merchantName: "Silpo" }))).toBe("none");
   });
 
+  it.each(["uber trip", "netflix subscription", "spotify"])(
+    "does not mark %s as unclear: a well-known service",
+    (merchantKey) => {
+      expect(merchantFlag(input({ mcc: null, merchantKey }))).toBe("none");
+    },
+  );
+
+  it("matches known services as whole words only", () => {
+    expect(merchantFlag(input({ mcc: null, merchantKey: "uberlin kiosk" }))).toBe("unclear");
+  });
+
+  it("still marks a known service behind an aggregator as unclear", () => {
+    expect(merchantFlag(input({ mcc: null, merchantKey: "liqpay uber" }))).toBe("unclear");
+  });
+
   it("does not apply the no-MCC rule to rows the user typed in", () => {
     expect(merchantFlag(input({ mcc: null, source: "manual", merchantKey: "coffee" }))).toBe(
       "none",

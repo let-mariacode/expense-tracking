@@ -177,8 +177,20 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
         limit: DETAIL_ERRORS,
       });
 
+      const duplicates = await importsService.possibleDuplicates(request.userId, found.id);
+
       return {
         ...toImportResponse(found),
+        possible_duplicates_count: duplicates.total,
+        possible_duplicates: duplicates.items.map((item) => ({
+          transaction_id: item.newId,
+          existing_transaction_id: item.existingId,
+          description: item.newDescription,
+          existing_description: item.existingDescription,
+          occurred_at: item.occurredAt.toISOString(),
+          amount: item.amount,
+          currency: item.currency,
+        })),
         errors: rows.map((row) => ({
           row_number: row.rowNumber,
           code: row.errorCode ?? "error",

@@ -7,6 +7,11 @@ export interface ConvertedItem {
   localDay: string;
   categoryId: string | null;
   amount: string;
+  /**
+   * Money back for a linked purchase: it reduces expenses (in the purchase's
+   * category, `categoryId` being that category) instead of counting as income.
+   */
+  refund?: boolean | undefined;
 }
 
 export interface CategoryTotal {
@@ -40,7 +45,8 @@ export type TrendInterval = "day" | "month";
 /**
  * Expenses and income are told apart by the sign of the amount (Q4): negative
  * is an expense, positive is income, zero is neither. Expenses are reported as
- * positive numbers. A refund is a positive amount, so it counts as income.
+ * positive numbers. A refund is a positive amount, so it counts as income, unless
+ * it is linked to its purchase: then it reduces expenses (see ConvertedItem.refund).
  */
 const isExpense = (amount: Decimal) => amount.isNegative() && !amount.isZero();
 
@@ -89,7 +95,14 @@ export function createSummary(currency: string) {
   function add(item: ConvertedItem): void {
     const amount = new Decimal(item.amount);
 
-    if (isExpense(amount)) {
+    if (item.refund && amount.gt(0)) {
+      // A refund of a purchase: what was spent shrinks, the purchase count stays.
+      expenses = expenses.minus(amount);
+
+      const entry = byExpenseCategory.get(item.categoryId) ?? { sum: new Decimal(0), count: 0 };
+
+      byExpenseCategory.set(item.categoryId, { sum: entry.sum.minus(amount), count: entry.count });
+    } else if (isExpense(amount)) {
       const spent = amount.abs();
 
       expenses = expenses.plus(spent);
@@ -200,7 +213,8 @@ export function createTrend(range: TrendRange, currency: string) {
 
     const amount = new Decimal(item.amount);
 
-    if (isExpense(amount)) entry.expenses = entry.expenses.plus(amount.abs());
+    if (item.refund && amount.gt(0)) entry.expenses = entry.expenses.minus(amount);
+    else if (isExpense(amount)) entry.expenses = entry.expenses.plus(amount.abs());
     else if (isIncome(amount)) entry.income = entry.income.plus(amount);
   }
 

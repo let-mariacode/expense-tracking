@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   categories,
@@ -10,7 +10,7 @@ import {
 import { Decimal } from "../../shared/money/decimal.js";
 import { merchantFlag, type MerchantFlag } from "./flags.js";
 import { categoryOfMcc } from "./mcc.js";
-import { merchantKey } from "./merchant.js";
+import { merchantKey, ruleKey } from "./merchant.js";
 
 export type CategoryKind = "income" | "expense";
 
@@ -42,13 +42,15 @@ const lookupKey = (userId: string, key: string, kind: CategoryKind) =>
 async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string, Decision>> {
   const userIds = [...new Set(rows.map((row) => row.userId))];
   const keys = [...new Set(rows.map((row) => merchantKey(row.description)).filter(Boolean))];
+  // A rule is stored under the first word of a merchant key, so both are looked up.
+  const ruleKeys = [...new Set([...keys, ...keys.map(ruleKey)])];
 
   const rules = keys.length
     ? await db
         .select()
         .from(merchantRules)
         .where(
-          and(inArray(merchantRules.userId, userIds), inArray(merchantRules.merchantKey, keys)),
+          and(inArray(merchantRules.userId, userIds), inArray(merchantRules.merchantKey, ruleKeys)),
         )
     : [];
 
@@ -75,7 +77,10 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
     rows.map((row) => {
       const key = merchantKey(row.description);
       const kind = kindOf(row);
-      const rule = ruleOf.get(lookupKey(row.userId, key, kind));
+      // The exact key wins over the first-word one.
+      const rule =
+        ruleOf.get(lookupKey(row.userId, key, kind)) ??
+        ruleOf.get(lookupKey(row.userId, ruleKey(key), kind));
       const answer = cacheOf.get(lookupKey(row.userId, key, kind));
       const merchantName = row.merchantName ?? answer?.merchantName ?? null;
 
@@ -197,7 +202,11 @@ export function merchantRows(db: Database, userId: string, key: string, kind: Ca
     .where(
       and(
         eq(transactions.userId, userId),
-        eq(transactions.merchantKey, key),
+        // The key itself or a longer key that starts with it as whole words.
+        or(
+          eq(transactions.merchantKey, key),
+          sql`starts_with(${transactions.merchantKey}, ${`${key} `})`,
+        ),
         eq(transactions.categoryOverridden, false),
         kind === "expense"
           ? sql`${transactions.settlementAmount} < 0`

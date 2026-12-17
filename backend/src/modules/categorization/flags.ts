@@ -36,6 +36,25 @@ export const AGGREGATORS = [
   "stripe",
 ];
 
+/**
+ * Well-known services whose statement text names the merchant clearly even when
+ * the bank gives no MCC and no merchant name (a first list, for the owner to
+ * review): a purchase from them needs no second look.
+ */
+export const KNOWN_SERVICES = [
+  "uber",
+  "bolt",
+  "uklon",
+  "netflix",
+  "spotify",
+  "youtube",
+  "glovo",
+  "wolt",
+  "steam",
+  "apple",
+  "google",
+];
+
 const BOUNDARY = String.raw`[^\p{L}\p{N}]`;
 
 const wordsPattern = (names: string[]) =>
@@ -43,6 +62,7 @@ const wordsPattern = (names: string[]) =>
 
 const ONLINE_NAME = wordsPattern(ONLINE_MERCHANTS);
 const AGGREGATOR_NAME = wordsPattern(AGGREGATORS);
+const KNOWN_NAME = wordsPattern(KNOWN_SERVICES);
 
 export interface FlagInput {
   /** From merchantKey(): lowercase, without card noise. */
@@ -61,7 +81,8 @@ export interface FlagInput {
  * 1. An online MCC or a known marketplace name: "online_store".
  * 2. A payment aggregator name: "unclear" (the shop behind it is unknown).
  * 3. Another MCC: fine.
- * 4. No MCC and no recognised merchant: "unclear". Rows the user typed in
+ * 4. No MCC, but a well-known service named in the text: fine.
+ * 5. No MCC and no recognised merchant: "unclear". Rows the user typed in
  *    themselves are exempt from this last rule, since they know what they bought.
  */
 export function merchantFlag(input: FlagInput): MerchantFlag {
@@ -76,6 +97,8 @@ export function merchantFlag(input: FlagInput): MerchantFlag {
   if (input.mcc) return "none";
 
   if (input.source === "manual") return "none";
+
+  if (KNOWN_NAME.test(text)) return "none";
 
   return input.merchantName ? "none" : "unclear";
 }

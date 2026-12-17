@@ -122,27 +122,46 @@ export const revolutParser: StatementParser = {
 /* ------------------------------------------------------------------ PDF */
 
 const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
-  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
 };
 
 /** "16 Dec 2026" (also "16 December 2026" and "Sept"). */
 const DATE_CELL = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/;
 
 /** A money cell: "€23.33", "£1,234.50", "$1.00", "-€5.00", "CHF 12.00", "12.00 PLN". */
-const MONEY_CELL =
-  /^([-−+])?\s*([€£$¥₴]|[A-Z]{3})?\s*([-−+])?\s*(\d[\d,]*\.\d{2})\s*([A-Z]{3})?$/;
+const MONEY_CELL = /^([-−+])?\s*([€£$¥₴]|[A-Z]{3})?\s*([-−+])?\s*(\d[\d,]*\.\d{2})\s*([A-Z]{3})?$/;
 
-const SYMBOL_CURRENCY: Record<string, string> = { "€": "EUR", "£": "GBP", $: "USD", "¥": "JPY", "₴": "UAH" };
+const SYMBOL_CURRENCY: Record<string, string> = {
+  "€": "EUR",
+  "£": "GBP",
+  $: "USD",
+  "¥": "JPY",
+  "₴": "UAH",
+};
 
 /** A cell that is a money cell of the statement: its sign, currency (when printed) and digits. */
-function readMoney(text: string): { negative: boolean; currency?: string; value: string } | undefined {
+function readMoney(
+  text: string,
+): { negative: boolean; currency?: string; value: string } | undefined {
   const match = MONEY_CELL.exec(text.trim());
 
   if (!match) return undefined;
 
   const code = match[2] ?? match[5];
-  const currency = code ? (SYMBOL_CURRENCY[code] ?? (/^[A-Z]{3}$/.test(code) ? code : undefined)) : undefined;
+  const currency = code
+    ? (SYMBOL_CURRENCY[code] ?? (/^[A-Z]{3}$/.test(code) ? code : undefined))
+    : undefined;
 
   return {
     negative: Boolean(match[1] === "-" || match[1] === "−" || match[3] === "-" || match[3] === "−"),
@@ -181,11 +200,16 @@ function readColumns(cells: PdfCell[]): Columns | undefined {
   const out = cells.find((cell) => /^money out$/i.test(cell.text));
   const incoming = cells.find((cell) => /^money in$/i.test(cell.text));
 
-  if (!out || !incoming || !cells.some((cell) => /^description$/i.test(cell.text))) return undefined;
+  if (!out || !incoming || !cells.some((cell) => /^description$/i.test(cell.text)))
+    return undefined;
 
   const balance = cells.find((cell) => /^balance$/i.test(cell.text));
 
-  return { out: centre(out), in: centre(incoming), ...(balance ? { balance: centre(balance) } : {}) };
+  return {
+    out: centre(out),
+    in: centre(incoming),
+    ...(balance ? { balance: centre(balance) } : {}),
+  };
 }
 
 interface Entry {
@@ -308,7 +332,10 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
       entry = {
         section,
         date,
-        title: words.map((cell) => cell.text).join(" ").trim(),
+        title: words
+          .map((cell) => cell.text)
+          .join(" ")
+          .trim(),
         extra: [],
       };
 
@@ -320,7 +347,11 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
         const distance = (target: number | undefined) =>
           target === undefined ? Number.POSITIVE_INFINITY : Math.abs(centre(cell) - target);
 
-        const nearest = Math.min(distance(columns.out), distance(columns.in), distance(columns.balance));
+        const nearest = Math.min(
+          distance(columns.out),
+          distance(columns.in),
+          distance(columns.balance),
+        );
 
         if (nearest === distance(columns.balance)) entry.balance = cell.text;
         else if (nearest === distance(columns.out)) entry.out = cell.text;
@@ -341,8 +372,11 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
 
       if (fee) entry.fee = (fee[1] ?? "").trim();
       else if (reference) entry.reference = (reference[1] ?? "").trim();
-      else if (money && centre(cell) > (columns.out - 40) && !/^Revolut Rate/i.test(cell.text)) {
-        entry.extra.push({ ...(money.currency ? { currency: money.currency } : {}), value: money.value });
+      else if (money && centre(cell) > columns.out - 40 && !/^Revolut Rate/i.test(cell.text)) {
+        entry.extra.push({
+          ...(money.currency ? { currency: money.currency } : {}),
+          value: money.value,
+        });
       }
     }
   }
@@ -352,7 +386,7 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   if (known.length === 0) {
     throw new StatementFileError(
       "layout_not_recognized",
-      "Expected the Revolut statement (\"EUR Statement\", \"Balance summary\", the table Date, Description, Money out, Money in, Balance) in the PDF",
+      'Expected the Revolut statement ("EUR Statement", "Balance summary", the table Date, Description, Money out, Money in, Balance) in the PDF',
     );
   }
 
@@ -386,13 +420,19 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
         const moved = flow === undefined ? undefined : readMoney(flow);
 
         if (!moved || (row.in !== undefined && row.out !== undefined)) {
-          throw new RowError("invalid_amount", "The row has no single Money out or Money in amount");
+          throw new RowError(
+            "invalid_amount",
+            "The row has no single Money out or Money in amount",
+          );
         }
 
         const walletCurrency = statement.currency;
 
         if (moved.currency && moved.currency !== walletCurrency) {
-          throw new RowError("currency_mismatch", `The row is in ${moved.currency}, the statement is in ${walletCurrency}`);
+          throw new RowError(
+            "currency_mismatch",
+            `The row is in ${moved.currency}, the statement is in ${walletCurrency}`,
+          );
         }
 
         const sign = row.in !== undefined ? 1 : -1;

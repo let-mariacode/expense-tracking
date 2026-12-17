@@ -232,7 +232,12 @@ function Categories({ timezone }: { timezone: string }) {
                 </div>
               </div>
 
-              <RulesList rules={rulesOf(selected)} mobile={false} failed={rules.isError} />
+              <RulesList
+                categoryId={selected.category.id}
+                rules={rulesOf(selected)}
+                mobile={false}
+                failed={rules.isError}
+              />
 
               <CategoryActions
                 key={selected.category.id}
@@ -538,7 +543,12 @@ function MobileDetail(props: {
       <section className="grid gap-2.5 rounded-22 border border-border bg-card p-4.5">
         <h2 className="text-16 font-extrabold">{t("categories.detail.rulesTitle")}</h2>
 
-        <RulesList rules={props.rules} mobile failed={props.rulesFailed} />
+        <RulesList
+          categoryId={row.category.id}
+          rules={props.rules}
+          mobile
+          failed={props.rulesFailed}
+        />
 
         <CategoryActions row={row} mobile onDeleted={props.onDeleted} />
       </section>

@@ -170,4 +170,55 @@ describe("transfers", () => {
       await dialog.findByText("The two sides of a transfer must be in different wallets."),
     ).toBeInTheDocument();
   });
+
+  it("says in the delete question that both sides of a transfer go", async () => {
+    backend.transactions = backend.transactions.map((t) =>
+      t.id === "out"
+        ? { ...t, transfer_transaction_id: "in" }
+        : t.id === "in"
+          ? { ...t, transfer_transaction_id: "out" }
+          : t,
+    );
+
+    const user = renderTransactions();
+
+    await user.click(within(await rowOf("To cash")).getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText(/both sides will be deleted/)).toBeInTheDocument();
+  });
+
+  it("asks for the credited amount when the wallets have different currencies", async () => {
+    backend.wallets = [testWallet, { ...cash, id: "wallet-3", name: "Dollars", currency: "USD" }];
+
+    const user = renderTransactions();
+
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+
+    await user.click(dialog.getByRole("radio", { name: "Transfer" }));
+    await user.type(dialog.getByLabelText("Amount"), "4000");
+    await user.selectOptions(dialog.getByLabelText("To wallet"), "wallet-3");
+
+    // Without the credited amount nothing is sent.
+    await user.click(dialog.getByRole("button", { name: "Create transfer" }));
+
+    expect(
+      await dialog.findByText("Enter the amount the other wallet receives"),
+    ).toBeInTheDocument();
+    expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(0);
+
+    await user.type(dialog.getByLabelText("Amount received in USD"), "96.5");
+    await user.click(dialog.getByRole("button", { name: "Create transfer" }));
+    await waitFor(() => expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(2));
+
+    const bodies = backend.requests
+      .filter((r) => r.method === "POST" && r.path === "/api/v1/transactions/quick")
+      .map((r) => JSON.parse(r.body ?? "{}"));
+
+    expect(backend.count("PUT", "/api/v1/transactions/new-1/transfer")).toBe(1);
+    expect(bodies[0]).toMatchObject({ wallet_id: "wallet-1", amount: "-4000", currency: "UAH" });
+    expect(bodies[1]).toMatchObject({ wallet_id: "wallet-3", amount: "96.5", currency: "USD" });
+  });
 });

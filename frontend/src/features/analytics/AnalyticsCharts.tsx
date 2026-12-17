@@ -109,12 +109,17 @@ export function MonthBars(props: {
   );
 }
 
-const WIDTH = 620;
-const HEIGHT = 290;
 const LEFT = 44;
 const RIGHT = 20;
 const TOP = 36;
-const BOTTOM = 252;
+
+/** The drawing's size in SVG units: the compact one matches a phone's width, so text stays readable. */
+function chartSize(compact: boolean) {
+  const width = compact ? 330 : 620;
+  const height = compact ? 250 : 290;
+
+  return { width, height, bottom: height - 38 };
+}
 
 /** A step of 1, 2 or 5 times a power of ten that fits `count` intervals into `range`. */
 export function niceStep(range: number, count: number): number {
@@ -172,6 +177,7 @@ export function BalanceChart(props: {
   const labelStep = (gridlines[1] ?? 1) - (gridlines[0] ?? 0);
   const min = gridlines[0] ?? low - pad;
   const max = gridlines.at(-1) ?? high + pad;
+  const { width: WIDTH, height: HEIGHT, bottom: BOTTOM } = chartSize(props.compact ?? false);
   const step = (WIDTH - LEFT - RIGHT) / Math.max(1, values.length);
 
   const x = (index: number) => LEFT + step * (index + 0.5);

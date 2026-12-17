@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { useWalletName } from "@/features/imports/use-wallet-name.ts";
 import { invalidateMoney } from "@/features/transactions/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 import { failureKey, rowKey } from "./codes.ts";
 import { importQueryOptions, importRowsQueryOptions, importsQueryKey } from "./queries.ts";
@@ -208,6 +209,10 @@ function Problems({ data, compact }: { data: ImportDetail; compact: boolean }) {
         </section>
       ) : null}
 
+      {data.possible_duplicates_count > 0 ? (
+        <PossibleDuplicates data={data} compact={compact} />
+      ) : null}
+
       {data.skipped_count > 0 ? (
         <RowSection importId={data.id} status="skipped" compact={compact} />
       ) : null}
@@ -216,6 +221,57 @@ function Problems({ data, compact }: { data: ImportDetail; compact: boolean }) {
         <RowSection importId={data.id} status="duplicate" compact={compact} />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A warning, not a skip: the same operation read from another file (a PDF and an
+ * XLSX word it differently) may now be stored twice. The user decides.
+ */
+function PossibleDuplicates({ data, compact }: { data: ImportDetail; compact: boolean }) {
+  const { t, i18n } = useTranslation();
+
+  return (
+    <section
+      aria-label={t("imports.possibleTitle", { count: data.possible_duplicates_count })}
+      className="grid gap-2"
+    >
+      <h3 className="text-14 font-extrabold">
+        {t("imports.possibleTitle", { count: data.possible_duplicates_count })}
+      </h3>
+
+      <p className={cn("text-muted-foreground", compact ? "text-12" : "text-13")}>
+        {t("imports.possibleNote")}
+      </p>
+
+      <ul className="grid gap-2">
+        {data.possible_duplicates.map((item) => (
+          <li
+            key={`${item.transaction_id}-${item.existing_transaction_id}`}
+            className="grid gap-0.5 rounded-12 bg-field px-3 py-2.5"
+          >
+            <span className="text-13 font-bold">
+              {item.description}
+              <span className="font-normal text-muted-soft"> ↔ </span>
+              {item.existing_description}
+            </span>
+
+            <span className="text-12 text-muted-soft tabular-nums">
+              {formatMoney(item.amount, item.currency, { locale: i18n.language })} ·{" "}
+              {new Date(item.occurred_at).toLocaleString(i18n.language)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {data.possible_duplicates_count > data.possible_duplicates.length ? (
+        <p className="text-12 text-muted-soft">
+          {t("imports.possibleMore", {
+            count: data.possible_duplicates_count - data.possible_duplicates.length,
+          })}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

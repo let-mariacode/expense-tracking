@@ -452,18 +452,21 @@ export function createTransactionsService(deps: { db: Database }) {
         const repo = createTransactionsRepository(tx);
         const { row, counterpart } = await lockWithCounterpart(tx, userId, id);
 
-        // A transfer needs both sides: the other one becomes an ordinary transaction.
+        // A transfer is one movement of money: deleting a side deletes both. The link is
+        // dropped first so that neither row points at one that is gone.
         if (counterpart) await unlinkPair(repo, userId, row, counterpart);
 
-        await repo.addAuditEntry({
-          userId,
-          transactionId: id,
-          action: "delete",
-          changes: diff(row, null),
-        });
+        for (const doomed of counterpart ? [row, counterpart] : [row]) {
+          await repo.addAuditEntry({
+            userId,
+            transactionId: doomed.id,
+            action: "delete",
+            changes: diff(doomed, null),
+          });
 
-        if (row.source === "manual") await repo.hardDelete(userId, id);
-        else await repo.softDelete(userId, id);
+          if (doomed.source === "manual") await repo.hardDelete(userId, doomed.id);
+          else await repo.softDelete(userId, doomed.id);
+        }
       });
     },
 

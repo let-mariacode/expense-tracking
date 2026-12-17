@@ -216,6 +216,62 @@ describe("import page", () => {
     expect(screen.queryByText("english text from the server")).not.toBeInTheDocument();
   });
 
+  it("warns about possible duplicates from another source without calling them skipped", async () => {
+    backend.importOutcome = {
+      status: "completed",
+      total_rows: 3,
+      imported_count: 3,
+      duplicates_skipped: 0,
+      skipped_count: 0,
+      error_count: 0,
+      possible_duplicates_count: 3,
+      possible_duplicates: [
+        {
+          transaction_id: "new-1",
+          existing_transaction_id: "old-1",
+          description: "ATB Market 12",
+          existing_description: "Покупка: АТБ",
+          occurred_at: "2026-11-03T10:00:00.000Z",
+          amount: "-125.50",
+          currency: "UAH",
+        },
+        {
+          transaction_id: "new-2",
+          existing_transaction_id: "old-2",
+          description: "Silpo",
+          existing_description: "Покупка: Сільпо",
+          occurred_at: "2026-11-03T10:05:00.000Z",
+          amount: "-80.00",
+          currency: "UAH",
+        },
+      ],
+    };
+
+    const user = renderImports();
+
+    await chooseFile(user, xlsx());
+    await user.click(screen.getByRole("button", { name: "Upload and import" }));
+
+    const section = (await screen.findByRole("region", {
+      name: "3 possible duplicates",
+    })) as HTMLElement;
+
+    expect(within(section).getByText(/ATB Market 12/)).toBeInTheDocument();
+    expect(within(section).getByText(/Покупка: АТБ/)).toBeInTheDocument();
+    expect(within(section).getByText("and 1 more")).toBeInTheDocument();
+    expect(within(section).getByText(/Nothing was removed/)).toBeInTheDocument();
+  });
+
+  it("shows no warning when there are no possible duplicates", async () => {
+    const user = renderImports();
+
+    await chooseFile(user, xlsx());
+    await user.click(screen.getByRole("button", { name: "Upload and import" }));
+    await screen.findByText("The import is finished.");
+
+    expect(screen.queryByText(/possible duplicate/)).not.toBeInTheDocument();
+  });
+
   it("loads the rest of the errors and the skipped rows on request", async () => {
     backend.importOutcome = {
       status: "completed",

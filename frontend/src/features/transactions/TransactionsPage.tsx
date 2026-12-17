@@ -360,19 +360,24 @@ export function TransactionsPage() {
   })();
 
   const deleteDescription = deleting
-    ? t("transactions.deleteText", {
-        name: transactionTitle(deleting, t),
-        amount: formatMoney(deleting.settlement_amount, deleting.settlement_currency, {
-          locale: i18n.language,
-          signDisplay: "exceptZero",
-        }),
-        date: new Date(deleting.occurred_at).toLocaleDateString(i18n.language, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        }),
-        wallet: walletOf(deleting, walletList)?.name ?? "",
-      })
+    ? t(
+        deleting.transfer_transaction_id
+          ? "transactions.deleteTransferText"
+          : "transactions.deleteText",
+        {
+          name: transactionTitle(deleting, t),
+          amount: formatMoney(deleting.settlement_amount, deleting.settlement_currency, {
+            locale: i18n.language,
+            signDisplay: "exceptZero",
+          }),
+          date: new Date(deleting.occurred_at).toLocaleDateString(i18n.language, {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }),
+          wallet: walletOf(deleting, walletList)?.name ?? "",
+        },
+      )
     : "";
 
   const confirm = (

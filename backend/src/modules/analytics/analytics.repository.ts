@@ -11,6 +11,8 @@ export interface AnalyticsRow {
   /** The wallet currency. */
   currency: string;
   categoryId: string | null;
+  /** True for money back linked to a purchase; `categoryId` is then the purchase's category. */
+  refund: boolean;
   /** The transaction's day in the user's time zone, YYYY-MM-DD. */
   localDay: string;
 }
@@ -63,7 +65,11 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
                 occurredAt: transactions.occurredAt,
                 amount: transactions.settlementAmount,
                 currency: transactions.settlementCurrency,
-                categoryId: transactions.categoryId,
+                // A linked refund is counted in the category of its purchase.
+                categoryId: sql<
+                  string | null
+                >`coalesce((select p.category_id from transactions p where p.id = transactions.refund_of_transaction_id), ${transactions.categoryId})`,
+                refund: sql<boolean>`${transactions.refundOfTransactionId} is not null`,
                 localDay: sql<string>`((${transactions.occurredAt} AT TIME ZONE ${timezone})::date)::text`,
               })
               .from(transactions)

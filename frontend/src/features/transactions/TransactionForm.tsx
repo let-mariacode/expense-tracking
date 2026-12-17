@@ -71,6 +71,8 @@ export function TransactionForm({
   const [amount, setAmount] = useState(transaction ? withoutSign(transaction.amount) : "");
   const [walletId, setWalletId] = useState(transaction?.wallet_id ?? "");
   const [toWalletId, setToWalletId] = useState("");
+  /** A transfer between wallets of different currencies: what the other wallet receives. */
+  const [received, setReceived] = useState("");
   const [chosenCurrency, setCurrency] = useState(transaction?.currency);
   const [charged, setCharged] = useState(
     transaction && transaction.currency !== transaction.settlement_currency
@@ -92,6 +94,12 @@ export function TransactionForm({
     mode === "transfer"
       ? (wallet?.currency ?? "UAH")
       : (chosenCurrency ?? wallet?.currency ?? "UAH");
+  const crossCurrency =
+    mode === "transfer" &&
+    !editing &&
+    wallet !== undefined &&
+    toWallet !== undefined &&
+    toWallet.currency !== wallet.currency;
   const foreign = mode !== "transfer" && wallet !== undefined && currency !== wallet.currency;
   const isTransfer = transaction ? transaction.transfer_transaction_id !== null : false;
   const kind: CategoryKind = mode === "income" ? "income" : "expense";
@@ -114,6 +122,12 @@ export function TransactionForm({
       // If any step fails the ones already made are removed again.
       const created: string[] = [];
 
+      // Between wallets of different currencies the credited amount is typed in, never derived.
+      const receivedAmount =
+        toWallet && wallet && toWallet.currency !== wallet.currency
+          ? (parseAmountInput(received, { minorUnits: minorUnits(toWallet.currency) }) ?? undefined)
+          : undefined;
+
       try {
         const out = await api.createTransaction(input);
 
@@ -121,8 +135,8 @@ export function TransactionForm({
 
         const incoming = await api.createTransaction({
           wallet_id: toWallet?.id ?? "",
-          amount: input.amount.replace("-", ""),
-          currency: input.currency,
+          amount: receivedAmount ?? input.amount.replace("-", ""),
+          currency: toWallet?.currency ?? input.currency,
           description: input.description,
         });
 
@@ -202,7 +216,11 @@ export function TransactionForm({
     if (mode === "transfer" && !editing) {
       if (!toWallet || toWallet.id === wallet.id) return "validation.transferWalletRequired";
 
-      if (toWallet.currency !== wallet.currency) return "validation.transferCurrencyMismatch";
+      if (toWallet.currency !== wallet.currency) {
+        const credited = parseAmountInput(received, { minorUnits: minorUnits(toWallet.currency) });
+
+        if (credited === null) return "validation.transferReceivedInvalid";
+      }
     }
 
     const sign = mode === "income" ? "" : "-";
@@ -424,7 +442,9 @@ export function TransactionForm({
             value={toWalletId}
             onChange={(event) => setToWalletId(event.target.value)}
           >
-            <NativeSelectOption value="">{t("transactions.transfer.choose")}</NativeSelectOption>
+            <NativeSelectOption value="">
+              {t("transactions.transfer.chooseWallet")}
+            </NativeSelectOption>
 
             {wallets
               .filter((option) => option.id !== wallet?.id)
@@ -436,6 +456,24 @@ export function TransactionForm({
           </NativeSelect>
 
           <p className="text-12 text-muted-soft">{t("transactions.dialog.transferHint")}</p>
+        </div>
+      ) : null}
+
+      {crossCurrency && toWallet ? (
+        <div className="grid gap-1.5">
+          <label htmlFor="tx-received" className={LABEL}>
+            {t("transactions.dialog.received", { currency: toWallet.currency })}
+          </label>
+
+          <Input
+            id="tx-received"
+            inputMode="decimal"
+            autoComplete="off"
+            value={received}
+            onChange={(event) => setReceived(event.target.value)}
+          />
+
+          <p className="text-12 text-muted-soft">{t("transactions.dialog.receivedHint")}</p>
         </div>
       ) : null}
 

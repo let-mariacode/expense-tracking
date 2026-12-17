@@ -42,6 +42,29 @@ describe("summarize", () => {
     ]);
   });
 
+  it("lets a refund linked to its purchase reduce the expenses of the purchase's category", () => {
+    const refund = { ...item("30", "food"), refund: true };
+    const result = summarize([item("-100", "food"), item("-50", "taxi"), refund], "UAH");
+
+    expect(result.totalExpenses).toBe("120.00");
+    expect(result.totalIncome).toBe("0.00");
+    expect(result.net).toBe("-120.00");
+    expect(result.expenseCount).toBe(2);
+    expect(result.incomeCount).toBe(0);
+    expect(result.expenseCategories).toEqual([
+      { categoryId: "food", total: "70.00", percentage: "58.33", count: 1 },
+      { categoryId: "taxi", total: "50.00", percentage: "41.67", count: 1 },
+    ]);
+    expect(result.incomeCategories).toEqual([]);
+  });
+
+  it("keeps the net the same whether a refund is linked or not", () => {
+    const unlinked = summarize([item("-100"), item("30")], "UAH");
+    const linked = summarize([item("-100"), { ...item("30"), refund: true }], "UAH");
+
+    expect(linked.net).toBe(unlinked.net);
+  });
+
   it("adds without floating-point error", () => {
     const result = summarize(
       Array.from({ length: 10 }, () => item("-0.10")),
@@ -185,5 +208,24 @@ describe("trend", () => {
         "UAH",
       ),
     ).toThrow("outside the requested range");
+  });
+});
+
+describe("trend with refunds", () => {
+  it("takes a linked refund off the expenses of the period it arrives in", () => {
+    const series = trend(
+      [
+        item("-100", "food", "2026-11-20"),
+        item("-40", "food", "2026-12-02"),
+        { ...item("30", "food", "2026-12-10"), refund: true },
+      ],
+      { from: "2026-11-01", to: "2026-12-31", interval: "month" },
+      "UAH",
+    );
+
+    expect(series).toEqual([
+      { period: "2026-11", expenses: "100.00", income: "0.00", net: "-100.00" },
+      { period: "2026-12", expenses: "10.00", income: "0.00", net: "-10.00" },
+    ]);
   });
 });

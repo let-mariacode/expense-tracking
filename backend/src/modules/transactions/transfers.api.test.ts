@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../../infrastructure/database/client.js";
@@ -241,16 +241,19 @@ describe("DELETE /transactions/:id/transfer", () => {
 });
 
 describe("transfers and other changes", () => {
-  it("deleting one side turns the other into an ordinary transaction", async () => {
+  it("deleting one side deletes the other side too", async () => {
     const { out, into } = await pair();
 
     await link(alice, out, into);
 
     expect((await alice.delete(`/transactions/${out}`)).statusCode).toBe(204);
 
-    const [row] = await db.select().from(transactions).where(eq(transactions.id, into));
+    const rows = await db
+      .select()
+      .from(transactions)
+      .where(inArray(transactions.id, [out, into]));
 
-    expect(row?.transferTransactionId).toBeNull();
+    expect(rows).toEqual([]);
   });
 
   it("a hidden bank transaction does not stay linked", async () => {
@@ -268,9 +271,10 @@ describe("transfers and other changes", () => {
     expect(rows[0]?.deletedAt).not.toBeNull();
     expect(rows[0]?.transferTransactionId).toBeNull();
 
-    const [other] = await db.select().from(transactions).where(eq(transactions.id, into));
+    // The other side went with it (a manual row is removed for good).
+    const other = await db.select().from(transactions).where(eq(transactions.id, into));
 
-    expect(other?.transferTransactionId).toBeNull();
+    expect(other).toEqual([]);
   });
 
   it("refuses edits that would break the transfer, and allows the others", async () => {

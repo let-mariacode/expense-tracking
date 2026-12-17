@@ -95,7 +95,7 @@
     "timezoneInvalid": "Choose a time zone from the list",
     "passwordMismatch": "Passwords do not match",
     "transferWalletRequired": "Choose the wallet the money goes to",
-    "transferCurrencyMismatch": "Transfers between wallets in different currencies are not supported yet"
+    "transferReceivedInvalid": "Enter the amount the other wallet receives"
   },
   "profile": {
     "loading": "Loading profile…",
@@ -284,6 +284,15 @@
     },
     "allDuplicates": "Every transaction in this statement was already in your wallet, so nothing was added.",
     "errorsTitle": "Rows that could not be imported",
+    "possibleTitle_one": "{{count}} possible duplicate",
+    "possibleTitle_other": "{{count}} possible duplicates",
+    "possibleTitle_few": "{{count}} possible duplicates",
+    "possibleTitle_many": "{{count}} possible duplicates",
+    "possibleNote": "These rows were imported, but the wallet already has a transaction with the same amount and time and a different description, for example from a PDF and an XLSX of the same statement. Nothing was removed: check them and delete the extra ones by hand.",
+    "possibleMore_one": "and {{count}} more",
+    "possibleMore_other": "and {{count}} more",
+    "possibleMore_few": "and {{count}} more",
+    "possibleMore_many": "and {{count}} more",
     "skippedTitle": "Skipped rows",
     "duplicatesTitle": "Rows that were already imported",
     "rowNumber": "Row in the file",
@@ -381,7 +390,7 @@
       },
       "namesNeedHeader": "Without a header row, columns can only be given as numbers."
     },
-    "introShort": "CSV or XLSX up to 10 MB. Transactions that already exist are skipped.",
+    "introShort": "CSV or XLSX up to 10 MB (PDF for Wise, PrivatBank and Revolut). Transactions that already exist are skipped.",
     "fileEmptyTitle": "Choose or drop a statement file",
     "fileEmptyHint": "CSV or XLSX, up to 10 MB",
     "fileEmptyHintPdf": "CSV, XLSX or PDF, up to 10 MB",
@@ -499,6 +508,9 @@
       "noRules": "No rules yet. The category is decided by the MCC code or the model.",
       "note": "Deleting a rule does not change categories that are already assigned.",
       "deleteRule": "Delete rule",
+      "merchantName": "Merchant name",
+      "merchantPlaceholder": "Merchant, for example Uber",
+      "addRule": "Add rule",
       "deleteRuleTitle": "Delete the rule?",
       "expense": "expenses",
       "income": "income",
@@ -623,6 +635,8 @@
       "noCandidates": "No matching transactions found. Add or find the other side first.",
       "counterpart": "The other side of the transfer",
       "choose": "Choose a transaction…",
+      "chooseWallet": "Choose a wallet…",
+      "untitled": "Transfer between wallets",
       "confirm": "Confirm transfer"
     },
     "categorySources": {
@@ -646,6 +660,7 @@
     "emptyText": "Add the first one by hand or upload a bank statement. Whatever is already in the wallet will not be duplicated.",
     "nothingFound": "Nothing found",
     "deleteTitle": "Delete transaction?",
+    "deleteTransferText": "{{name}}, {{amount}}, {{date}}. This is a transfer between wallets: both sides will be deleted and the balances of both wallets will change. This cannot be undone.",
     "deleteText": "{{name}}, {{amount}}, {{date}}. The balance of wallet “{{wallet}}” will change. This cannot be undone.",
     "subtitle": {
       "count_one": "{{shown}} operation",
@@ -701,6 +716,8 @@
         "transfer": "Create transfer"
       },
       "toWallet": "To wallet",
+      "received": "Amount received in {{currency}}",
+      "receivedHint": "The amount that reaches the other wallet. The rate follows from the two amounts.",
       "transferHint": "A transfer between wallets is not counted as expense or income.",
       "categoryHint": "Not chosen? We will pick the category automatically by rule, MCC code or model."
     },

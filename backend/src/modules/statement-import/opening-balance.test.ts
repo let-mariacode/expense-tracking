@@ -42,7 +42,13 @@ describe("inferOpeningBalance", () => {
   });
 
   it("ignores rows that are not transactions", () => {
-    const skipped: RowOutcome = { kind: "skipped", rowNumber: 2, code: "zero_amount", message: "", raw: [] };
+    const skipped: RowOutcome = {
+      kind: "skipped",
+      rowNumber: 2,
+      code: "zero_amount",
+      message: "",
+      raw: [],
+    };
 
     expect(inferOpeningBalance([skipped, row("2026-09-09T00:00:00Z", "-1.00", "9")], "UAH")).toBe(
       "10.00",

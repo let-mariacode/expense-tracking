@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ClassifierError, parseAnswer } from "./classifier.js";
 import { createGeminiClassifier } from "./gemini.js";
 import { categoryOfMcc, MCC_CATEGORIES } from "./mcc.js";
-import { looksPersonal, merchantKey } from "./merchant.js";
+import { looksPersonal, merchantKey, ruleKey } from "./merchant.js";
 
 const SLUGS = ["groceries", "restaurants"];
 
@@ -12,6 +12,17 @@ const request = {
   direction: "expense" as const,
   categorySlugs: SLUGS,
 };
+
+describe("ruleKey", () => {
+  it("takes the first word of a merchant key", () => {
+    expect(ruleKey("uber trip")).toBe("uber");
+    expect(ruleKey("silpo")).toBe("silpo");
+  });
+
+  it("keeps the whole key when it starts with a very short word", () => {
+    expect(ruleKey("ip romashka")).toBe("ip romashka");
+  });
+});
 
 describe("merchantKey", () => {
   it("drops card numbers, ids and trailing locations", () => {

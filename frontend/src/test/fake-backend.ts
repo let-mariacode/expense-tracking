@@ -282,6 +282,19 @@ export function fakeBackend() {
       return json(200, { rules: state.merchantRules });
     }
 
+    if (collection === "merchant-rules" && method === "POST") {
+      const rule = {
+        id: `rule-${(nextId += 1)}`,
+        merchant_key: String(payload.merchant).toLowerCase().split(" ")[0],
+        kind: "expense",
+        category_id: payload.category_id,
+      };
+
+      state.merchantRules.push(rule);
+
+      return json(201, { rule, updated_count: 0 });
+    }
+
     if (collection === "merchant-rules" && method === "DELETE") {
       state.merchantRules = state.merchantRules.filter((rule) => rule.id !== id);
 

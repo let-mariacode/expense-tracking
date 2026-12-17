@@ -367,6 +367,53 @@ describe("GET /analytics/summary", () => {
   });
 });
 
+describe("linked refunds", () => {
+  it("reduce the expenses of the purchase's category instead of counting as income", async () => {
+    const uah = await wallet(alice, "UAH");
+    const food = await systemCategory(alice, "expense", 0);
+    const transport = await systemCategory(alice, "expense", 1);
+
+    const purchase = await add(alice, uah, "-100", "2026-12-01T10:00:00Z", food);
+
+    await add(alice, uah, "-50", "2026-12-01T11:00:00Z", transport);
+
+    const refund = await add(alice, uah, "30", "2026-12-02T10:00:00Z");
+
+    // Before the link the refund is plain income.
+    expect(await summary(alice, "from=2026-12-01&to=2026-12-31")).toMatchObject({
+      total_expenses: "150.00",
+      total_income: "30.00",
+    });
+
+    expect((await alice.patch(`/transactions/${refund}`, { refund_of: purchase })).statusCode).toBe(
+      200,
+    );
+
+    const result = await summary(alice, "from=2026-12-01&to=2026-12-31");
+
+    expect(result).toMatchObject({
+      total_expenses: "120.00",
+      total_income: "0.00",
+      net: "-120.00",
+      expense_count: 2,
+      income_count: 0,
+    });
+
+    expect(result.expense_categories).toEqual([
+      { category_id: food, total: "70.00", percentage: "58.33", count: 1 },
+      { category_id: transport, total: "50.00", percentage: "41.67", count: 1 },
+    ]);
+
+    const trends = await alice.get(
+      "/analytics/trends?from=2026-12-01&to=2026-12-31&interval=month",
+    );
+
+    expect(trends.json<Trends>().series).toEqual([
+      { period: "2026-12", expenses: "120.00", income: "0.00", net: "-120.00" },
+    ]);
+  });
+});
+
 describe("GET /analytics/trends", () => {
   it("returns one point per day, with zeros for quiet days", async () => {
     const uah = await wallet(alice, "UAH");

@@ -284,6 +284,57 @@ describe("POST /transactions/import", () => {
     expect((await db.select().from(transactions)).length).toBe(4);
   });
 
+  it("warns about rows that match another source in amount and time but not in description, and skips nothing", async () => {
+    const walletId = await wallet(alice);
+
+    await importFile(alice, walletId, xlsxFile(november()));
+
+    // The same operations as another export words them: other descriptions.
+    const reworded = privatXlsx([
+      PURCHASE(0, "ATB Market 12", -125.5),
+      PURCHASE(5, "Сільпо", -80),
+      PURCHASE(30, "Кава", -45),
+    ]);
+
+    const second = (await importFile(alice, walletId, xlsxFile(reworded))) as Import & {
+      possible_duplicates_count: number;
+      possible_duplicates: { description: string; existing_description: string; amount: string }[];
+    };
+
+    // Nothing is skipped or removed: all three were stored.
+    expect(second).toMatchObject({ imported_count: 3, duplicates_skipped: 0 });
+    expect((await db.select().from(transactions)).length).toBe(6);
+
+    expect(second.possible_duplicates_count).toBe(2);
+    expect(second.possible_duplicates.map((d) => [d.description, d.existing_description])).toEqual(
+      expect.arrayContaining([
+        ["ATB Market 12", expect.stringContaining("АТБ")],
+        ["Сільпо", expect.stringContaining("Сільпо")],
+      ]),
+    );
+    expect(second.possible_duplicates.map((d) => d.amount).toSorted()).toEqual([
+      "-125.50",
+      "-80.00",
+    ]);
+  });
+
+  it("reports no possible duplicates for a first import or an identical re-import", async () => {
+    const walletId = await wallet(alice);
+
+    const first = (await importFile(alice, walletId, xlsxFile(november()))) as Import & {
+      possible_duplicates_count: number;
+    };
+
+    const again = (await importFile(alice, walletId, xlsxFile(november()))) as Import & {
+      possible_duplicates_count: number;
+      possible_duplicates: unknown[];
+    };
+
+    expect(first.possible_duplicates_count).toBe(0);
+    expect(again.possible_duplicates_count).toBe(0);
+    expect(again.possible_duplicates).toEqual([]);
+  });
+
   it("keeps two identical purchases of one statement apart, and still dedups them on re-import", async () => {
     const walletId = await wallet(alice);
 

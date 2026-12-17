@@ -82,6 +82,7 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
           localDay: row.localDay,
           categoryId: row.categoryId,
           amount: converted.amount,
+          refund: row.refund,
         });
 
         return;

@@ -61,7 +61,24 @@ export const importResponseSchema = z.object({
   finished_at: z.iso.datetime().nullable(),
 });
 
+export const possibleDuplicateSchema = z.object({
+  transaction_id: z.uuid().describe("The row this import stored"),
+  existing_transaction_id: z.uuid().describe("The row that was already there"),
+  description: z.string().describe("Description of the new row"),
+  existing_description: z.string(),
+  occurred_at: z.iso.datetime(),
+  amount: z.string().describe("Settlement amount, a decimal string"),
+  currency: z.string(),
+});
+
 export const importDetailResponseSchema = importResponseSchema.extend({
+  possible_duplicates_count: z
+    .number()
+    .int()
+    .describe(
+      "Rows this import stored that match a row from another source in wallet, amount, currency and time but not in description. A warning only: nothing is skipped",
+    ),
+  possible_duplicates: z.array(possibleDuplicateSchema).describe("The first of them"),
   errors: z
     .array(importErrorSchema)
     .describe("The first rows that failed; see the rows endpoint for all"),

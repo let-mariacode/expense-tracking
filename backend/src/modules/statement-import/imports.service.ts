@@ -189,6 +189,15 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
     list: (userId: string, limit: number) => repo.list(userId, limit),
 
+    /** Rows of a finished import that look like rows stored from another source (a warning only). */
+    async possibleDuplicates(userId: string, id: string) {
+      const found = await this.get(userId, id);
+
+      if (found.status !== "completed") return { total: 0, items: [] };
+
+      return repo.findPossibleDuplicates(userId, id);
+    },
+
     /** One page of row outcomes in file order; `after` is the last row number of the previous page. */
     async rows(
       userId: string,
