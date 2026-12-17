@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { MCC_CATEGORIES } from "./mcc.js";
+
 import { MCC_REFERENCE } from "./mcc-reference.data.js";
 import { mccInfo } from "./mcc-reference.js";
+import { MCC_CATEGORIES } from "./mcc.js";
 
 describe("MCC reference", () => {
   it("describes a code in Ukrainian and English, with its group", () => {

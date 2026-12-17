@@ -1,9 +1,11 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import type { AuthConfig } from "../../app/config/env.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
 import { toUserResponse } from "../users/users.schemas.js";
+
 import {
   authResponseSchema,
   changePasswordBodySchema,
@@ -103,8 +105,8 @@ export const authRoutes: FastifyPluginAsyncZod<{
 
         return { tokens: toTokensResponse(tokens) };
       } catch (err) {
-        // A dead token is useless to the browser; drop it so the client stops retrying.
         if (err instanceof AppError && err.statusCode === 401) clearRefreshCookie(reply, config);
+
         throw err;
       }
     },
@@ -123,6 +125,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
     },
     async (request, reply) => {
       const refreshToken = readRefreshCookie(request);
+
       if (refreshToken) await authService.logout(refreshToken);
 
       clearRefreshCookie(reply, config);

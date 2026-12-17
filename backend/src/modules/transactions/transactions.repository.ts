@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   transactionAuditLog,
@@ -8,29 +9,22 @@ import {
   type NewTransactionRow,
   type TransactionRow,
 } from "../../infrastructure/database/schema/index.js";
+
 import type { Cursor } from "./cursor.js";
 import { createSplitsRepository } from "./splits.repository.js";
 
 export interface TransactionFilters {
   walletId?: string | undefined;
-  /** null selects uncategorized transactions. */
   categoryId?: string | null | undefined;
   type?: "income" | "expense" | undefined;
-  /** Inclusive. */
   from?: Date | undefined;
-  /** Exclusive. */
   to?: Date | undefined;
-  /** Already normalized with normalizeText. */
   search?: string | undefined;
-  /** linked: only transfers; unlinked: only transactions that are not transfers. */
   transfer?: "linked" | "unlinked" | undefined;
-  /** flagged: online store or unclear merchant (Q23); or one of the two kinds. */
   flag?: "flagged" | "online_store" | "unclear" | undefined;
-  /** split: divided into parts; unsplit: not divided. */
   split?: "split" | "unsplit" | undefined;
 }
 
-/** Makes LIKE treat the user's %, _ and \ as ordinary characters. */
 const likePattern = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
 function filterConditions(filters: TransactionFilters) {
@@ -69,10 +63,8 @@ function filterConditions(filters: TransactionFilters) {
 const owned = (userId: string, id: string) =>
   and(eq(transactions.userId, userId), eq(transactions.id, id));
 
-/** Every method takes the owner's id: there is no unscoped lookup. */
 export function createTransactionsRepository(db: Database) {
   return {
-    /** Newest first; rows strictly after the cursor in that order. */
     list(
       userId: string,
       filters: TransactionFilters,
@@ -97,7 +89,6 @@ export function createTransactionsRepository(db: Database) {
         .limit(page.limit);
     },
 
-    /** A live (not soft-deleted) row, not locked: it may change right after being read. */
     async find(userId: string, id: string): Promise<TransactionRow | undefined> {
       const [row] = await db
         .select()
@@ -108,7 +99,6 @@ export function createTransactionsRepository(db: Database) {
       return row;
     },
 
-    /** A live (not soft-deleted) row, locked until the caller's transaction ends. */
     async findForUpdate(userId: string, id: string): Promise<TransactionRow | undefined> {
       const [row] = await db
         .select()
@@ -120,7 +110,6 @@ export function createTransactionsRepository(db: Database) {
       return row;
     },
 
-    /** Live rows of the owner, locked in id order so two transfer requests cannot deadlock. */
     findManyForUpdate(userId: string, ids: string[]): Promise<TransactionRow[]> {
       return db
         .select()
@@ -171,7 +160,6 @@ export function createTransactionsRepository(db: Database) {
       await db.delete(transactions).where(owned(userId, id));
     },
 
-    /** Uncategorizes every transaction of a category, with one audit entry each. */
     async clearCategory(userId: string, categoryId: string): Promise<void> {
       await createSplitsRepository(db).auditCategoryRemoval(userId, categoryId);
 

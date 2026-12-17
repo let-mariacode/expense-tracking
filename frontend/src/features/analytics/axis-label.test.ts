@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { axisLabel, niceStep, niceTicks } from "./AnalyticsCharts.tsx";
 
 describe("axisLabel", () => {

@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import type { Logger } from "pino";
+
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankAccounts,
@@ -7,6 +8,7 @@ import {
   wallets,
   type MonobankAccountRow,
 } from "../../../infrastructure/database/schema/index.js";
+
 import {
   MonobankError,
   STATEMENT_INTERVAL_MS,
@@ -18,16 +20,10 @@ import {
 import { dropReplacedHolds, ingestStatementItems } from "./ingest-items.js";
 import type { TokenCipher } from "./token-cipher.js";
 
-/** How often an account is caught up without being asked. Webhooks can be missed. */
 export const SCHEDULED_SYNC_MS = 60 * 60 * 1000;
 
-/** Re-read on every catch-up: a movement can appear a while after its own time. */
 export const SYNC_OVERLAP_MS = 3 * 24 * 60 * 60 * 1000;
 
-/**
- * Walking back stops after this many empty windows in a row. The API has no
- * account opening date, and one quiet month must not end the history.
- */
 export const EMPTY_WINDOWS_TO_STOP = 3;
 
 export interface SyncDeps {
@@ -39,8 +35,9 @@ export interface SyncDeps {
 }
 
 export type SyncStepResult =
-  /** Nothing to do, or the 60-second interval has not passed. */
-  { outcome: "idle" } | { outcome: "synced"; imported: number } | { outcome: "failed" };
+  | { outcome: "idle" }
+  | { outcome: "synced"; imported: number }
+  | { outcome: "failed" };
 
 interface Work {
   account: MonobankAccountRow;
@@ -57,7 +54,6 @@ export function needsCatchUp(account: MonobankAccountRow, now: Date): boolean {
   );
 }
 
-/** Recent movements before old history; accounts that just failed go last. */
 async function nextWork(db: Database, userId: string, now: Date): Promise<Work | undefined> {
   const rows = await db
     .select({ account: monobankAccounts, currency: wallets.currency })
@@ -79,10 +75,10 @@ async function nextWork(db: Database, userId: string, now: Date): Promise<Work |
   return backfill ? { ...backfill, kind: "backfill" } : undefined;
 }
 
-/** The time range of the next request of a piece of work. */
 function windowOf({ account, kind }: Work, now: Date) {
   if (kind === "backfill") {
     const windowTo = account.historyFrom;
+
     const from = new Date(
       Math.max(
         (account.backfillTarget as Date).getTime(),
@@ -96,6 +92,7 @@ function windowOf({ account, kind }: Work, now: Date) {
   const from = new Date(
     Math.max(account.historyFrom.getTime(), account.syncedTo.getTime() - SYNC_OVERLAP_MS),
   );
+
   const windowTo =
     account.forwardWindowTo ??
     new Date(Math.min(now.getTime(), from.getTime() + STATEMENT_WINDOW_MS));
@@ -103,16 +100,11 @@ function windowOf({ account, kind }: Work, now: Date) {
   return { from, windowTo, to: account.forwardPageTo ?? windowTo };
 }
 
-/**
- * A full page means older movements of the window were cut off: the next
- * request ends at the oldest one received. Undefined when the window is done.
- */
 function nextPageTo(items: StatementItem[], from: Date, to: Date): Date | undefined {
   if (items.length < STATEMENT_PAGE_SIZE) return undefined;
 
   let oldest = Math.min(...items.map((item) => item.time)) * 1000;
 
-  // A whole page within one second would otherwise be requested forever.
   if (oldest >= to.getTime()) oldest = to.getTime() - 1000;
 
   return oldest >= from.getTime() ? new Date(oldest) : undefined;
@@ -125,6 +117,7 @@ function cursorUpdate(
   now: Date,
 ): Partial<MonobankAccountRow> {
   const { account, kind } = work;
+
   const pageTo = nextPageTo(items, range.from, range.to);
 
   if (kind === "forward") {
@@ -144,6 +137,7 @@ function cursorUpdate(
 
   const empty = items.length === 0 && account.backfillPageTo === null;
   const emptyWindows = empty ? account.backfillEmptyWindows + 1 : 0;
+
   const done =
     emptyWindows >= EMPTY_WINDOWS_TO_STOP ||
     range.from.getTime() <= (account.backfillTarget as Date).getTime();
@@ -156,16 +150,12 @@ function cursorUpdate(
   };
 }
 
-/**
- * Makes at most one statement request for a connection and stores the result.
- * All progress is in the database, so it resumes after a restart. The request
- * slot is claimed with one UPDATE, so two processes never both use it.
- */
 export async function runSyncStep(
   deps: SyncDeps,
   integration: { id: string; userId: string },
 ): Promise<SyncStepResult> {
   const { db, client, cipher, logger } = deps;
+
   const now = new Date(Math.floor((deps.now?.() ?? new Date()).getTime() / 1000) * 1000);
 
   const work = await nextWork(db, integration.userId, now);
@@ -187,6 +177,7 @@ export async function runSyncStep(
   if (!claimed) return { outcome: "idle" };
 
   const range = windowOf(work, now);
+
   const accountId = work.account.id;
 
   try {

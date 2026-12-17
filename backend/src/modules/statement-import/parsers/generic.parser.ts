@@ -18,11 +18,11 @@ import {
   parseDateTimeCell,
   parseTimeOfDay,
 } from "../values.js";
+
 import type { GenericMapping } from "./generic.mapping.js";
 
 type ColumnRef = string | number;
 
-/** Column index of a reference, or a file-level error when the header has no such column. */
 function resolveColumn(ref: ColumnRef, header: Cell[] | undefined, field: string): number {
   if (typeof ref === "number") return ref - 1;
 
@@ -42,12 +42,6 @@ function resolveColumn(ref: ColumnRef, header: Cell[] | undefined, field: string
 const at = (row: Cell[], index: number | undefined) =>
   index === undefined ? undefined : row[index];
 
-/**
- * The generic format: the user says which column holds what. Used for banks
- * without a dedicated parser. The same rules as every other parser apply:
- * the amounts are decimal, the currency must be the wallet's (or the row must
- * say what the wallet was charged), and zero rows are skipped.
- */
 export function createGenericParser(mapping: GenericMapping): StatementParser {
   return {
     parse(grid: Grid, context): RowOutcome[] {
@@ -92,7 +86,6 @@ export function createGenericParser(mapping: GenericMapping): StatementParser {
             });
 
             if (columns.time !== undefined && !isEmptyCell(row[columns.time])) {
-              // A date column holding only the date, and a time column: add the time of day.
               occurredAt = new Date(
                 occurredAt.getTime() + parseTimeOfDay(row[columns.time]) * 1000,
               );
@@ -113,6 +106,7 @@ export function createGenericParser(mapping: GenericMapping): StatementParser {
               const debit = isEmptyCell(at(row, columns.debit))
                 ? undefined
                 : parseAmountCell(at(row, columns.debit), separator).abs();
+
               const credit = isEmptyCell(at(row, columns.credit))
                 ? undefined
                 : parseAmountCell(at(row, columns.credit), separator).abs();
@@ -141,7 +135,6 @@ export function createGenericParser(mapping: GenericMapping): StatementParser {
               settlementAmount = parseAmountCell(row[columns.settlement], separator);
               settlementCurrency = context.walletCurrency;
 
-              // The settlement column follows the sign convention of the amount column.
               if (mapping.invert_sign) settlementAmount = settlementAmount.neg();
             } else if (columns.settlement !== undefined && !isEmptyCell(row[columns.settlement])) {
               const given = parseAmountCell(row[columns.settlement], separator);

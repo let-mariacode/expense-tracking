@@ -1,6 +1,10 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import { toLiveConversionResponse } from "../currencies/rates.schemas.js";
+import type { RatesService } from "../currencies/rates.service.js";
+
 import {
   createWalletBodySchema,
   listWalletsQuerySchema,
@@ -8,8 +12,6 @@ import {
   updateWalletBodySchema,
   walletResponseSchema,
 } from "./wallets.schemas.js";
-import { toLiveConversionResponse } from "../currencies/rates.schemas.js";
-import type { RatesService } from "../currencies/rates.service.js";
 import type { WalletsService } from "./wallets.service.js";
 
 export const walletsRoutes: FastifyPluginAsyncZod<{
@@ -41,7 +43,6 @@ export const walletsRoutes: FastifyPluginAsyncZod<{
 
       const displayCurrency = request.query.display_currency;
 
-      // "Worth now": balances use current rates, not the rates of each transaction's day.
       const conversions = displayCurrency
         ? await ratesService.convertAtCurrentRates(
             wallets.map((wallet) => ({

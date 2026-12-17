@@ -1,10 +1,11 @@
 import type { TFunction } from "i18next";
+
 import type { AnalyticsSummary, Category, MerchantRule } from "@/api/schemas.ts";
 import { AVATAR_STYLES, avatarStyle } from "@/features/transactions/view.ts";
 import { compareAmounts } from "@/lib/money.ts";
+
 import { categoryName } from "./category-names.ts";
 
-/** The mockup's colours for the built-in categories, as indexes into the avatar palette. */
 const SYSTEM_COLOUR: Record<string, number> = {
   groceries: 0,
   restaurants: 5,
@@ -15,14 +16,12 @@ const SYSTEM_COLOUR: Record<string, number> = {
   entertainment: 1,
 };
 
-/** Colour pair of a category: fixed for the mockup's ones, otherwise stable per name. */
 export function categoryAvatar(category: Category, name: string): string {
   const index = category.slug ? SYSTEM_COLOUR[category.slug] : undefined;
 
   return index === undefined ? avatarStyle(category.id || name) : (AVATAR_STYLES[index] ?? "");
 }
 
-/** "Пр" for "Продукти": the first letter capital, the second small. */
 export function categoryInitials(name: string): string {
   const [first = "", second = ""] = [...name.trim()];
 
@@ -34,19 +33,12 @@ export interface CategoryRowData {
   name: string;
   avatar: string;
   initials: string;
-  /** This month's total in the display currency; null when nothing was booked. */
   total: string | null;
-  /** Transactions this month. */
   count: number;
-  /** Share of the month's expenses (or income), as the API reports it. */
   percentage: string | null;
   rules: number;
 }
 
-/**
- * Every category with this month's figures: expense categories first, each group by
- * its total, largest first, and by name where totals are equal.
- */
 export function categoryRows(
   categories: readonly Category[],
   summary: AnalyticsSummary | undefined,

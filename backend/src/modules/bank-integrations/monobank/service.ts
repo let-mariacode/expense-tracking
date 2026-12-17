@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { Logger } from "pino";
+
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankAccounts,
@@ -12,6 +13,7 @@ import {
 import { AppError, notFound } from "../../../shared/errors/app-error.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import { serializeMoney } from "../../../shared/money/money.js";
+
 import { MonobankError, type MonobankClient, type StatementItem } from "./client.js";
 import { ingestStatementItems } from "./ingest-items.js";
 import { currencyOf, fromMinorUnits } from "./mapping.js";
@@ -20,7 +22,6 @@ import { hashSecret, registerWebhook as registerWebhookFor, WEBHOOK_PATH } from 
 
 export { WEBHOOK_PATH };
 
-/** Monobank opened in 2017: nothing older is ever asked for. */
 export const EARLIEST_HISTORY = new Date("2017-01-01T00:00:00Z");
 
 export const MAX_HISTORY_MONTHS = 120;
@@ -29,9 +30,7 @@ export interface MonobankServiceDeps {
   db: Database;
   client: MonobankClient;
   cipher: TokenCipher;
-  /** Where Monobank can reach this API. Without it no webhook is registered. */
   publicBaseUrl?: string | undefined;
-  /** Asks the worker to sync now. Without it (no Redis) manual sync is refused. */
   enqueueSync?: (() => Promise<void>) | undefined;
   logger: Pick<Logger, "info" | "warn">;
   now?: (() => Date) | undefined;
@@ -42,7 +41,6 @@ const notConnected = () => notFound("monobank_not_connected", "Monobank is not c
 const queueUnavailable = () =>
   new AppError(503, "queue_unavailable", "Synchronization is not available");
 
-/** `months` before `now`, or undefined when no older history is asked for. */
 function historyTarget(now: Date, months: number): Date | undefined {
   if (months <= 0) return undefined;
 
@@ -53,9 +51,9 @@ function historyTarget(now: Date, months: number): Date | undefined {
   return target < EARLIEST_HISTORY ? EARLIEST_HISTORY : target;
 }
 
-/** The cursor change that makes the account walk back to `target`, if it has not already. */
 function deepen(account: MonobankAccountRow, target: Date | undefined) {
   if (!target || target >= account.historyFrom) return {};
+
   if (account.backfillTarget && account.backfillTarget <= target) return {};
 
   return { backfillTarget: target, backfillEmptyWindows: 0 };
@@ -79,7 +77,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
   const { db, client, cipher, logger } = deps;
   const clock = deps.now ?? (() => new Date());
 
-  /** The current time in whole seconds, the precision of statement times. */
   const now = () => new Date(Math.floor(clock().getTime() / 1000) * 1000);
 
   async function findIntegration(userId: string): Promise<MonobankIntegrationRow | undefined> {
@@ -151,10 +148,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
   return {
     status,
 
-    /**
-     * Checks the token with client-info and only then stores it, encrypted.
-     * Each account becomes a wallet, or is matched to the one it already has.
-     */
     async connect(userId: string, token: string, historyMonths: number) {
       const info = await client.getClientInfo(token).catch((err: unknown) => {
         throw providerError(err);
@@ -163,10 +156,10 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       const at = now();
       const target = historyTarget(at, historyMonths);
       const encrypted = cipher.encrypt(token, userId);
+
       const skipped: { currency_code: number; masked_pan: string | null }[] = [];
 
       await db.transaction(async (tx) => {
-        // One connection change per user at a time.
         await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
 
         const credentials = {
@@ -183,7 +176,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
           .values({ userId, ...credentials, nextStatementAt: at })
           .onConflictDoUpdate({ target: monobankIntegrations.userId, set: credentials });
 
-        // A jar is read like an account; it only differs in the wallet it gets.
         const entries = [
           ...info.accounts.map((account) => ({ ...account, jarTitle: undefined })),
           ...info.jars.map((jar) => ({
@@ -199,11 +191,14 @@ export function createMonobankService(deps: MonobankServiceDeps) {
 
         for (const account of entries) {
           const isJar = account.jarTitle !== undefined;
+
           const currency = currencyOf(account.currencyCode);
+
           const maskedPan = account.maskedPan[0] ?? null;
 
           if (!currency) {
             skipped.push({ currency_code: account.currencyCode, masked_pan: maskedPan });
+
             continue;
           }
 
@@ -228,6 +223,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
               .update(monobankAccounts)
               .set({ ...balance, ...deepen(existing, target), syncRequestedAt: at })
               .where(eq(monobankAccounts.id, existing.id));
+
             continue;
           }
 
@@ -242,11 +238,9 @@ export function createMonobankService(deps: MonobankServiceDeps) {
             .values({
               userId,
               name,
-              // A jar is not a card; it is an account of the bank inside the app.
               type: isJar ? "ewallet" : "bank_card",
               kind: isJar ? "jar" : "regular",
               currency,
-              // Own money: the bank's balance includes the credit limit.
               initialBalance: new Decimal(balance.bankBalance).sub(balance.creditLimit).toFixed(),
               source: "monobank",
             })
@@ -276,7 +270,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       return { ...(await status(userId)), skipped_accounts: skipped };
     },
 
-    /** Marks every account for a catch-up (and optionally older history) and wakes the worker. */
     async requestSync(userId: string, historyMonths: number) {
       const integration = await findIntegration(userId);
 
@@ -314,7 +307,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       return status(userId);
     },
 
-    /** Deletes the token and the webhook. Wallets and transactions stay. */
     async disconnect(userId: string): Promise<void> {
       const integration = await findIntegration(userId);
 
@@ -324,7 +316,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
         try {
           await client.setWebhook(decryptToken(integration), "");
         } catch {
-          // The URL stops working anyway once the row is gone.
           logger.warn({}, "Monobank webhook was not removed at the bank");
         }
       }
@@ -342,11 +333,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       return row;
     },
 
-    /**
-     * One movement pushed by the bank. Safe to receive again. An account that is
-     * unknown or archived is ignored: refusing it would make the bank turn the
-     * webhook off.
-     */
     async receive(userId: string, providerAccountId: string, item: StatementItem): Promise<void> {
       await db.transaction(async (tx) => {
         const [found] = await tx

@@ -1,23 +1,20 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+
+import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+
 import { cn } from "@/lib/utils.ts";
+
 import { useNotifications, type NotificationItem } from "./notifications.tsx";
 import { formatWhen, KIND_STYLE } from "./view.ts";
 
 const FOCUS =
   "outline-hidden focus-visible:outline-2 focus-visible:outline-solid -outline-offset-2 focus-visible:outline-ring";
 
-/**
- * The notifications, newest first as given. Opening one marks it read and, when it has a
- * place to go, goes there. `separator` is which edge carries the line between items: the
- * desktop panel draws it on top, the mobile screen below.
- */
 export function NotificationList(props: { separator: "top" | "bottom"; onOpened?: () => void }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { items, read, markRead } = useNotifications();
-  // Taken when the list appears, so the times do not jump while it is open.
   const [now] = useState(() => Date.now());
 
   if (items.length === 0) {

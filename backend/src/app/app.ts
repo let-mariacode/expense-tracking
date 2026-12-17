@@ -8,6 +8,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from "fastify-type-provider-zod";
+
 import type { Database } from "../infrastructure/database/client.js";
 import {
   getMigrationStatus,
@@ -16,28 +17,28 @@ import {
 import { pingRedis, type RedisClient } from "../infrastructure/redis/client.js";
 import { analyticsRoutes } from "../modules/analytics/analytics.routes.js";
 import { createAnalyticsService } from "../modules/analytics/analytics.service.js";
-import { createAuthService } from "../modules/auth/auth.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
-import { categorizationRoutes } from "../modules/categorization/routes.js";
-import { createCategorizationService } from "../modules/categorization/service.js";
-import { categoriesRoutes } from "../modules/categories/categories.routes.js";
-import { createCategoriesService } from "../modules/categories/categories.service.js";
+import { createAuthService } from "../modules/auth/auth.service.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import {
   monobankRoutes,
   monobankWebhookRoutes,
 } from "../modules/bank-integrations/monobank/routes.js";
 import { createMonobankService } from "../modules/bank-integrations/monobank/service.js";
-import { createRateCache, redisRateStore } from "../modules/currencies/rate-cache.js";
-import { createRatesService } from "../modules/currencies/rates.service.js";
-import { ratesRoutes } from "../modules/currencies/rates.routes.js";
+import { categoriesRoutes } from "../modules/categories/categories.routes.js";
+import { createCategoriesService } from "../modules/categories/categories.service.js";
+import { categorizationRoutes } from "../modules/categorization/routes.js";
+import { createCategorizationService } from "../modules/categorization/service.js";
+import { currenciesRoutes } from "../modules/currencies/currencies.routes.js";
 import { createMonobankProvider } from "../modules/currencies/providers/monobank.provider.js";
 import { createNbuProvider } from "../modules/currencies/providers/nbu.provider.js";
+import { createRateCache, redisRateStore } from "../modules/currencies/rate-cache.js";
+import { ratesRoutes } from "../modules/currencies/rates.routes.js";
+import { createRatesService } from "../modules/currencies/rates.service.js";
 import type {
   CurrentRateProvider,
   HistoricalRateProvider,
 } from "../modules/currencies/rates.types.js";
-import { currenciesRoutes } from "../modules/currencies/currencies.routes.js";
 import { importsRoutes } from "../modules/statement-import/imports.routes.js";
 import {
   createImportsService,
@@ -47,10 +48,11 @@ import { splitsRoutes } from "../modules/transactions/splits.routes.js";
 import { createSplitsService } from "../modules/transactions/splits.service.js";
 import { transactionsRoutes } from "../modules/transactions/transactions.routes.js";
 import { createTransactionsService } from "../modules/transactions/transactions.service.js";
-import { createUsersService } from "../modules/users/users.service.js";
 import { usersRoutes } from "../modules/users/users.routes.js";
-import { createWalletsService } from "../modules/wallets/wallets.service.js";
+import { createUsersService } from "../modules/users/users.service.js";
 import { walletsRoutes } from "../modules/wallets/wallets.routes.js";
+import { createWalletsService } from "../modules/wallets/wallets.service.js";
+
 import type { AuthConfig } from "./config/env.js";
 import { registerDocs, type DocsConfig } from "./docs.js";
 import { authenticationPlugin } from "./plugins/authentication.js";
@@ -59,31 +61,16 @@ import { registerErrorHandler } from "./plugins/error-handler.js";
 export interface AppDependencies {
   db: Database;
   auth: AuthConfig;
-  /**
-   * Optional. With Redis, rate-limit counters are shared by every API process
-   * and survive restarts; without it (development, tests) they live in
-   * process memory.
-   */
   redis?: RedisClient | undefined;
-  /** Exchange-rate sources. Tests pass fakes; by default the NBU and Monobank are called. */
   rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
-  /**
-   * Hands an uploaded statement to the background worker. Without it (no Redis)
-   * uploads are refused with 503: files are never parsed inside the request.
-   */
   enqueueImport?: EnqueueImport | undefined;
-  /** Monobank integration; without it its endpoints answer 503. */
   monobank?: MonobankSetup | undefined;
-  /** Asks the worker to synchronize now. */
   enqueueMonobankSync?: (() => Promise<void>) | undefined;
-  /** Asks the worker to categorize now. */
   enqueueCategorization?: (() => Promise<void>) | undefined;
-  /** Who may read the API documentation. Defaults to open, so only development and tests rely on that. */
   docs?: DocsConfig | undefined;
   now?: (() => Date) | undefined;
 }
 
-/** Key prefix of the rate-limit counters in Redis. */
 export const RATE_LIMIT_REDIS_NAMESPACE = "rate-limit:";
 
 export async function buildApp(
@@ -106,34 +93,28 @@ export async function buildApp(
     },
     transform: jsonSchemaTransform,
   });
+
   await registerDocs(app, deps.docs ?? { mode: "open" });
 
-  // Lets a person quote one id when reporting a problem, and find its log lines.
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-request-id", request.id);
   });
 
-  // Unsigned cookies: the refresh token is an opaque random value checked against the database.
   await app.register(cookie);
 
-  // Limits apply only to routes that opt in through `config.rateLimit`. With
-  // Redis, a Redis error fails the request (500) instead of skipping the limit:
-  // auth endpoints are never left unthrottled. See docs/phase-0-foundations.md.
   await app.register(rateLimit, {
     global: false,
     ...(deps.redis
       ? { redis: deps.redis, nameSpace: RATE_LIMIT_REDIS_NAMESPACE, skipOnError: false }
       : {}),
   });
+
   await app.register(authenticationPlugin, { config: deps.auth });
 
-  // Liveness: the process is up.
   app.get("/health", { schema: { hide: true } }, async () => ({ status: "ok" }));
 
   const latestMigration = latestCommittedMigrationMillis();
 
-  // Readiness: the backing services answer and the schema is migrated.
-  // Reports only a status per check, never error details.
   app.get("/health/ready", { schema: { hide: true } }, async (_request, reply) => {
     const db = await getMigrationStatus(deps.db, latestMigration).then(
       (migrations) => ({ database: "ok" as const, migrations }),
@@ -213,10 +194,12 @@ export async function buildApp(
       await api.register(categorizationRoutes, { service: categorizationService });
       await api.register(analyticsRoutes, { analyticsService });
       await api.register(importsRoutes, { importsService });
+
       await api.register(monobankRoutes, {
         service: monobankService,
         rateLimited: deps.auth.rateLimit !== false,
       });
+
       await api.register(monobankWebhookRoutes, { service: monobankService });
     },
     { prefix: "/api/v1" },

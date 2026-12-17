@@ -1,18 +1,7 @@
-/**
- * Errors that are safe to write to logs and alerts.
- *
- * Database errors carry the failed SQL, its parameters (which can hold a
- * password hash, a token or an e-mail address) and PostgreSQL's `detail`
- * line (which quotes the conflicting value). None of that may reach a log, so
- * only a short list of fields is copied and the parameters are cut out of the
- * message and the stack.
- */
-
 const MAX_MESSAGE_LENGTH = 500;
 
 const MAX_CAUSE_DEPTH = 3;
 
-/** Drizzle appends "\nparams: ..." to the message of a failed query. */
 const PARAMS_IN_TEXT = /\nparams:.*?(?=\n\s+at |$)/gs;
 
 export function safeErrorText(text: string, max = MAX_MESSAGE_LENGTH): string {

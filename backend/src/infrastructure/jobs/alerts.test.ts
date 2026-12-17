@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { createWebhookAlertSink, toJobAlert } from "./alerts.js";
 
 const alert = toJobAlert({
@@ -21,6 +22,7 @@ describe("toJobAlert", () => {
       attemptsMade: 5,
       at: "2026-12-11T10:00:00.000Z",
     });
+
     expect(JSON.stringify(alert)).not.toContain("alice@example.com");
   });
 });
@@ -38,6 +40,7 @@ describe("createWebhookAlertSink", () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
 
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+
     const body = JSON.parse(String(init.body)) as { text: string; queue: string };
 
     expect(url).toBe("https://alerts.example/hook");
@@ -48,6 +51,7 @@ describe("createWebhookAlertSink", () => {
 
   it("logs a warning, and does not throw or print the URL, when delivery fails", async () => {
     const log = logger();
+
     const fetchImpl = vi.fn<typeof fetch>(async () => {
       throw new Error("network down");
     });

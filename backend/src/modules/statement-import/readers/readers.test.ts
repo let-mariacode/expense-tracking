@@ -1,7 +1,10 @@
 import { deflateRawSync } from "node:zlib";
+
 import { describe, expect, it } from "vitest";
+
 import { buildXlsx } from "../../../test/xlsx-writer.js";
 import { StatementFileError } from "../types.js";
+
 import { decodeCsv, detectDelimiter, parseCsv, readCsv } from "./csv.reader.js";
 import { detectFile } from "./sniff.js";
 import { readXlsx } from "./xlsx.reader.js";
@@ -30,7 +33,7 @@ describe("CSV reader", () => {
     expect(detectDelimiter("a;b;c\n1;2;3\n4;5;6\n")).toBe(";");
     expect(detectDelimiter("a\tb\tc\n1\t2\t3\n")).toBe("\t");
     expect(detectDelimiter("a,b,c\n1,2,3\n")).toBe(",");
-    // Commas inside quotes and in free text do not win over the real delimiter.
+
     expect(
       detectDelimiter(
         'Дата;Опис;Сума\n01.01.2026;"Кава, чай";-10,50\n02.01.2026;"Хліб, молоко";-20,00\n',
@@ -41,11 +44,11 @@ describe("CSV reader", () => {
   it("decodes UTF-8 with and without BOM, UTF-16 and Windows-1251", () => {
     expect(decodeCsv(Buffer.from("﻿Дата,Сума"))).toBe("Дата,Сума");
     expect(decodeCsv(Buffer.from("Дата,Сума"))).toBe("Дата,Сума");
+
     expect(
       decodeCsv(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Дата", "utf16le")])),
     ).toBe("Дата");
 
-    // "Дата" in Windows-1251.
     expect(decodeCsv(Buffer.from([0xc4, 0xe0, 0xf2, 0xe0]))).toBe("Дата");
   });
 
@@ -97,6 +100,7 @@ describe("XLSX reader", () => {
     expect(() => readXlsx(Buffer.from("PK\u0003\u0004 not really a zip"))).toThrowError(
       StatementFileError,
     );
+
     expect(() => readXlsx(buildXlsx([["a"]]).subarray(0, 100))).toThrowError(StatementFileError);
   });
 
@@ -137,7 +141,6 @@ describe("XLSX reader", () => {
     const big = Buffer.alloc(5_000_000, 0x20);
     const packed = deflateRawSync(big);
 
-    // The directory claims 10 bytes, the data inflates to 5 MB.
     const lying = zipWithRaw("xl/workbook.xml", packed, 10);
 
     expect(() => openZip(lying).read("xl/workbook.xml")).toThrowError(StatementFileError);
@@ -168,7 +171,6 @@ function workbookParts(sheet: string): Record<string, string> {
 function zipOf(files: Record<string, string>): Buffer {
   const entries = Object.entries(files);
 
-  // Reuse the writer's container by building through buildXlsx is not possible for arbitrary parts: write stored entries directly.
   const locals: Buffer[] = [];
   const directory: Buffer[] = [];
 
@@ -231,6 +233,7 @@ function zipWithRaw(name: string, packed: Buffer, declaredSize: number): Buffer 
   entry.writeUInt16LE(nameBytes.length, 28);
 
   const end = Buffer.alloc(22);
+
   const offset = 30 + nameBytes.length + packed.length;
 
   end.writeUInt32LE(0x06054b50, 0);

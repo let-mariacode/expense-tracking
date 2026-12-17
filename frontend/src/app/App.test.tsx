@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { fakeBackend, testUser } from "../test/fake-backend.ts";
+
 import { App, createAppInstance, type AppInstance } from "./App.tsx";
 import { safeRedirect } from "./session.ts";
 
@@ -141,17 +143,19 @@ async function fillRegistration(
 
   await user.click(screen.getByRole("button", { name: "Create account" }));
 }
+
 describe("registration", () => {
   it("creates an account with the chosen base currency", async () => {
     const { router } = renderApp("/register");
 
     await fillRegistration("new@example.com", "long enough password", "EUR");
 
-    // A new account lands on the welcome flow, not the app.
     expect(
       await screen.findByRole("heading", { name: "Create your first wallet" }),
     ).toBeInTheDocument();
+
     expect(router.state.location.pathname).toBe("/welcome");
+
     expect(JSON.parse(backend.lastRequest("POST", "/api/v1/auth/register")?.body ?? "")).toEqual({
       email: "new@example.com",
       password: "long enough password",
@@ -198,7 +202,9 @@ describe("profile", () => {
     renderApp("/profile");
 
     const user = userEvent.setup();
+
     const select = await screen.findByLabelText("Currency");
+
     const form = select.closest("form");
 
     if (!form) throw new Error("No form around the currency select");
@@ -215,6 +221,7 @@ describe("profile", () => {
     act(() => release?.());
 
     expect(await screen.findByText("Base currency updated to USD.")).toBeInTheDocument();
+
     expect(JSON.parse(backend.lastRequest("PATCH", "/api/v1/users/me")?.body ?? "")).toEqual({
       base_currency: "USD",
     });
@@ -239,14 +246,15 @@ describe("profile", () => {
 
     const { router } = renderApp("/profile");
     const user = userEvent.setup();
+
     const select = await screen.findByLabelText("Currency");
+
     const form = select.closest("form");
 
     if (!form) throw new Error("No form around the currency select");
 
     await waitFor(() => expect(select).toBeEnabled());
 
-    // Access token expired and the refresh token was revoked elsewhere.
     backend.expireAccessToken();
     backend.hasRefreshCookie = false;
 
@@ -321,7 +329,6 @@ describe("language", () => {
     expect(document.documentElement.lang).toBe("uk");
     expect(localStorage.getItem("expense-tracking.language")).toBe("uk");
 
-    // A new page load (new app instance) starts in the saved language.
     cleanup();
     renderApp("/login");
 
@@ -357,6 +364,7 @@ describe("language", () => {
     renderApp("/register");
 
     const user = userEvent.setup();
+
     const select = await screen.findByLabelText("Base currency");
 
     await waitFor(() => expect(select).toBeEnabled());
@@ -368,6 +376,7 @@ describe("language", () => {
     expect(
       await screen.findByRole("option", { name: "UAH — українська гривня" }),
     ).toBeInTheDocument();
+
     expect(screen.getByLabelText("Базова валюта")).toHaveValue("UAH");
   });
 
@@ -386,7 +395,6 @@ describe("language", () => {
 
 describe("profile time zone", () => {
   it("offers Europe/Kyiv where the browser still lists Europe/Kiev", async () => {
-    // What some runtimes answer today.
     const listed = vi
       .spyOn(Intl, "supportedValuesOf")
       .mockReturnValue(["Europe/Kiev", "Europe/Warsaw"]);
@@ -396,9 +404,9 @@ describe("profile time zone", () => {
     renderApp("/profile");
 
     const select = await screen.findByLabelText("Time zone");
+
     const user = userEvent.setup();
 
-    // Away from the saved zone and saved: Kyiv must stay on offer, not only as the current value.
     await user.selectOptions(select, "Europe/Warsaw");
 
     const form = select.closest("form");

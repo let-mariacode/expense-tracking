@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { inferOpeningBalance } from "./opening-balance.js";
 import type { RowOutcome } from "./types.js";
 
@@ -18,7 +19,6 @@ const row = (iso: string, amount: string, balanceAfter?: string): RowOutcome => 
 
 describe("inferOpeningBalance", () => {
   it("is the balance after the oldest row minus its amount, whatever the file order", () => {
-    // newest first, as PrivatBank writes it
     const outcomes = [
       row("2026-11-28T00:00:00Z", "-1.00", "20"),
       row("2026-09-10T00:00:00Z", "-5.00", "10"),

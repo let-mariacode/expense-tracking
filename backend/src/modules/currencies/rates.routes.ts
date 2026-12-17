@@ -1,9 +1,11 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { SUPPORTED_CURRENCIES } from "../../shared/money/currencies.js";
+
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import { SUPPORTED_CURRENCIES } from "../../shared/money/currencies.js";
+
 import { ratesQuerySchema, ratesResponseSchema } from "./rates.schemas.js";
-import { PIVOT_CURRENCY } from "./rates.types.js";
 import type { RatesService } from "./rates.service.js";
+import { PIVOT_CURRENCY } from "./rates.types.js";
 
 export const ratesRoutes: FastifyPluginAsyncZod<{ ratesService: RatesService }> = async (
   app,
@@ -36,6 +38,7 @@ export const ratesRoutes: FastifyPluginAsyncZod<{ ratesService: RatesService }> 
         );
 
         const results = await ratesService.getHistorical(date, wanted);
+
         const rates = [];
         const unavailable = [];
 
@@ -81,7 +84,6 @@ export const ratesRoutes: FastifyPluginAsyncZod<{ ratesService: RatesService }> 
           fetched_at: rate.fetchedAt,
           stale: rate.stale,
         })),
-        // Without an explicit list, "everything the source quotes" is not an error for the rest.
         unavailable: currencies ? live.unavailable : [],
       };
     },

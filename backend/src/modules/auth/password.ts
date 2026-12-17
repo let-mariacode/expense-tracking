@@ -1,10 +1,5 @@
 import argon2 from "argon2";
 
-/**
- * Argon2id with the OWASP baseline (m=19 MiB, t=2, p=1). Parameters are
- * encoded in each hash, so they can be raised later and old hashes still
- * verify.
- */
 const HASH_OPTIONS = {
   type: argon2.argon2id,
   memoryCost: 19_456,
@@ -26,10 +21,6 @@ export async function verifyPassword(hash: string, password: string): Promise<bo
 
 let dummyHash: Promise<string> | undefined;
 
-/**
- * Does the same work as a real verification when the email is unknown, so
- * login timing does not reveal whether an account exists.
- */
 export async function verifyAgainstDummy(password: string): Promise<false> {
   dummyHash ??= hashPassword("dummy-password-for-timing-equalisation");
   await verifyPassword(await dummyHash, password);

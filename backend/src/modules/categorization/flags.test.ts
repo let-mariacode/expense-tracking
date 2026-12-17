@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { merchantFlag, type FlagInput } from "./flags.js";
 
 const input = (patch: Partial<FlagInput>): FlagInput => ({

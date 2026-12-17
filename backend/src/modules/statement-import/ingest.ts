@@ -2,28 +2,22 @@ import type { Database } from "../../infrastructure/database/client.js";
 import { transactions } from "../../infrastructure/database/schema/index.js";
 import { normalizeText } from "../../shared/text/normalize.js";
 import { applyCategoriesById } from "../categorization/apply.js";
+
 import type { NormalizedTransaction } from "./types.js";
 
 export interface IngestTarget {
   userId: string;
   walletId: string;
-  /** The wallet's currency: the settlement currency of every row. */
   walletCurrency: string;
-  /** The import (or sync) batch the new rows belong to. */
   batchId: string;
-  /** Where the rows come from. Defaults to a statement import. */
   source?: "import" | "monobank";
 }
 
 export interface IngestItem {
   transaction: NormalizedTransaction;
-  /** From fingerprintStatement, computed over the whole statement. */
   fingerprint: string;
-  /** Four-digit merchant category code, when the source has one. */
   mcc?: string | undefined;
-  /** A blocked amount that may still change (a bank hold). Defaults to posted. */
   pending?: boolean | undefined;
-  /** Extra facts a bank gives about the movement (Monobank). */
   details?:
     | {
         originalMcc: string | null;
@@ -36,23 +30,8 @@ export interface IngestItem {
     | undefined;
 }
 
-/** Rows per INSERT: well under PostgreSQL's limit on bound parameters. */
 export const INSERT_CHUNK_SIZE = 400;
 
-/**
- * The shared ingest step (statement imports and Monobank sync): inserts
- * normalized transactions, and skips every one whose deduplication key (or the
- * bank's transaction id) is already stored, in any earlier import, whether the
- * transaction was since edited, categorized or hidden.
- *
- * It is a single INSERT ... ON CONFLICT DO NOTHING per chunk, so it is safe
- * against concurrent imports of the same rows: the database decides which
- * insert wins, and the other sees a duplicate. Rows are inserted in key order
- * so two overlapping imports lock keys in the same order and cannot deadlock.
- *
- * Returns, per item, whether it was inserted (true) or was a duplicate (false).
- * Pass the Drizzle transaction when the caller needs it to be atomic.
- */
 export async function ingestTransactions(
   db: Database,
   target: IngestTarget,
@@ -94,7 +73,6 @@ export async function ingestTransactions(
           bankComment: details?.bankComment ?? null,
           cashbackAmount: details?.cashbackAmount ?? null,
           commissionAmount: details?.commissionAmount ?? null,
-          // The bank's own name for the other side is the best merchant name there is.
           merchantName: details?.counterpartyName ?? null,
         })),
       )
@@ -103,14 +81,12 @@ export async function ingestTransactions(
 
     for (const row of rows) if (row.fingerprint) inserted.add(row.fingerprint);
 
-    // New rows arrive categorized by everything that needs no network.
     await applyCategoriesById(
       db,
       rows.map((row) => row.id),
     );
   }
 
-  // Two items with the same key (the same bank id twice in one file): the first one is the new row.
   const claimed = new Set<string>();
 
   return items.map(({ fingerprint }) => {

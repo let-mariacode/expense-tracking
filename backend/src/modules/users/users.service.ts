@@ -1,8 +1,9 @@
 import { isUniqueViolation, type Database } from "../../infrastructure/database/client.js";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, invalidField, unauthorized } from "../../shared/errors/app-error.js";
-import { createRefreshTokensRepository } from "../auth/refresh-tokens.repository.js";
 import { verifyPassword } from "../auth/password.js";
+import { createRefreshTokensRepository } from "../auth/refresh-tokens.repository.js";
+
 import { buildAccountExport } from "./account-export.js";
 import { createUsersRepository } from "./users.repository.js";
 
@@ -11,9 +12,9 @@ const invalidPassword = () =>
 
 export function createUsersService(deps: { db: Database; now?: () => Date }) {
   const repo = createUsersRepository(deps.db);
+
   const now = deps.now ?? (() => new Date());
 
-  /** Re-checks the password for actions that are hard to undo or change how the user logs in. */
   async function requirePassword(userId: string, password: string): Promise<UserRow> {
     const user = await repo.findById(userId);
 
@@ -28,8 +29,6 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
     async getProfile(userId: string): Promise<UserRow> {
       const user = await repo.findById(userId);
 
-      // A valid token for a deleted user is treated as unauthenticated.
-      // An account waiting for deletion no longer works, whatever access token is left.
       if (!user || user.deletedAt) throw unauthorized();
 
       return user;
@@ -39,7 +38,6 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
       userId: string,
       changes: { baseCurrency?: string; timezone?: string; name?: string | null },
     ): Promise<UserRow> {
-      // The runtime and the database keep separate time zone lists: both must know the zone.
       if (changes.timezone !== undefined && !(await repo.timeZoneExists(changes.timezone))) {
         throw invalidField("timezone", "Must be an IANA time zone such as Europe/Kyiv");
       }
@@ -60,11 +58,6 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
       return user;
     },
 
-    /**
-     * Changes the login e-mail. There is no verification mail yet (no mail
-     * provider, Q24), so the current password is the only proof of ownership;
-     * sessions stay signed in. `email` must already be normalised.
-     */
     async changeEmail(
       userId: string,
       input: { email: string; currentPassword: string },
@@ -88,7 +81,6 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
       }
     },
 
-    /** The user's data as one document, or a 401 for a deleted user. */
     async exportData(userId: string) {
       const data = await buildAccountExport(deps.db, userId, now());
 
@@ -97,12 +89,6 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
       return data;
     },
 
-    /**
-     * Schedules the account for deletion: every session ends at once and the
-     * account stops working. After ACCOUNT_DELETION_GRACE_DAYS the daily purge
-     * job deletes it and everything it owns. Logging in again before that
-     * cancels the deletion. Needs the password.
-     */
     async deleteAccount(userId: string, input: { currentPassword: string }): Promise<void> {
       await requirePassword(userId, input.currentPassword);
 

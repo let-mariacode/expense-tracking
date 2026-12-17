@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
+
 import type { MonobankStatus } from "@/api/schemas.ts";
 import { cn } from "@/lib/utils.ts";
 
 type Account = MonobankStatus["accounts"][number];
 
-/** Months loaded so far; the backend does not report this yet, so the page leaves it out. */
 export interface HistoryProgressValue {
   done: number;
   total: number;
@@ -12,17 +12,13 @@ export interface HistoryProgressValue {
   minutesLeft: number;
 }
 
-/**
- * The "Loading history" card. With a progress value it shows the month count, the bar and the
- * estimate; without one (what the backend gives today) it shows a busy bar and, per account,
- * how far back the history has come.
- */
 export function HistoryProgress(props: {
   compact: boolean;
   accounts: readonly Account[];
   progress?: HistoryProgressValue | undefined;
 }) {
   const { t, i18n } = useTranslation();
+
   const { progress, compact } = props;
 
   const share = progress ? Math.round((progress.done / Math.max(1, progress.total)) * 100) : null;

@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -32,7 +34,6 @@ afterEach(() => {
 beforeEach(() => {
   localStorage.clear();
 
-  // 9 December 2026, so the default period is December. Only the clock is fake.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
 
@@ -70,12 +71,10 @@ describe("transactions screen", () => {
     const days = await list.findAllByRole("region");
 
     expect(days).toHaveLength(2);
-    // Whole day totals drop the decimals; the row amount keeps them.
     expect(within(days[0] as HTMLElement).getByText("+₴60,128.50")).toBeInTheDocument();
     expect(within(days[1] as HTMLElement).getByText("−₴1,395")).toBeInTheDocument();
     expect(within(days[1] as HTMLElement).getByText("−₴1,395.00")).toBeInTheDocument();
 
-    // Summed from the loaded rows when no period is chosen: income, expenses and the difference.
     expect(screen.getAllByText("+₴60,971").length).toBeGreaterThan(0);
     expect(screen.getByText("−₴2,237.50")).toBeInTheDocument();
     expect(screen.getByText("+₴58,733.50")).toBeInTheDocument();
@@ -143,7 +142,6 @@ describe("transactions screen", () => {
 
     expect(await within(await listRegion()).findByText("Silpo")).toBeInTheDocument();
 
-    // Only expenses exist after this: income shows nothing, and the reset brings the rows back.
     backend.transactions = backend.transactions.filter((item) =>
       String(item.amount).startsWith("-"),
     );
@@ -163,6 +161,7 @@ describe("transactions screen", () => {
     renderApp();
 
     expect(await screen.findByText("No transactions yet")).toBeInTheDocument();
+
     for (const link of screen.getAllByRole("link", { name: "Import statement" })) {
       expect(link).toHaveAttribute("href", "/imports");
     }

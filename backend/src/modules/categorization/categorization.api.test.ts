@@ -1,15 +1,17 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
+import { transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
+
 import {
   ClassifierError,
   type CategoryClassifier,
   type ClassificationRequest,
 } from "./classifier.js";
-import { eq } from "drizzle-orm";
-import { transactions } from "../../infrastructure/database/schema/index.js";
 import { runCategorization } from "./job.js";
 
 let db: Database;
@@ -22,6 +24,7 @@ let categoryIds: Map<string, string>;
 const silent = { warn() {} };
 
 const asked: ClassificationRequest[] = [];
+
 let outage = false;
 
 const classifier: CategoryClassifier = {
@@ -118,7 +121,6 @@ describe("automatic categorization", () => {
       });
     }
 
-    // A later transaction of the merchant arrives categorized, from the cache.
     expect(await add("Aroma Kava")).toMatchObject({ category_source: "llm" });
   });
 

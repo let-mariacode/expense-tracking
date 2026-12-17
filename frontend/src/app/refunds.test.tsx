@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -73,9 +75,9 @@ describe("refund link", () => {
     await user.click(await screen.findByRole("button", { name: "Link to the purchase" }));
 
     const choose = await screen.findByLabelText("The purchase this refund is for");
+
     const options = within(choose).getAllByRole("option");
 
-    // Only purchases are offered: the refund itself is not.
     expect(options).toHaveLength(3);
     expect(options[1]?.textContent).toMatch(/Shoes shop/);
 

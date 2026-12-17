@@ -1,8 +1,8 @@
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { categories, type CategoryRow } from "../../infrastructure/database/schema/index.js";
 
-/** System categories plus the user's own; nobody else's. */
 const visibleTo = (userId: string) => or(isNull(categories.userId), eq(categories.userId, userId));
 
 const owned = (userId: string, id: string) =>

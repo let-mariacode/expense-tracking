@@ -2,13 +2,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { configureAxe } from "vitest-axe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { configureAxe } from "vitest-axe";
+
 import { fakeBackend } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
-// axe on the real screens, in both themes. jsdom has no layout, so colour contrast cannot be
-// computed here: that rule is off, and contrast is checked from the tokens in src/design.
 const axe = configureAxe({ rules: { "color-contrast": { enabled: false } } });
 
 let backend: ReturnType<typeof fakeBackend>;

@@ -1,7 +1,9 @@
+import { useState, type FormEvent } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { Category, Transaction } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -12,6 +14,7 @@ import { categoryName } from "@/features/categories/category-names.ts";
 import { currenciesQueryOptions } from "@/features/currencies/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
+
 import { invalidateMoney } from "./queries.ts";
 import { evaluateSplit, initialDrafts, MAX_PARTS, type DraftPart } from "./splits.ts";
 
@@ -19,18 +22,13 @@ const SELECT = "h-12 rounded-12 border-border bg-field px-3.5 text-15 font-semib
 
 const LABEL = "text-13 font-semibold text-muted-foreground";
 
-/**
- * Divides one purchase into parts that count toward different categories. The
- * person enters positive amounts; whatever they leave unassigned is shown as a
- * running remainder and stays in the purchase's own category (Q22). The
- * original transaction is never changed.
- */
 export function SplitEditor(props: {
   transaction: Transaction;
   categories: readonly Category[];
   onDone(): void;
 }) {
   const { transaction } = props;
+
   const api = useApi();
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
@@ -44,9 +42,12 @@ export function SplitEditor(props: {
 
   const result = evaluateSplit(transaction, drafts, minorUnits);
   const moneyOut = transaction.settlement_amount.startsWith("-");
+
   const kind = moneyOut ? "expense" : "income";
+
   const options = props.categories.filter((category) => category.kind === kind);
   const original = props.categories.find((category) => category.id === transaction.category_id);
+
   const divided = transaction.splits.length > 0;
 
   const money = (amount: string) =>
@@ -93,11 +94,7 @@ export function SplitEditor(props: {
 
       <ul className="grid gap-3">
         {drafts.map((draft, index) => (
-          <li
-            // Rows have no identity of their own; they are only added to and removed from the end.
-            key={index}
-            className="grid gap-2 rounded-16 border border-border bg-card p-3"
-          >
+          <li key={index} className="grid gap-2 rounded-16 border border-border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <span className={LABEL}>{t("splits.part", { number: index + 1 })}</span>
 

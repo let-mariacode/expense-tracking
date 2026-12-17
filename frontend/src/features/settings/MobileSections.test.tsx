@@ -1,4 +1,3 @@
-import { render, screen } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -6,17 +5,22 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+import { render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it } from "vitest";
+
 import { createI18n } from "@/i18n/index.ts";
+
 import { MobileSections } from "./SettingsPage.tsx";
 
 describe("MobileSections", () => {
   it("links to Import, Monobank and Categories", async () => {
     const root = createRootRoute({ component: MobileSections });
+
     const routes = ["/imports", "/monobank", "/categories"].map((path) =>
       createRoute({ getParentRoute: () => root, path, component: () => null }),
     );
+
     const router = createRouter({
       routeTree: root.addChildren(routes),
       history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -31,6 +35,7 @@ describe("MobileSections", () => {
     );
 
     const nav = await screen.findByRole("navigation", { name: "Sections" });
+
     const links = nav.querySelectorAll("a");
 
     expect([...links].map((a) => a.getAttribute("href"))).toEqual([

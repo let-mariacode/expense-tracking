@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { applyTheme, DEFAULT_THEME, initTheme, THEME_STORAGE_KEY } from "./theme.ts";
 
 afterEach(() => {

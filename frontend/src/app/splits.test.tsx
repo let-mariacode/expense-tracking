@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -76,6 +78,7 @@ async function rowOf(text: string): Promise<HTMLElement> {
 
 async function openSplit(user: ReturnType<typeof userEvent.setup>, title: string) {
   await user.click(within(await rowOf(title)).getByRole("button"));
+
   await user.click(
     await screen.findByRole("button", { name: /^(Split the purchase|Edit the split)$/ }),
   );
@@ -125,6 +128,7 @@ describe("highlighting", () => {
 describe("splitting", () => {
   it("shows the running remainder and sends the remainder in the original category", async () => {
     const user = renderTransactions();
+
     const dialog = await openSplit(user, "Rozetka");
 
     await user.type(dialog.getByLabelText("Amount of part 1"), "600");
@@ -149,6 +153,7 @@ describe("splitting", () => {
 
   it("will not save parts that add up to more than the purchase", async () => {
     const user = renderTransactions();
+
     const dialog = await openSplit(user, "Rozetka");
 
     await user.type(dialog.getByLabelText("Amount of part 1"), "700");
@@ -160,6 +165,7 @@ describe("splitting", () => {
 
   it("needs a second part", async () => {
     const user = renderTransactions();
+
     const dialog = await openSplit(user, "Rozetka");
 
     await user.type(dialog.getByLabelText("Amount of part 1"), "1000");

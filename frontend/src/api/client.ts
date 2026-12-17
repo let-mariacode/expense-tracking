@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
   accountExportSchema,
   analyticsSummarySchema,
@@ -40,7 +41,6 @@ import {
   type WalletType,
 } from "./schemas.ts";
 
-/** An API failure with the backend's error code, or a client-side code. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -62,7 +62,6 @@ interface LockManagerLike {
 
 export interface ApiClientOptions {
   fetch?: FetchLike;
-  /** Cross-tab lock for refreshes; defaults to navigator.locks where available. */
   locks?: LockManagerLike | null;
 }
 
@@ -70,7 +69,6 @@ interface RequestOptions<T> {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   schema: z.ZodType<T>;
-  /** Send the access token and refresh it once on 401. Default true. */
   auth?: boolean;
 }
 
@@ -96,7 +94,6 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, "http_error", `Request failed (${response.status})`);
 }
 
-/** Responses with no body (204) are validated as undefined. */
 const noContent = z.undefined();
 
 const resource = (collection: string, id: string) =>
@@ -122,21 +119,9 @@ async function parseBody<T>(response: Response, schema: z.ZodType<T>): Promise<T
   return parsed.data;
 }
 
-/**
- * HTTP client for the backend (same origin, through the Vite proxy in
- * development). See docs/phase-0-foundations.md, Frontend API client.
- *
- * - The access token lives only in this closure: never in localStorage,
- *   sessionStorage or a cookie readable by scripts. A page reload loses it,
- *   and `refresh()` gets a new one from the HttpOnly refresh cookie.
- * - Refresh and logout send no body and no Content-Type header (the backend
- *   rejects an empty JSON body).
- * - Only one refresh runs at a time: in this tab through a shared promise,
- *   across tabs through the Web Locks API. Two refreshes with the same cookie
- *   would look like token reuse to the backend and end the session.
- */
 export function createApiClient(options: ApiClientOptions = {}) {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+
   const locks: LockManagerLike | null =
     options.locks === undefined
       ? ((globalThis.navigator as { locks?: LockManagerLike } | undefined)?.locks ?? null)
@@ -144,6 +129,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
   let accessToken: string | null = null;
   let refreshing: Promise<"renewed" | "denied" | "unavailable"> | null = null;
+
   const sessionEndedListeners = new Set<() => void>();
 
   async function send(path: string, init: RequestInit): Promise<Response> {
@@ -162,7 +148,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (hadSession) for (const listener of sessionEndedListeners) listener();
   }
 
-  /** "unavailable": the server is limiting or failing, which does not mean the session is over. */
   type RefreshOutcome = "renewed" | "denied" | "unavailable";
 
   let lastRefreshFailure: Response | null = null;
@@ -187,10 +172,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
     return "renewed";
   }
 
-  /**
-   * Gets a new access token from the refresh cookie. Resolves to false when
-   * there is no valid session (or the server cannot be reached); never throws.
-   */
   function refreshWithOutcome(): Promise<RefreshOutcome> {
     refreshing ??= (async () => {
       try {
@@ -216,7 +197,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const headers: Record<string, string> = { accept: "application/json" };
 
       if (useAuth && token) headers.authorization = `Bearer ${token}`;
-      // A form (file upload) is sent as it is: the browser sets the multipart content type and boundary.
+
       const isForm = opts.body instanceof FormData;
 
       if (opts.body !== undefined && !isForm) headers["content-type"] = "application/json";
@@ -231,18 +212,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
     };
 
     const tokenUsed = accessToken;
+
     let response = await call(tokenUsed);
 
     if (response.status === 401 && useAuth) {
-      // Another request may already have refreshed while this one was in flight.
       const outcome =
         accessToken !== null && accessToken !== tokenUsed ? "renewed" : await refreshWithOutcome();
 
-      // A rate limit or an outage on the refresh call is not a logout: keep the session and report the failure.
       if (outcome === "unavailable") throw await toApiError(lastRefreshFailure ?? response);
 
       if (outcome === "denied") {
         endSession();
+
         throw await toApiError(response);
       }
 
@@ -274,7 +255,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     refresh,
 
-    /** Called when a session that existed ends without logout (refresh failed). */
     onSessionEnded(listener: () => void): () => void {
       sessionEndedListeners.add(listener);
 
@@ -287,15 +267,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
     login: (input: { email: string; password: string }) =>
       authenticate("/api/v1/auth/login", input),
 
-    /** Revokes the session on the server; the local token is dropped even if that fails. */
     async logout(): Promise<void> {
       accessToken = null;
 
       try {
         await send("/api/v1/auth/logout", { method: "POST" });
-      } catch {
-        // The cookie is HttpOnly; if the server is unreachable it expires on its own.
-      }
+      } catch {}
     },
 
     getMe: () => request("/api/v1/users/me", { schema: userSchema }),
@@ -303,14 +280,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
     updateMe: (changes: { base_currency?: string; timezone?: string; name?: string | null }) =>
       request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
 
-    /** Needs the current password. There is no verification mail yet; sessions stay signed in. */
     changeEmail: (input: { email: string; current_password: string }) =>
       request("/api/v1/users/me/email", { method: "POST", body: input, schema: userSchema }),
 
-    /**
-     * Ends every other session and starts a new one here: the refresh cookie is
-     * replaced by the server and the new access token is kept.
-     */
     async changePassword(input: { current_password: string; new_password: string }): Promise<void> {
       const result = await request("/api/v1/auth/change-password", {
         method: "POST",
@@ -321,17 +293,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
       accessToken = result.tokens.access_token;
     },
 
-    /** Revokes every session of the user, this one included. */
     async logoutEverywhere(): Promise<void> {
       await request("/api/v1/auth/logout-all", { method: "POST", schema: noContent });
 
       accessToken = null;
     },
 
-    /** All of the user's data as one JSON document. */
     exportData: () => request("/api/v1/users/me/export", { schema: accountExportSchema }),
 
-    /** Needs the current password. Permanent. */
     async deleteAccount(input: { current_password: string }): Promise<void> {
       await request("/api/v1/users/me", { method: "DELETE", body: input, schema: noContent });
 
@@ -347,7 +316,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return result.currencies;
     },
 
-    /** Every wallet, archived ones included: their transactions still need names. */
     async getWallets(displayCurrency?: string): Promise<Wallet[]> {
       const currency = displayCurrency ? `&display_currency=${displayCurrency}` : "";
 
@@ -416,14 +384,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
     deleteMerchantRule: (id: string) =>
       request(resource("merchant-rules", id), { method: "DELETE", schema: noContent }),
 
-    /** "Always use this transaction's category for its merchant". */
     createMerchantRule: (transactionId: string) =>
       request(`${resource("transactions", transactionId)}/merchant-rule`, {
         method: "PUT",
         schema: ruleCreatedSchema,
       }),
 
-    /** A rule typed in by the user: a merchant name and the category it always gets. */
     createMerchantRuleByName: (merchant: string, categoryId: string) =>
       request("/api/v1/merchant-rules", {
         method: "POST",
@@ -444,7 +410,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
         schema: reclassifiedSchema,
       }),
 
-    /** Divides a purchase into parts, or replaces its parts; they must add up to the amount. */
     replaceSplits: (id: string, splits: readonly SplitInput[]) =>
       request(`${resource("transactions", id)}/splits`, {
         method: "PUT",
@@ -452,11 +417,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
         schema: transactionSchema,
       }),
 
-    /** The purchase counts as one again. */
     removeSplits: (id: string) =>
       request(`${resource("transactions", id)}/splits`, { method: "DELETE", schema: noContent }),
 
-    /** Marks two of the user's transactions as the two sides of an internal transfer. */
     markTransfer: (id: string, counterpartId: string) =>
       request(`${resource("transactions", id)}/transfer`, {
         method: "PUT",
@@ -470,10 +433,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
         schema: transferResponseSchema,
       }),
 
-    /**
-     * Uploads a statement. The answer is the import in the "pending" state: the
-     * file is parsed in the background, poll `getImport` for the result.
-     */
     uploadStatement(input: {
       walletId: string;
       format: BankFormat;
@@ -487,7 +446,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
       if (input.mapping) form.append("mapping", JSON.stringify(input.mapping));
 
-      // The file goes last: the server reads the fields first.
       form.append("file", input.file, input.file.name);
 
       return request("/api/v1/transactions/import", {

@@ -1,6 +1,8 @@
 import { Writable } from "node:stream";
+
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
+
 import { createLogger, maskSecretsInUrl } from "./logger.js";
 
 function capture() {
@@ -21,6 +23,7 @@ describe("maskSecretsInUrl", () => {
     expect(maskSecretsInUrl("/api/v1/webhooks/monobank/s3cr3t-value?x=1")).toBe(
       "/api/v1/webhooks/monobank/[redacted]?x=1",
     );
+
     expect(maskSecretsInUrl("/api/v1/wallets")).toBe("/api/v1/wallets");
   });
 });
@@ -31,6 +34,7 @@ describe("request logging", () => {
     const app = Fastify({ loggerInstance: createLogger({ name: "test", destination }) });
 
     app.post("/api/v1/webhooks/monobank/:secret", async () => ({ ok: true }));
+
     app.post("/login", async () => {
       throw new Error("boom");
     });

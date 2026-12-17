@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   exchangeRates,
@@ -126,6 +127,7 @@ describe("PUT /transactions/:id/splits", () => {
 
     expect(body.amount).toBe("-100.00");
     expect(body.settlement_amount).toBe("-100.00");
+
     expect(body.splits.map((p) => [p.amount, p.category_id, p.note])).toEqual([
       ["-60.00", groceries, "food"],
       ["-40.00", shopping, ""],
@@ -176,6 +178,7 @@ describe("PUT /transactions/:id/splits", () => {
 
   it("replaces earlier parts and is repeatable", async () => {
     const tx = await add();
+
     const first = [{ amount: "-70.00" }, { amount: "-30.00" }];
     const second = [{ amount: "-50.00" }, { amount: "-25.00" }, { amount: "-25.00" }];
 
@@ -192,7 +195,6 @@ describe("PUT /transactions/:id/splits", () => {
       .from(transactionAuditLog)
       .where(eq(transactionAuditLog.transactionId, tx.id));
 
-    // create, first split, second split; the repeat is not an entry.
     expect(audit.filter((entry) => "splits" in entry.changes)).toHaveLength(2);
   });
 
@@ -243,6 +245,7 @@ describe("PUT /transactions/:id/splits", () => {
     expect((await split(bob, tx.id, [{ amount: "-50.00" }, { amount: "-50.00" }])).statusCode).toBe(
       404,
     );
+
     expect((await bob.get(`/transactions/${tx.id}/splits`)).statusCode).toBe(404);
     expect((await bob.delete(`/transactions/${tx.id}/splits`)).statusCode).toBe(404);
   });
@@ -330,6 +333,7 @@ describe("editing a split transaction", () => {
 
   it("turns a deleted category into an uncategorized part", async () => {
     const tx = await add();
+
     const mine = (await alice.post("/categories", { name: "Mine", kind: "expense" })).json<{
       id: string;
     }>().id;
@@ -361,7 +365,6 @@ describe("analytics with splits", () => {
     const result = await summary(alice);
 
     expect(result.total_expenses).toBe("110.00");
-    // The whole purchase is not counted again on top of its parts.
     expect(result.expense_count).toBe(3);
 
     const totals = Object.fromEntries(
@@ -378,11 +381,13 @@ describe("analytics with splits", () => {
       { amount: "-60.00", category_id: shopping },
       { amount: "-40.00", category_id: shopping },
     ]);
+
     await alice.delete(`/transactions/${tx.id}/splits`);
 
     const result = await summary(alice);
 
     expect(result.expense_count).toBe(1);
+
     expect(result.expense_categories).toEqual([
       expect.objectContaining({ category_id: groceries, total: "100.00" }),
     ]);
@@ -411,10 +416,10 @@ describe("analytics with splits", () => {
     const res = await alice.get(
       "/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH",
     );
+
     const body = res.json<Summary & { unconverted: { count: number } }>();
 
     expect(res.statusCode).toBe(200);
-    // Either converted at 40 (400.00) or left out as unconverted: never the wrong total.
     expect(["400.00", "0.00"]).toContain(body.total_expenses);
   });
 });
@@ -427,6 +432,7 @@ describe("GET /transactions filters", () => {
     await split(alice, divided.id, [{ amount: "-50.00" }, { amount: "-50.00" }]);
 
     const onlySplit = (await alice.get("/transactions?split=split")).json<{ transactions: Tx[] }>();
+
     const onlyWhole = (await alice.get("/transactions?split=unsplit")).json<{
       transactions: Tx[];
     }>();
@@ -453,6 +459,7 @@ describe("GET /transactions filters", () => {
     const online = (await alice.get("/transactions?flag=online_store")).json<{
       transactions: Tx[];
     }>();
+
     const unclear = (await alice.get("/transactions?flag=unclear")).json<{ transactions: Tx[] }>();
 
     expect(online.transactions).toHaveLength(1);
@@ -460,7 +467,6 @@ describe("GET /transactions filters", () => {
 
     const all = (await alice.get("/transactions")).json<{ transactions: Tx[] }>();
 
-    // Coffee and the refund stand out in no way.
     expect(all.transactions.filter((t) => t.merchant_flag === null)).toHaveLength(2);
   });
 

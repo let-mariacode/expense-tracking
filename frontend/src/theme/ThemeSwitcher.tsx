@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
+
 import { Button } from "@/components/ui/button.tsx";
+
 import { applyTheme, THEMES } from "./theme.ts";
 import { useTheme } from "./useTheme.ts";
 
-/** One button per theme, like the language switcher. */
 export function ThemeSwitcher() {
   const { t } = useTranslation();
   const current = useTheme();

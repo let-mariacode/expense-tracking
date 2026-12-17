@@ -1,10 +1,11 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+
 import { useTranslation } from "react-i18next";
+
 import { mockNotifications } from "./mock.ts";
 
 export type NotificationKind = "success" | "sync" | "error" | "info";
 
-/** Where a notification leads when it is opened; none when there is nothing to open. */
 export type NotificationTarget = "/imports" | "/monobank";
 
 export interface NotificationItem {
@@ -12,14 +13,12 @@ export interface NotificationItem {
   kind: NotificationKind;
   title: string;
   text: string;
-  /** ISO time the event happened. */
   at: string;
   to?: NotificationTarget;
 }
 
 export interface NotificationsState {
   items: readonly NotificationItem[];
-  /** Ids already opened. */
   read: ReadonlySet<string>;
   unread: number;
   markRead(id: string): void;
@@ -36,16 +35,10 @@ const EMPTY: NotificationsState = {
 
 const NotificationsContext = createContext<NotificationsState>(EMPTY);
 
-/** Lets tests supply the notifications without touching the app; unset in the app. */
 export const NotificationsSourceContext = createContext<readonly NotificationItem[] | undefined>(
   undefined,
 );
 
-/**
- * The one place the app gets notifications from. The backend has no notifications API yet, so
- * the list is empty, except with VITE_MOCKS=true (and in tests, which pass `items`).
- * Read marks live in memory only: nothing is stored or sent.
- */
 export function NotificationsProvider(props: {
   children: ReactNode;
   items?: readonly NotificationItem[];

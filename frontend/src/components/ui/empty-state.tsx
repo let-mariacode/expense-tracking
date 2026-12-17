@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { LucideIcon } from "lucide-react";
+
 import { cn } from "@/lib/utils.ts";
 
 const TONES = {
@@ -7,7 +9,6 @@ const TONES = {
   indigo: "bg-accent-to/13 text-indigo",
 } as const;
 
-/** Nothing to show yet: an icon box, a title, a line of text and up to two actions. */
 export function EmptyState(props: {
   icon: LucideIcon;
   tone: keyof typeof TONES;

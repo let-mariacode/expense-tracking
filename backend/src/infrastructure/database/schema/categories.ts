@@ -1,15 +1,10 @@
 import { sql } from "drizzle-orm";
 import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+
 import { users } from "./users.js";
 
 export const CATEGORY_KINDS = ["income", "expense"] as const;
 
-/**
- * Two kinds of rows share this table:
- * - system categories: no owner, a stable `slug` (translated by the client,
- *   used later by MCC mapping and the LLM), seeded by a migration;
- * - user categories: an owner and a `name`.
- */
 export const categories = pgTable(
   "categories",
   {
@@ -17,8 +12,6 @@ export const categories = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     slug: text("slug"),
     name: text("name"),
-    // Lowercased, whitespace-collapsed name, computed in the application so
-    // uniqueness does not depend on the database locale.
     normalizedName: text("normalized_name"),
     kind: text("kind", { enum: CATEGORY_KINDS }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

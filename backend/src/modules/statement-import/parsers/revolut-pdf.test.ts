@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
+
 import { StatementFileError, type PdfCell, type PdfLine, type RowOutcome } from "../types.js";
+
 import { revolutParser } from "./revolut.parser.js";
 
-/**
- * Lines with the positions of a real Revolut statement (a EUR account, then a GBP account in
- * the same file); names and amounts are invented.
- */
 const parse = (lines: PdfLine[], walletCurrency: string) =>
   (revolutParser.parsePdf as NonNullable<typeof revolutParser.parsePdf>)(lines, { walletCurrency });
 
@@ -146,6 +144,7 @@ describe("Revolut PDF statement", () => {
       settlementAmount: "-23.33",
       description: "Starbucks",
     });
+
     expect(starbucks?.transaction.occurredAt.toISOString()).toBe("2026-12-01T12:00:00.000Z");
     expect(starbucks?.balanceAfter).toBe("41.31");
 
@@ -156,12 +155,12 @@ describe("Revolut PDF statement", () => {
       description: "Payment from ANNA B (Pocket money)",
     });
 
-    // The money out figure includes the fee; the original amount is in pounds.
     expect(transfer?.transaction).toMatchObject({
       amount: "-45.00",
       currency: "GBP",
       settlementAmount: "-54.76",
     });
+
     expect(midjourney?.transaction).toMatchObject({
       amount: "-12.00",
       currency: "USD",
@@ -178,6 +177,7 @@ describe("Revolut PDF statement", () => {
 
     expect(outcomes.map((outcome) => outcome.kind)).toEqual(["transaction", "skipped"]);
     expect(outcomes[1]).toMatchObject({ code: "state_reverted" });
+
     expect(transactions(outcomes)[0]?.transaction).toMatchObject({
       amount: "-10.00",
       currency: "GBP",

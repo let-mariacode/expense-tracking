@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+
 import type { AppError } from "../../shared/errors/app-error.js";
+
 import { resolveAmounts } from "./amounts.js";
 
-/** The body field a rejected input is blamed on, or undefined when accepted. */
 function failingField(input: Parameters<typeof resolveAmounts>[0]): string | undefined {
   try {
     resolveAmounts(input);

@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -35,7 +37,6 @@ beforeEach(async () => {
   ];
 });
 
-/** Picks a category for the imported row in the edit dialog; the rule question follows in the same dialog. */
 async function chooseCategory() {
   const instance = createAppInstance({
     api: { fetch: backend.fetch, locks: null },
@@ -47,12 +48,14 @@ async function chooseCategory() {
   render(<App instance={instance} />);
 
   const user = userEvent.setup();
+
   const list = within(await screen.findByRole("region", { name: "Transaction list" }));
 
   await user.click(await list.findByText("SILPO 12"));
   await user.click(await screen.findByRole("button", { name: "Edit" }));
 
   const root = await screen.findByRole("dialog");
+
   const dialog = within(root);
 
   await user.click(await dialog.findByRole("button", { name: "Groceries" }));

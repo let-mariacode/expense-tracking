@@ -1,7 +1,7 @@
 import * as React from "react";
+
 import { cn } from "@/lib/utils.ts";
 
-/** A row in a list; a button, so it is focusable. `selected` marks the current one. */
 function ListRow({
   className,
   selected = false,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { closeRedis, pingRedis, type RedisClient } from "./client.js";
 
-/** Only the members pingRedis and closeRedis use. */
 function fakeRedis(
   overrides: Partial<Record<"ping" | "quit" | "disconnect", unknown>> & {
     status?: string;

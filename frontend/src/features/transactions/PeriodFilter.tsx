@@ -1,17 +1,19 @@
+import { useState } from "react";
+
 import { format } from "date-fns";
 import { ChevronDown } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { DateRangePicker } from "@/components/ui/calendar.tsx";
 import { cn } from "@/lib/utils.ts";
 
 const day = (value: Date) => format(value, "yyyy-MM-dd");
 
-/** "1–31 Dec" within a month, "28 Nov – 3 Dec" across months. */
 export function periodLabel(from: string, to: string, locale: string): string {
   const start = new Date(`${from}T00:00:00`);
   const end = new Date(`${to}T00:00:00`);
+
   const month = (date: Date) => date.toLocaleDateString(locale, { month: "short" });
 
   if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
@@ -21,16 +23,15 @@ export function periodLabel(from: string, to: string, locale: string): string {
   return `${start.getDate()} ${month(start)} – ${end.getDate()} ${month(end)}`;
 }
 
-/** The period trigger and its calendar panel, left-aligned under the trigger. */
 export function PeriodFilter(props: {
   from: string;
   to: string;
-  /** The default period; the trigger looks active only when the choice differs from it. */
   defaults: { from: string; to: string };
   onChange(range: { from: string; to: string }): void;
 }) {
   const { i18n } = useTranslation();
   const [open, setOpen] = useState(false);
+
   const active = props.from !== props.defaults.from || props.to !== props.defaults.to;
 
   return (
@@ -71,7 +72,6 @@ export function PeriodFilter(props: {
   );
 }
 
-/** "Грудень 2026" for a whole calendar month, otherwise the short range ("28 Nov – 3 Dec"). */
 export function periodTitle(from: string, to: string, locale: string): string {
   const start = new Date(`${from}T00:00:00`);
   const end = new Date(`${to}T00:00:00`);
@@ -81,7 +81,6 @@ export function periodTitle(from: string, to: string, locale: string): string {
     return periodLabel(from, to, locale);
   }
 
-  // The month alone, capitalized, with the year (no "р." suffix Intl adds in Ukrainian).
   const month = start.toLocaleDateString(locale, { month: "long" });
 
   return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${start.getFullYear()}`;

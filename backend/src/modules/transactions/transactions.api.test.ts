@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   transactionAuditLog,
@@ -51,6 +52,7 @@ let bob: TestClient;
 
 beforeAll(async () => {
   const database = await createTestDatabase();
+
   db = database.db;
   closeDb = database.close;
   app = await createTestApp(db);
@@ -121,7 +123,6 @@ async function systemCategory(slug: string): Promise<string> {
   return found.id;
 }
 
-/** Inserts a bank-sourced row directly: no endpoint creates one yet. */
 async function insertBankTx(walletId: string): Promise<string> {
   const [row] = await db
     .insert(transactions)
@@ -319,6 +320,7 @@ describe("categories", () => {
   it("uncategorizes transactions when a category is deleted, and audits it", async () => {
     const wallet = await createWallet(alice);
     const category = await createCategory(alice, "Pets");
+
     const tx = await addTx(alice, {
       wallet_id: wallet.id,
       amount: "-5",
@@ -388,6 +390,7 @@ describe("quick add", () => {
       settlement_amount: "-415.25",
       settlement_currency: "UAH",
     });
+
     expect((await listWallets(alice))[0]?.balance).toBe("584.75");
   });
 
@@ -427,6 +430,7 @@ describe("list", () => {
     });
 
     const seen: string[] = [];
+
     let cursor: string | null = null;
 
     do {
@@ -453,6 +457,7 @@ describe("list", () => {
       description: "100% juice",
       occurred_at: "2026-11-10T00:00:00.000Z",
     });
+
     const pay = await addTx(alice, {
       wallet_id: cash.id,
       amount: "500",
@@ -508,6 +513,7 @@ describe("edit and delete", () => {
 
   it("asks for the new charge when the money of a foreign transaction changes", async () => {
     const wallet = await createWallet(alice);
+
     const tx = await addTx(alice, {
       wallet_id: wallet.id,
       amount: "-10",
@@ -553,6 +559,7 @@ describe("edit and delete", () => {
 
   it("clears a category on request and remembers that the user chose", async () => {
     const wallet = await createWallet(alice);
+
     const tx = await addTx(alice, {
       wallet_id: wallet.id,
       amount: "-10",

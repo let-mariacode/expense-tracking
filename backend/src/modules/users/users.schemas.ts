@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
 import { emailSchema } from "../../shared/validation/email.js";
@@ -17,7 +18,6 @@ export const userResponseSchema = z.object({
 
 export type UserResponse = z.infer<typeof userResponseSchema>;
 
-/** E-mail and password have their own endpoints because they need the current password. */
 export const updateMeBodySchema = z
   .object({
     base_currency: currencyCodeSchema.optional(),

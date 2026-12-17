@@ -1,11 +1,14 @@
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { buildApp } from "../../app/app.js";
 import { createTestDatabase, testAuthConfig } from "../../test/test-app.js";
+
 import type { Database } from "./client.js";
 import { getMigrationStatus, latestCommittedMigrationMillis } from "./migration-status.js";
 import * as schema from "./schema/index.js";
@@ -67,6 +70,7 @@ describe("getMigrationStatus", () => {
     const res = await app.inject({ method: "GET", url: "/health/ready" });
 
     expect(res.statusCode).toBe(503);
+
     expect(res.json()).toEqual({
       status: "unavailable",
       checks: { database: "ok", migrations: "pending", redis: "not_configured" },

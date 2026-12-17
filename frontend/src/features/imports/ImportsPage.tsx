@@ -1,9 +1,11 @@
+import { useRef, useState, type DragEvent, type FormEvent } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FileText, Loader2 } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+
 import { bankFormatSchema, type BankFormat, type Import } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
@@ -17,12 +19,12 @@ import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { GenericMappingFields } from "./GenericMappingFields.tsx";
 import { ImportResult } from "./ImportResult.tsx";
 import { buildMapping, emptyMappingForm, type MappingForm } from "./mapping.ts";
 import { importsQueryKey, importsQueryOptions } from "./queries.ts";
 
-/** The most the backend takes. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const EXTENSION = /\.(csv|xlsx|pdf)$/i;
@@ -36,6 +38,7 @@ export function ImportsPage() {
   const api = useApi();
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
+
   const mobile = useLayout() === "mobile";
 
   const wallets = useQuery(walletsQueryOptions(api));
@@ -57,7 +60,6 @@ export function ImportsPage() {
     onSuccess: async (created) => {
       setShownId(created.id);
       setFile(null);
-      // A new file input: browsers do not let a script clear the chosen file.
       setInputKey((key) => key + 1);
 
       await queryClient.invalidateQueries({ queryKey: importsQueryKey });
@@ -385,7 +387,6 @@ export function ImportsPage() {
   );
 }
 
-/** "84 KB" or "2.4 MB" for a file size. */
 function sizeLabel(
   bytes: number,
   t: (key: "imports.sizeKb" | "imports.sizeMb", o: { n: string }) => string,
@@ -395,7 +396,6 @@ function sizeLabel(
     : t("imports.sizeMb", { n: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
-/** Messages for upload failures the backend reports with its own codes. */
 const UPLOAD_ERRORS: Record<string, TranslationKey> = {
   file_too_large: "imports.errors.file_too_large",
   unsupported_file_type: "imports.errors.unsupported_file_type",

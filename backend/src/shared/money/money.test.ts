@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   Decimal,
   fitsMoneyColumn,
@@ -109,7 +110,6 @@ describe("serializeDecimal", () => {
 
 describe("roundMoney", () => {
   it.each([
-    // Ties go to the even neighbour.
     ["1.005", "UAH", "1"],
     ["1.015", "UAH", "1.02"],
     ["1.025", "UAH", "1.02"],
@@ -126,7 +126,6 @@ describe("roundMoney", () => {
     ["2.5", "JPY", "2"],
     ["-2.5", "JPY", "-2"],
     ["-3.5", "JPY", "-4"],
-    // Not a tie: ordinary nearest rounding.
     ["1.004", "UAH", "1"],
     ["1.0051", "UAH", "1.01"],
     ["-1.004", "UAH", "-1"],
@@ -184,7 +183,6 @@ describe("serializeMoney", () => {
 
   it("serializes zero-decimal currencies without a fraction", () => {
     expect(serializeMoney(parseDecimal("1200"), "JPY")).toBe("1200");
-    // A DECIMAL(14, 2) column returns "1200.00" for a JPY amount.
     expect(serializeMoney(parseDecimal("1200.00"), "JPY")).toBe("1200");
   });
 

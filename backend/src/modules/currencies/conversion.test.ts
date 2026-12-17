@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { convertAmount, MissingRateError } from "./conversion.js";
 
 describe("convertAmount", () => {
@@ -25,7 +26,6 @@ describe("convertAmount", () => {
       toRate: "41.25",
     });
 
-    // 10 * 45 / 41.25 = 10.909090...
     expect(result.amount).toBe("10.91");
     expect(result.rate).toBe("1.090909090909");
   });
@@ -37,7 +37,6 @@ describe("convertAmount", () => {
   });
 
   it("rounds once at the end, half to even", () => {
-    // 0.125 UAH-equivalent: 1 * 0.125 = 0.125 -> 0.12 (tie goes to the even digit)
     expect(convertAmount({ amount: "1", from: "XXX", to: "UAH", fromRate: "0.125" }).amount).toBe(
       "0.12",
     );
@@ -48,7 +47,6 @@ describe("convertAmount", () => {
   });
 
   it("does not round between the two legs", () => {
-    // Rounding the first leg to cents would give 3.33 * 3 = 9.99.
     expect(
       convertAmount({ amount: "1.00", from: "EUR", to: "USD", fromRate: "10", toRate: "3" }).amount,
     ).toBe("3.33");
@@ -88,6 +86,7 @@ describe("convertAmount", () => {
 
   it("throws for a missing or non-positive rate instead of guessing", () => {
     expect(() => convertAmount({ amount: "1", from: "USD", to: "UAH" })).toThrow(MissingRateError);
+
     expect(() => convertAmount({ amount: "1", from: "USD", to: "UAH", fromRate: "0" })).toThrow(
       MissingRateError,
     );

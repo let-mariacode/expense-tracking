@@ -1,5 +1,7 @@
 import { inflateRawSync } from "node:zlib";
+
 import { StatementFileError } from "../types.js";
+
 import { MAX_XLSX_ENTRIES, MAX_XLSX_PART_BYTES, MAX_XLSX_TOTAL_BYTES } from "./limits.js";
 
 interface ZipEntry {
@@ -12,16 +14,9 @@ interface ZipEntry {
 
 const bad = (message: string) => new StatementFileError("invalid_xlsx", message);
 
-/**
- * A minimal reader for the ZIP container of an XLSX file, on node:zlib. It
- * reads the central directory, and inflates only the parts asked for, never
- * beyond a size limit, so a zip bomb cannot exhaust memory. ZIP64, encryption
- * and multi-disk archives are refused.
- */
 export function openZip(bytes: Uint8Array) {
   const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-  // End of central directory record: in the last 64 KB + 22 bytes.
   let end = -1;
 
   for (let index = buffer.length - 22; index >= Math.max(0, buffer.length - 22 - 65_535); index--) {
@@ -86,7 +81,6 @@ export function openZip(bytes: Uint8Array) {
 
     names: () => [...entries.keys()],
 
-    /** The unpacked bytes of a part, or undefined when the archive has no such part. */
     read(name: string): Buffer | undefined {
       const entry = entries.get(name);
 
@@ -103,6 +97,7 @@ export function openZip(bytes: Uint8Array) {
 
       const start =
         offset + 30 + buffer.readUInt16LE(offset + 26) + buffer.readUInt16LE(offset + 28);
+
       const data = buffer.subarray(start, start + entry.compressedSize);
 
       if (data.length !== entry.compressedSize) throw bad("The archive is truncated");
@@ -112,7 +107,6 @@ export function openZip(bytes: Uint8Array) {
       if (entry.method !== 8) throw bad("Unsupported compression method");
 
       try {
-        // The declared size is only a claim: the limit is enforced while inflating.
         const output = inflateRawSync(data, {
           maxOutputLength: Math.min(entry.size + 1, MAX_XLSX_PART_BYTES),
         });

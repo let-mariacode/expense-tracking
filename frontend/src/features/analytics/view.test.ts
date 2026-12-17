@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { CategoryTotal, Transaction } from "@/api/schemas.ts";
+
 import {
   balanceSeries,
   categoryChanges,

@@ -1,20 +1,21 @@
 import { createHash, randomBytes } from "node:crypto";
+
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Logger } from "pino";
+
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankIntegrations,
   type MonobankIntegrationRow,
 } from "../../../infrastructure/database/schema/index.js";
+
 import { MonobankError, STATEMENT_INTERVAL_MS, type MonobankClient } from "./client.js";
 import type { TokenCipher } from "./token-cipher.js";
 
 export const WEBHOOK_PATH = "/api/v1/webhooks/monobank";
 
-/** How often the bank is asked which webhook it holds. */
 export const WEBHOOK_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-/** After a failed check, ask again sooner than the normal interval. */
 export const WEBHOOK_RETRY_MS = 15 * 60 * 1000;
 
 export const hashSecret = (secret: string) => createHash("sha256").update(secret).digest("hex");
@@ -22,17 +23,11 @@ export const hashSecret = (secret: string) => createHash("sha256").update(secret
 export interface WebhookDeps {
   db: Database;
   client: MonobankClient;
-  /** Where Monobank can reach this API. Without it no webhook is registered. */
   publicBaseUrl?: string | undefined;
   logger: Pick<Logger, "info" | "warn">;
   now?: (() => Date) | undefined;
 }
 
-/**
- * The hash is stored before the bank is told the URL, because the bank checks
- * the URL with a GET during that call. A failure is not fatal: scheduled sync
- * still works. Returns whether the bank accepted the URL.
- */
 export async function registerWebhook(
   deps: WebhookDeps,
   userId: string,
@@ -42,6 +37,7 @@ export async function registerWebhook(
 
   const { db, client, logger } = deps;
   const now = () => deps.now?.() ?? new Date();
+
   const secret = randomBytes(32).toString("base64url");
   const mine = eq(monobankIntegrations.userId, userId);
 
@@ -68,7 +64,6 @@ export async function registerWebhook(
   }
 }
 
-/** Whether the URL the bank holds is the one this integration registered. */
 export function isOurWebhook(
   heldUrl: string | undefined,
   integration: Pick<MonobankIntegrationRow, "webhookSecretHash">,
@@ -86,12 +81,6 @@ export function isOurWebhook(
 
 export type WebhookCheckResult = "skipped" | "ok" | "repaired" | "repair_failed" | "failed";
 
-/**
- * The bank turns a webhook off after three failed deliveries, and the user can
- * clear it in the bank's own cabinet. Every few hours the bank is asked which
- * URL it holds; a missing or foreign one is registered again. The check takes
- * the connection's 60-second request slot, like a statement request does.
- */
 export async function checkWebhook(
   deps: WebhookDeps & { cipher: TokenCipher },
   integration: { id: string },
@@ -162,7 +151,6 @@ export async function checkWebhook(
         .where(eq(monobankIntegrations.id, claimed.id));
     }
 
-    // Try again sooner than the normal interval, without losing the last known state.
     await db
       .update(monobankIntegrations)
       .set({

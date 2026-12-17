@@ -1,20 +1,22 @@
+import { useState, type FormEvent } from "react";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { MerchantRule } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { invalidateMoney } from "@/features/transactions/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
-import { invalidateMoney } from "@/features/transactions/queries.ts";
+
 import { categoriesQueryKey, merchantRulesQueryKey } from "./queries.ts";
 import type { CategoryRowData } from "./view.ts";
 
-/** The colour square with a category's initials. */
 export function CategoryAvatar(props: { row: CategoryRowData; className?: string }) {
   return (
     <span
@@ -30,9 +32,7 @@ export function CategoryAvatar(props: { row: CategoryRowData; className?: string
   );
 }
 
-/** Merchant rules of one category, with the delete button of each and the note under them. */
 export function RulesList(props: {
-  /** The category new rules are made for. */
   categoryId: string;
   rules: readonly MerchantRule[];
   mobile: boolean;
@@ -131,7 +131,6 @@ export function RulesList(props: {
   );
 }
 
-/** Rename and delete of a user's own category (a built-in one has neither). */
 export function CategoryActions(props: {
   row: CategoryRowData;
   mobile: boolean;
@@ -142,6 +141,7 @@ export function CategoryActions(props: {
   const { t } = useTranslation();
 
   const { category, name } = props.row;
+
   const [draft, setDraft] = useState<string>();
   const [confirming, setConfirming] = useState(false);
 
@@ -158,7 +158,6 @@ export function CategoryActions(props: {
   const remove = useMutation({
     mutationFn: () => api.deleteCategory(category.id),
 
-    // Its transactions are now uncategorized.
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: categoriesQueryKey }),

@@ -1,16 +1,13 @@
 import { isNotNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { createDatabase, type DatabaseConnection } from "../../infrastructure/database/client.js";
 import { transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
 import { TEST_DATABASE_URL } from "../../test/integration/env.js";
 import { createTestApp, truncateAll } from "../../test/test-app.js";
 
-/**
- * PGlite has a single connection, so the row locks of transfers only run
- * serially there. These tests use a real pool so requests really race.
- */
 describe("transfers under concurrency (real PostgreSQL)", () => {
   let connection: DatabaseConnection;
   let app: FastifyInstance;
@@ -57,7 +54,6 @@ describe("transfers under concurrency (real PostgreSQL)", () => {
 
   const unmark = (id: string) => client.delete(`/transactions/${id}/transfer`);
 
-  /** Every link points both ways. (At most one per transaction is a unique index.) */
   async function expectSymmetricLinks() {
     const linked = await connection.db
       .select()
@@ -125,7 +121,6 @@ describe("transfers under concurrency (real PostgreSQL)", () => {
         client.delete(`/transactions/${into}`),
       ]);
 
-      // 404: the deleted side. 409: already part of another transfer.
       for (const res of results) expect([200, 204, 404, 409]).toContain(res.statusCode);
 
       await expectSymmetricLinks();

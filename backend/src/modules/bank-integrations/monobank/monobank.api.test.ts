@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
+
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { buildApp } from "../../../app/app.js";
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankAccounts,
@@ -9,9 +12,9 @@ import {
   monobankRawItems,
   transactions,
 } from "../../../infrastructure/database/schema/index.js";
-import { buildApp } from "../../../app/app.js";
 import { registerClient, type TestClient } from "../../../test/api-client.js";
 import { createTestDatabase, testAuthConfig, truncateAll } from "../../../test/test-app.js";
+
 import {
   MonobankError,
   STATEMENT_PAGE_SIZE,
@@ -22,8 +25,8 @@ import {
 } from "./client.js";
 import type { MonobankSetup } from "./config.js";
 import { runSyncStep } from "./sync.js";
-import { checkWebhook, WEBHOOK_CHECK_INTERVAL_MS } from "./webhook.js";
 import { createTokenCipher, parseTokenKeys } from "./token-cipher.js";
+import { checkWebhook, WEBHOOK_CHECK_INTERVAL_MS } from "./webhook.js";
 
 const TOKEN = "good-token";
 
@@ -46,14 +49,11 @@ const movement = (id: string, iso: string, amount: number): StatementItem => ({
   currencyCode: 980,
 });
 
-/** A bank whose movements and failures each test chooses. */
 const bank = {
   items: [] as StatementItem[],
   requests: [] as StatementRequest[],
   webhooks: [] as string[],
-  /** The URL the bank holds, as client-info reports it. */
   held: undefined as string | undefined,
-  /** Savings jars client-info reports. */
   jars: [] as { id: string; title: string; currencyCode: number; balance: number }[],
   webhookFailure: false,
   failure: undefined as MonobankError | undefined,
@@ -155,6 +155,7 @@ beforeEach(async () => {
     webhookFailure: false,
     failure: undefined,
   });
+
   clock = new Date("2026-12-07T12:00:00Z");
   wakes = 0;
   alice = await registerClient(app, "alice@example.com");
@@ -164,9 +165,9 @@ beforeEach(async () => {
 const connect = (user: TestClient = alice, history = 0) =>
   user.post("/integrations/monobank", { token: TOKEN, history_months: history });
 
-/** Runs sync steps a minute apart, as the worker would, until there is nothing to do. */
 async function sync(): Promise<number> {
   const [integration] = await db.select().from(monobankIntegrations);
+
   let steps = 0;
 
   for (; steps < 100; steps++) {
@@ -216,12 +217,14 @@ describe("connecting", () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.body).not.toContain(TOKEN);
+
     expect(res.json()).toMatchObject({
       connected: true,
       webhook_registered: true,
       accounts: [{ bank_balance: "15000.00", credit_limit: "5000.00" }],
       skipped_accounts: [{ currency_code: 414 }],
     });
+
     expect(await wallet()).toMatchObject({
       name: "Monobank black *1234",
       source: "monobank",
@@ -236,6 +239,7 @@ describe("connecting", () => {
 
   it("matches the same wallet again, also after a disconnect", async () => {
     await connect();
+
     const first = await wallet();
 
     await connect();
@@ -255,6 +259,7 @@ describe("connecting", () => {
       connected: false,
       accounts: [],
     });
+
     expect((await bob.post("/integrations/monobank/sync", {})).statusCode).toBe(404);
     expect((await bob.delete("/integrations/monobank")).statusCode).toBe(404);
   });
@@ -304,6 +309,7 @@ describe("synchronization", () => {
       movement("a", "2026-11-20T10:00:00Z", -10_000),
       movement("b", "2026-10-05T10:00:00Z", 40_000),
     ];
+
     await connect(alice, 3);
     await sync();
 
@@ -322,7 +328,6 @@ describe("synchronization", () => {
     await connect(alice, 120);
     await sync();
 
-    // One catch-up, one window with the movement, three empty ones.
     expect(bank.requests).toHaveLength(5);
     expect((await db.select().from(monobankAccounts))[0]?.backfillTarget).toBeNull();
   });
@@ -346,6 +351,7 @@ describe("synchronization", () => {
       ...movement(`m${i}`, "2026-11-20T00:00:00Z", -100),
       time: start + i * 60,
     }));
+
     await connect(alice, 1);
     await sync();
 
@@ -357,6 +363,7 @@ describe("synchronization", () => {
     await connect(alice, 2);
 
     const [integration] = await db.select().from(monobankIntegrations);
+
     const step = () =>
       runSyncStep({ db, client, cipher, logger: silent, now: () => clock }, integration!);
 
@@ -405,7 +412,9 @@ describe("webhook", () => {
     expect(bank.webhooks[0]).toMatch(
       new RegExp(`^${BASE_URL}/api/v1/webhooks/monobank/[\\w-]{43}$`),
     );
+
     expect((await app.inject({ method: "GET", url: webhookPath() })).statusCode).toBe(200);
+
     expect(
       (await app.inject({ method: "GET", url: "/api/v1/webhooks/monobank/guess" })).statusCode,
     ).toBe(404);
@@ -420,11 +429,11 @@ describe("webhook", () => {
     expect(await stored()).toHaveLength(1);
     expect((await wallet()).balance).toBe("9950.00");
     expect(await db.select().from(monobankRawItems)).toHaveLength(1);
+
     expect((await alice.get("/integrations/monobank")).json().accounts[0].bank_balance).toBe(
       "14950.00",
     );
 
-    // The scheduled sync sees it too.
     bank.items = [item];
     await sync();
     expect(await stored()).toHaveLength(1);
@@ -434,6 +443,7 @@ describe("webhook", () => {
     const item = movement("w1", "2026-12-08T11:00:00Z", -5_000);
 
     await push(item);
+
     const [row] = await stored();
 
     await db.update(transactions).set({ deletedAt: clock }).where(eq(transactions.id, row!.id));
@@ -492,6 +502,7 @@ describe("holds", () => {
     expect(await stored()).toMatchObject([
       { status: "posted", settlementAmount: "-54.00", categoryOverridden: true },
     ]);
+
     expect((await wallet()).balance).toBe("9946.00");
     expect(await db.select().from(monobankRawItems)).toHaveLength(1);
   });
@@ -513,6 +524,7 @@ describe("holds", () => {
     expect((await stored()).map((t) => [t.providerTransactionId, t.status])).toEqual([
       ["final", "posted"],
     ]);
+
     expect((await wallet()).balance).toBe("9946.00");
   });
 
@@ -573,6 +585,7 @@ describe("bank details", () => {
       commission_amount: null,
       original_mcc: "7997",
     });
+
     expect(listed.mcc_info).toMatchObject({ group: "ROS", name_uk: "Продукти" });
     expect(JSON.stringify(listed)).not.toContain("UA89899998");
   });
@@ -633,6 +646,7 @@ describe("webhook check", () => {
   it("leaves a webhook alone when the bank holds ours", async () => {
     expect(await check()).toBe("ok");
     expect(bank.webhooks).toHaveLength(1);
+
     expect((await alice.get("/integrations/monobank")).json()).toMatchObject({
       webhook_state: "ok",
     });
@@ -658,6 +672,7 @@ describe("webhook check", () => {
     expect(webhookPath()).not.toBe(oldPath);
     expect((await app.inject({ method: "GET", url: oldPath })).statusCode).toBe(404);
     expect((await app.inject({ method: "GET", url: webhookPath() })).statusCode).toBe(200);
+
     expect((await alice.get("/integrations/monobank")).json()).toMatchObject({
       webhook_registered: true,
       webhook_state: "repaired",
@@ -675,6 +690,7 @@ describe("webhook check", () => {
     bank.webhookFailure = true;
 
     expect(await check()).toBe("repair_failed");
+
     expect((await alice.get("/integrations/monobank")).json()).toMatchObject({
       webhook_registered: false,
       webhook_state: "repair_failed",
@@ -689,6 +705,7 @@ describe("webhook check", () => {
   it("retries soon after the bank could not be reached, keeping the last state", async () => {
     expect(await check()).toBe("ok");
     later();
+
     const original = client.getClientInfo;
 
     client.getClientInfo = async () => {
@@ -728,6 +745,7 @@ describe("webhook check", () => {
 describe("webhook logging", () => {
   it("never writes the secret to the log", async () => {
     const lines: string[] = [];
+
     const logged = await buildApp(
       { db, auth: testAuthConfig, monobank: setup, now: () => clock },
       { logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } },
@@ -769,6 +787,7 @@ describe("jars", () => {
       type: "ewallet",
       balance: "2500.00",
     });
+
     expect((await wallets()).filter((w) => w.kind === "regular")).toHaveLength(1);
   });
 

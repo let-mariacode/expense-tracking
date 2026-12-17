@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   categories,
@@ -8,6 +9,7 @@ import {
   type TransactionRow,
 } from "../../infrastructure/database/schema/index.js";
 import { Decimal } from "../../shared/money/decimal.js";
+
 import { merchantFlag, type MerchantFlag } from "./flags.js";
 import { categoryOfMcc } from "./mcc.js";
 import { merchantKey, ruleKey } from "./merchant.js";
@@ -35,14 +37,9 @@ export interface CategoryChange {
 const lookupKey = (userId: string, key: string, kind: CategoryKind) =>
   JSON.stringify([userId, key, kind]);
 
-/**
- * The layers that need no network, in order of precedence: the user's merchant
- * rule, the MCC, a cached model answer.
- */
 async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string, Decision>> {
   const userIds = [...new Set(rows.map((row) => row.userId))];
   const keys = [...new Set(rows.map((row) => merchantKey(row.description)).filter(Boolean))];
-  // A rule is stored under the first word of a merchant key, so both are looked up.
   const ruleKeys = [...new Set([...keys, ...keys.map(ruleKey)])];
 
   const rules = keys.length
@@ -77,14 +74,15 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
     rows.map((row) => {
       const key = merchantKey(row.description);
       const kind = kindOf(row);
-      // The exact key wins over the first-word one.
+
       const rule =
         ruleOf.get(lookupKey(row.userId, key, kind)) ??
         ruleOf.get(lookupKey(row.userId, ruleKey(key), kind));
+
       const answer = cacheOf.get(lookupKey(row.userId, key, kind));
+
       const merchantName = row.merchantName ?? answer?.merchantName ?? null;
 
-      // MCC codes describe purchases, so they say nothing about money coming in.
       const slug = kind === "expense" ? categoryOfMcc(row.mcc) : undefined;
       const mccCategory = slug ? idOfSlug.get(slug) : undefined;
 
@@ -109,13 +107,6 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
   );
 }
 
-/**
- * Categorizes rows without calling the model, and records their merchant key.
- * A category the user chose by hand is never touched. Returns the rows whose
- * category changed, as they were before.
- *
- * Pass the Drizzle transaction when the caller needs it to be atomic.
- */
 export async function applyCategories(
   db: Database,
   rows: TransactionRow[],
@@ -124,12 +115,12 @@ export async function applyCategories(
 
   const decisions = await decide(db, rows);
 
-  // One UPDATE per distinct result, not one per row.
   const groups = new Map<string, { decision: Decision; ids: string[] }>();
 
   for (const row of rows) {
     const decision = decisions.get(row.id) as Decision;
     const signature = JSON.stringify(decision);
+
     const group = groups.get(signature) ?? { decision, ids: [] };
 
     group.ids.push(row.id);
@@ -145,7 +136,6 @@ export async function applyCategories(
         merchantKey: decision.key,
         merchantName: decision.merchantName,
         merchantFlag: decision.flag,
-        // Checked in the statement itself: the user may have chosen meanwhile.
         categoryId: sql`CASE WHEN ${chosen} THEN ${transactions.categoryId} ELSE ${decision.categoryId}::uuid END`,
         categorySource: sql`CASE WHEN ${chosen} THEN ${transactions.categorySource} ELSE ${decision.source}::text END`,
       })
@@ -161,10 +151,6 @@ export async function applyCategories(
   });
 }
 
-/**
- * Gives rows that were stored before flags existed their first flag, without
- * touching categories (a rule deleted earlier must not bring a category back).
- */
 export async function applyFlags(db: Database, rows: TransactionRow[]): Promise<void> {
   const groups = new Map<MerchantFlag, string[]>();
 
@@ -185,7 +171,6 @@ export async function applyFlags(db: Database, rows: TransactionRow[]): Promise<
   }
 }
 
-/** Categorizes freshly stored rows by id. */
 export async function applyCategoriesById(db: Database, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
 
@@ -194,7 +179,6 @@ export async function applyCategoriesById(db: Database, ids: string[]): Promise<
   await applyCategories(db, rows);
 }
 
-/** One user's transactions of a merchant, in one direction, not categorized by hand. */
 export function merchantRows(db: Database, userId: string, key: string, kind: CategoryKind) {
   return db
     .select()
@@ -202,7 +186,6 @@ export function merchantRows(db: Database, userId: string, key: string, kind: Ca
     .where(
       and(
         eq(transactions.userId, userId),
-        // The key itself or a longer key that starts with it as whole words.
         or(
           eq(transactions.merchantKey, key),
           sql`starts_with(${transactions.merchantKey}, ${`${key} `})`,

@@ -1,12 +1,3 @@
-/**
- * Merchant category codes (ISO 18245) mapped to system category slugs. The
- * table in docs/phase-6-categorization.md mirrors this one and is what Nick
- * reviews.
- *
- * Codes left out on purpose, because they do not say what was bought: money
- * transfers and cash (4829, 6010-6012, 6051, 6211, 6536-6540), and catch-alls
- * (5999, 7299, 7399, 8999).
- */
 import { mccInfo } from "./mcc-reference.js";
 
 export type MccRange = number | [from: number, to: number];
@@ -74,23 +65,10 @@ export const MCC_CATEGORIES: Record<string, MccRange[]> = {
   fees_taxes: [7276, 9211, 9222, 9311, 9399, 9405, 9411],
 };
 
-/**
- * Codes of money moving rather than being spent: transfers, top-ups, cash and
- * quasi-cash. They carry no category (see above), but they often are the one
- * side of a movement between the user's own wallets.
- */
 export const TRANSFER_MCC: ReadonlySet<number> = new Set([
   4829, 6010, 6011, 6012, 6051, 6536, 6537, 6538, 6540,
 ]);
 
-/**
- * The fallback for codes the table above does not list: the group the MCC
- * dataset puts the code in. Only groups whose codes all mean the same kind of
- * purchase are used (hotels, airlines and car rental are travel; vehicle
- * dealers are transport; entertainment services are entertainment). Mixed
- * groups (retail, miscellaneous stores, personal and business services,
- * service providers) are never used: their codes are listed one by one.
- */
 export const MCC_GROUP_CATEGORIES: Record<string, string> = {
   AL: "travel",
   HR: "travel",
@@ -99,16 +77,8 @@ export const MCC_GROUP_CATEGORIES: Record<string, string> = {
   ES: "entertainment",
 };
 
-/**
- * Codes the group fallback must not categorize although their group is used:
- * the dataset files 6236 (securities) under airlines.
- */
 export const MCC_NEVER_BY_GROUP: ReadonlySet<number> = new Set([6236]);
 
-/**
- * The system category of an expense with this code, if the code says enough:
- * the table above first, then the code's group in the MCC dataset.
- */
 export function categoryOfMcc(mcc: string | null): string | undefined {
   if (!mcc) return undefined;
 

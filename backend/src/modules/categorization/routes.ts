@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import {
   CATEGORY_KINDS,
   type MerchantRuleRow,
@@ -9,6 +10,7 @@ import {
   toTransactionResponse,
   transactionResponseSchema,
 } from "../transactions/transactions.schemas.js";
+
 import type { CategorizationService } from "./service.js";
 
 const ruleSchema = z.object({

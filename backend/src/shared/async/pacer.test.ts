@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { createPacer, forEachPaced } from "./pacer.js";
 
 describe("pacing long loops", () => {
@@ -11,7 +12,6 @@ describe("pacing long loops", () => {
 
     setImmediate(() => seen.push("other work"));
 
-    // A zero slice pauses after every item.
     await forEachPaced([1, 2, 3], (item) => seen.push(item), createPacer(0));
 
     expect(seen).toEqual([1, "other work", 2, 3]);

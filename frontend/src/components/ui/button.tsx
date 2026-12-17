@@ -1,13 +1,10 @@
 import * as React from "react";
+
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils.ts";
 import { Slot } from "radix-ui";
 
-/**
- * Button per the design mockup: 46px (default) and 50px (lg) heights.
- * `xs`, `sm` and `icon` sizes and the `outline`, `ghost`, `link` variants are
- * not in the mockup; they stay only because existing screens use them.
- */
+import { cn } from "@/lib/utils.ts";
+
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 border border-transparent text-14 whitespace-nowrap transition-[filter,transform,background-color,border-color] outline-hidden select-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 aria-busy:opacity-85 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -52,7 +49,6 @@ function Button({
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
-    /** Shows a ⟳ before the label and ignores clicks. */
     loading?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : "button";

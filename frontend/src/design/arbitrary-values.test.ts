@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import { findArbitraryValues } from "./arbitrary-values.ts";
 
-/**
- * Files from the shadcn/ui generator that still carry arbitrary values.
- * Do not add to this list; fix the file instead.
- */
 const EXEMPT = ["/components/ui/native-select.tsx"];
 
 const sources = import.meta.glob("/src/**/*.{ts,tsx}", {

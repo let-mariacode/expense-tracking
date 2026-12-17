@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
-import { DisplayCurrencyProvider } from "@/features/currencies/display-currency.tsx";
+
 import { meQueryOptions } from "@/features/auth/queries.ts";
+import { DisplayCurrencyProvider } from "@/features/currencies/display-currency.tsx";
 import { NotificationsProvider } from "@/features/notifications/notifications.tsx";
 import { TransactionDialogProvider } from "@/features/transactions/TransactionDialog.tsx";
+
 import { useApi } from "../api-context.ts";
+
 import { AppShell } from "./AppShell.tsx";
 import { useLayout } from "./use-layout.ts";
 
-/** Layout of every page that needs a signed-in user. */
 export function AppLayout() {
   const api = useApi();
   const me = useQuery(meQueryOptions(api));

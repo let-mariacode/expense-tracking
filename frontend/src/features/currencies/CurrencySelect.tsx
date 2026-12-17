@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import { useApi } from "@/app/api-context.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { activeLanguage } from "@/i18n/index.ts";
+
 import { currencyLabel } from "./currency-names.ts";
 import { currenciesQueryOptions } from "./queries.ts";
 
@@ -14,18 +16,11 @@ interface CurrencySelectProps {
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
-  /** Only the code in the options, for tight places such as the header. */
   compact?: boolean;
   className?: string;
-  /** Classes of the select itself, for a form-field look. */
   fieldClassName?: string;
 }
 
-/**
- * Currency picker fed by GET /api/v1/currencies, with names in the app
- * language. While the list loads or if it fails, only the current value is
- * offered, so a form can still be submitted with it.
- */
 export function CurrencySelect(props: CurrencySelectProps) {
   const api = useApi();
   const { t, i18n } = useTranslation();

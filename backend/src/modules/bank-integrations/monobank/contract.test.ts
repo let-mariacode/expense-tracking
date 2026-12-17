@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
+
 import { clientInfoSchema, statementSchema } from "./client.js";
 import { createHttpMonobankClient } from "./http-client.js";
 import { toDetails, toTransaction } from "./mapping.js";
@@ -11,14 +13,12 @@ const docs = JSON.parse(
   ),
 ) as { clientInfo: unknown; statement: unknown };
 
-// These are the sample bodies of the Monobank documentation (v250818), not
-// answers of a real account: they prove the schemas accept the documented
-// shapes. monobank.live.test.ts checks the real ones when a token is given.
 describe("Monobank Personal API, documented shapes", () => {
   it("accepts client-info with its webhook, accounts, jars and extra fields", () => {
     const info = clientInfoSchema.parse(docs.clientInfo);
 
     expect(info.webHookUrl).toBe("https://example.com/some_random_data_for_security");
+
     expect(info.accounts).toMatchObject([
       { id: "kKGVoZuHWzqVoZuH", currencyCode: 980, balance: 10_000_000, creditLimit: 10_000_000 },
     ]);
@@ -33,6 +33,7 @@ describe("Monobank Personal API, documented shapes", () => {
       settlementAmount: "-950.00",
       providerTransactionId: "ZuHWzqkKGVo=",
     });
+
     expect(toDetails(item!, "UAH")).toEqual({
       originalMcc: "7997",
       counterpartyName: "ТОВАРИСТВО З ОБМЕЖЕНОЮ ВІДПОВІДАЛЬНІСТЮ «ВОРОНА»",
@@ -62,6 +63,7 @@ describe("Monobank Personal API, documented shapes", () => {
     const client = createHttpMonobankClient({ fetch: fetcher });
 
     await client.getClientInfo("t");
+
     await client.getStatement("t", {
       accountId: "kKGVoZuHWzqVoZuH",
       from: new Date(1546304461 * 1000),

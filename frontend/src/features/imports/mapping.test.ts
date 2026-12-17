@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { buildMapping, columnRef, emptyMappingForm, type MappingForm } from "./mapping.ts";
 
 const form = (changes: Partial<MappingForm> = {}): MappingForm => ({

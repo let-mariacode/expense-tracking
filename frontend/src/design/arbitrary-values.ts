@@ -1,15 +1,4 @@
-/**
- * Finds Tailwind arbitrary values (`w-[13px]`, `text-[#fff]`) in source text.
- * Colours, sizes and radii come from the tokens in src/tokens.css and the
- * Tailwind theme, so a hard-coded one-off value is a design-system leak.
- *
- * Allowed: values that are only a CSS variable (`bg-[var(--card)]`), grid
- * templates (`grid-cols-[1fr_auto]`) and arbitrary *variants* such as
- * `data-[slot=x]:` or `has-[>svg]:`, which are selectors, not values.
- */
-
 const VALUE_UTILITIES = [
-  // colour
   "bg",
   "text",
   "border",
@@ -27,7 +16,6 @@ const VALUE_UTILITIES = [
   "accent",
   "caret",
   "divide",
-  // size and spacing
   "p[xylrtbse]?",
   "m[xylrtbse]?",
   "gap",
@@ -47,7 +35,6 @@ const VALUE_UTILITIES = [
   "bottom",
   "left",
   "basis",
-  // shape and type
   "rounded",
   "rounded-[a-z]{1,2}",
   "leading",
@@ -67,7 +54,6 @@ const PATTERN = new RegExp(
 const ONLY_VARIABLE = /^(?:\w+:)?var\(--[\w-]+\)$/;
 
 export interface ArbitraryValue {
-  /** The offending class, for example `w-[13px]`. */
   match: string;
   line: number;
 }

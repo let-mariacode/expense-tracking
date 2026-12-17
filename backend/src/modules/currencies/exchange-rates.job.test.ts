@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { pino } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   exchangeRates,
@@ -10,6 +11,7 @@ import {
 } from "../../infrastructure/database/schema/index.js";
 import { fakeMonobank, fakeNbu, memoryRateStore, rate } from "../../test/rates.js";
 import { createTestDatabase, truncateAll } from "../../test/test-app.js";
+
 import { SYNC_NBU_RATES_JOB, syncNbuRatesJob, syncNbuRatesSchedule } from "./exchange-rates.job.js";
 import { createRateCache } from "./rate-cache.js";
 import { createRatesService } from "./rates.service.js";
@@ -35,12 +37,14 @@ beforeEach(async () => {
     .insert(users)
     .values({ email: "job@example.com", passwordHash: "x" })
     .returning();
+
   const base = { userId: user?.id ?? "", type: "cash" as const };
 
   const [usd] = await db
     .insert(wallets)
     .values({ ...base, name: "usd", currency: "USD" })
     .returning();
+
   const [uah] = await db
     .insert(wallets)
     .values({ ...base, name: "uah", currency: "UAH" })
@@ -99,7 +103,6 @@ describe("sync NBU rates job", () => {
 
     expect(await run(build(nbu))).toEqual({ linked: 2 });
 
-    // Today, and the two transaction days; the UAH-only day is not fetched.
     expect(nbu.fetchRates.mock.calls.map((c) => c[0]).toSorted()).toEqual([
       "2026-11-29",
       "2026-11-30",

@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm";
 import { types } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { createTestDatabase } from "../../test/test-app.js";
+
 import { NUMERIC_ARRAY_OID, NUMERIC_OID, pgPoolTypes, type Database } from "./client.js";
 
 type TypeParserLookup = (oid: number, format?: "text" | "binary") => (value: string) => unknown;
 
-// Importing client.js registers the NUMERIC parsers in pg's global registry,
-// which is what Drizzle's node-postgres driver consults.
 const globalParser = types.getTypeParser as TypeParserLookup;
 const poolParser = pgPoolTypes.getTypeParser as TypeParserLookup;
 
@@ -17,7 +17,6 @@ describe("NUMERIC type parsers (node-postgres)", () => {
   it("returns NUMERIC text unchanged, as a string", () => {
     const parse = globalParser(NUMERIC_OID, "text");
 
-    // More digits than a float64 can hold, and a value floats cannot represent.
     const values = ["0.10", "-999999999999.99", "12345678901234567890.123456789", "0.1"];
 
     for (const value of values) {

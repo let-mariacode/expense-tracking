@@ -1,16 +1,13 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+
 import { StatementFileError, type PdfCell, type PdfLine } from "../types.js";
 
-/** Pages read from one PDF; more is refused rather than silently cut. */
 export const MAX_PDF_PAGES = 300;
 
-/** Text pieces read from one PDF (a guard against a PDF built to be slow). */
 export const MAX_PDF_TEXT_ITEMS = 500_000;
 
-/** Two pieces on one line closer than this many font heights are one cell. */
 const CELL_GAP_FACTOR = 1.2;
 
-/** Pieces whose baselines differ by less than this many font heights are on one line. */
 const LINE_TOLERANCE_FACTOR = 0.5;
 
 interface Piece {
@@ -21,17 +18,7 @@ interface Piece {
   height: number;
 }
 
-/**
- * The text of a PDF statement as lines of cells, with the position of every
- * cell, top to bottom, page after page. A PDF has no table: this groups the
- * text pieces by baseline into lines and, within a line, joins pieces that
- * touch into one cell. Nothing is rendered and no script of the PDF runs
- * (PDF.js does not run the JavaScript of a PDF in Node).
- *
- * A scanned (image only) PDF has no text and gives no lines.
- */
 export async function readPdf(bytes: Uint8Array): Promise<PdfLine[]> {
-  // PDF.js takes ownership of the buffer it is given: pass a copy.
   const task = getDocument({
     data: new Uint8Array(bytes),
     disableFontFace: true,
@@ -69,6 +56,7 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfLine[]> {
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
+
       const pieces: Piece[] = [];
 
       for (const item of content.items) {
@@ -105,12 +93,13 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfLine[]> {
 }
 
 function groupIntoLines(pieces: Piece[], page: number): PdfLine[] {
-  // Top of the page first (PDF y grows upwards).
   const sorted = pieces.toSorted((a, b) => b.y - a.y || a.x0 - b.x0);
+
   const rows: Piece[][] = [];
 
   for (const piece of sorted) {
     const row = rows.at(-1);
+
     const first = row?.[0];
 
     if (row && first && Math.abs(first.y - piece.y) <= first.height * LINE_TOLERANCE_FACTOR) {
@@ -122,13 +111,13 @@ function groupIntoLines(pieces: Piece[], page: number): PdfLine[] {
 
   return rows.map((row) => {
     const ordered = row.toSorted((a, b) => a.x0 - b.x0);
+
     const cells: PdfCell[] = [];
 
     for (const piece of ordered) {
       const last = cells.at(-1);
 
       if (last && piece.x0 - last.x1 <= piece.height * CELL_GAP_FACTOR) {
-        // Pieces that touch: a space only when the gap is wider than a hair.
         const gap = piece.x0 - last.x1 > piece.height * 0.15 ? " " : "";
 
         last.text = `${last.text}${gap}${piece.text}`;

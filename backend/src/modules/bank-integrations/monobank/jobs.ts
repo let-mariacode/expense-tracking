@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, lt, lte } from "drizzle-orm";
 import { z } from "zod";
+
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankIntegrations,
@@ -8,16 +9,16 @@ import {
 import { defineJob, QUEUES, type RegisteredJob } from "../../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../../infrastructure/jobs/runtime.js";
 import { RAW_DATA_RETENTION_DAYS } from "../../statement-import/imports.job.js";
+
 import type { MonobankClient } from "./client.js";
 import { runSyncStep } from "./sync.js";
-import { checkWebhook } from "./webhook.js";
 import type { TokenCipher } from "./token-cipher.js";
+import { checkWebhook } from "./webhook.js";
 
 export const MONOBANK_SYNC_JOB = "monobank.sync";
 
 export const MONOBANK_RETENTION_JOB = "monobank.retention";
 
-/** A short tick; each connection still makes at most one request per 60 seconds. */
 export const monobankSyncSchedule: RecurringJob = {
   schedulerId: "monobank.sync.tick",
   queue: QUEUES.monobank,
@@ -26,7 +27,6 @@ export const monobankSyncSchedule: RecurringJob = {
   repeat: { every: 15_000 },
 };
 
-/** Daily at 03:45 UTC. */
 export const monobankRetentionSchedule: RecurringJob = {
   schedulerId: "monobank.retention.daily",
   queue: QUEUES.maintenance,
@@ -35,13 +35,11 @@ export const monobankRetentionSchedule: RecurringJob = {
   repeat: { pattern: "45 3 * * *", tz: "UTC" },
 };
 
-/** One sync step for every connection that is due. No tokens or data in the job. */
 export function monobankSyncJob(deps: {
   db: Database;
   client: MonobankClient;
   cipher: TokenCipher;
   now?: (() => Date) | undefined;
-  /** Where Monobank can reach this API; without it the webhook is not checked. */
   publicBaseUrl?: string | undefined;
   afterImport?: (() => Promise<void>) | undefined;
 }): RegisteredJob {
@@ -70,7 +68,6 @@ export function monobankSyncJob(deps: {
         if (result.outcome === "synced") imported += result.imported;
       }
 
-      // The hourly rates job picks the rows up anyway.
       if (imported > 0) await deps.afterImport?.().catch(() => undefined);
 
       return { imported };
@@ -78,7 +75,6 @@ export function monobankSyncJob(deps: {
   });
 }
 
-/** Clears raw bank data older than 90 days (Q16). */
 export function monobankRetentionJob(deps: {
   db: Database;
   now?: (() => Date) | undefined;

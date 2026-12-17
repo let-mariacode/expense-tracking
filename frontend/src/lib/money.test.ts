@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   compareAmounts,
   divideAmount,
@@ -11,7 +12,6 @@ import {
   sumAmounts,
 } from "./money.ts";
 
-// Intl output uses narrow/non-breaking spaces in some locales; compare loosely.
 const plain = (text: string) => text.replaceAll(/\s/gu, " ");
 
 const uk = (amount: string, currency: string, extra = {}) =>
@@ -31,6 +31,7 @@ describe("formatMoney", () => {
     expect(formatMoney("12345678901234567.89", "USD", { locale: "en-US" })).toBe(
       "$12,345,678,901,234,567.89",
     );
+
     expect(formatMoney("0.1", "USD", { locale: "en-US" })).toBe("$0.10");
   });
 
@@ -67,9 +68,11 @@ describe("formatMoney", () => {
         formatMoney("64320", "UAH", { locale: "uk", signDisplay: "exceptZero", trimWhole: true }),
       ),
     ).toBe("+64 320 ₴");
+
     expect(plain(formatMoney("-38420.5", "UAH", { locale: "uk", trimWhole: true }))).toBe(
       "−38 420,50 ₴",
     );
+
     expect(plain(formatMoney("64320", "UAH", { locale: "uk" }))).toBe("64 320,00 ₴");
   });
 

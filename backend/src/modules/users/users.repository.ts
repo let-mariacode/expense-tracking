@@ -1,4 +1,5 @@
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   users,
@@ -28,14 +29,12 @@ export function createUsersRepository(db: Database) {
       return row;
     },
 
-    /** Deletes the user; every row they own goes with them (foreign keys cascade). */
     async delete(id: string): Promise<boolean> {
       const rows = await db.delete(users).where(eq(users.id, id)).returning({ id: users.id });
 
       return rows.length > 0;
     },
 
-    /** Removes accounts whose grace period ended; foreign keys cascade to their data. */
     async purgeDeletedBefore(cutoff: Date): Promise<number> {
       const rows = await db
         .delete(users)
@@ -45,7 +44,6 @@ export function createUsersRepository(db: Database) {
       return rows.length;
     },
 
-    /** Whether PostgreSQL knows the time zone, so analytics queries cannot fail on it later. */
     async timeZoneExists(name: string): Promise<boolean> {
       const result = (await db.execute(
         sql`SELECT 1 FROM pg_timezone_names WHERE name = ${name} LIMIT 1`,

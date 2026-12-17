@@ -1,15 +1,13 @@
 import { useState, type FormEvent } from "react";
+
 import { useTranslation } from "react-i18next";
+
 import { Button } from "@/components/ui/button.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
+
 import { AuthField, AuthHeader, AuthLayout, AuthSwitch } from "./AuthCard.tsx";
 import { emailSchema } from "./validation.ts";
 
-/**
- * Password reset screen. The backend has no reset endpoint yet (docs/auth.md),
- * so this is a UI-only mock: after a valid email it shows the notice and sends
- * nothing.
- */
 export function ForgotPasswordPage() {
   const { t } = useTranslation();
 

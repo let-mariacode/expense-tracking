@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { findRateJumps } from "./rate-sanity.js";
+
 import { rate } from "../../test/rates.js";
+
+import { findRateJumps } from "./rate-sanity.js";
 
 const neighbours = (entries: [string, string][]) =>
   new Map(entries.map(([currency, value]) => [currency, { rate: value, date: "2026-12-09" }]));

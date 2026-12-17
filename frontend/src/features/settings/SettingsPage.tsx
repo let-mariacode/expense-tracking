@@ -1,13 +1,15 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
+import { ApiError } from "@/api/client.ts";
 import type { User } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { NAV_ITEMS } from "@/app/layouts/nav-items.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
-import { ApiError } from "@/api/client.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
@@ -15,23 +17,23 @@ import { Segmented } from "@/components/ui/segmented.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { analyticsQueryKey } from "@/features/analytics/queries.ts";
 import { meQueryKey, meQueryOptions } from "@/features/auth/queries.ts";
+import { newPasswordSchema, emailSchema } from "@/features/auth/validation.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
-import { newPasswordSchema, emailSchema } from "@/features/auth/validation.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
+import { activeLanguage, LANGUAGES } from "@/i18n/index.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { downloadJson, exportFilename } from "@/lib/download.ts";
 import { cn } from "@/lib/utils.ts";
-import { activeLanguage, LANGUAGES } from "@/i18n/index.ts";
 import { applyTheme, THEME_PREFERENCES } from "@/theme/theme.ts";
 import { useThemePreference } from "@/theme/useTheme.ts";
+
 import { ACTION_BUTTON, FormDialog, SettingRow, SettingsSection } from "./SettingsParts.tsx";
 import { timeZoneOptions } from "./time-zones.ts";
 
 const SEGMENT_ITEM = "h-9 flex-none px-3.5 text-13";
 const SEGMENT = "w-fit";
 
-/** The three currencies of the design; any other one is picked in the select next to them. */
 const MAIN_CURRENCIES = [
   { value: "UAH", label: "₴ UAH" },
   { value: "USD", label: "$ USD" },
@@ -40,7 +42,9 @@ const MAIN_CURRENCIES = [
 
 export function SettingsPage() {
   const { t } = useTranslation();
+
   const mobile = useLayout() === "mobile";
+
   const me = useQuery(meQueryOptions(useApi()));
 
   return (
@@ -86,7 +90,6 @@ export function SettingsPage() {
   );
 }
 
-/** Mobile: the bottom bar has no room for every section, so the rest are reached from here. */
 const MOBILE_SECTIONS = new Set(["/imports", "/monobank", "/categories"]);
 
 export function MobileSections() {
@@ -126,7 +129,6 @@ function SettingsSkeleton() {
   );
 }
 
-/** The name, e-mail, base currency and time zone. */
 function ProfileSection({ user }: { user: User }) {
   const { t } = useTranslation();
 
@@ -185,12 +187,10 @@ function ProfileSection({ user }: { user: User }) {
   );
 }
 
-/** The saved name, or as in the sidebar the part of the e-mail before the @. */
 function displayName(user: User): string {
   return user.name ?? user.email.split("@")[0] ?? user.email;
 }
 
-/** What a failed request shows: a message per field when the server named fields, else one for the form. */
 function serverErrors(error: unknown) {
   const fields = fieldErrorKeys(error);
 
@@ -246,7 +246,6 @@ function ChangeNameDialog(props: {
       validate={(values) =>
         (values["name"] ?? "").trim().length > 100 ? { name: "validation.nameInvalid" } : {}
       }
-      // An empty field clears the name.
       onSubmit={(values) => update.mutate((values["name"] ?? "").trim() || null)}
     />
   );
@@ -298,6 +297,7 @@ function ChangeEmailDialog(props: {
 
         if (!emailSchema.safeParse(values["email"]).success)
           found["email"] = "validation.emailInvalid";
+
         if (!values["current_password"]) found["current_password"] = "validation.passwordRequired";
 
         return found;
@@ -312,7 +312,6 @@ function ChangeEmailDialog(props: {
   );
 }
 
-/** A taken address is a message on the e-mail field; a wrong password on the password field. */
 function emailErrors(error: unknown) {
   if (error instanceof ApiError && error.code === "email_taken") {
     return { fieldErrors: { email: errorMessageKey(error) }, error: undefined };
@@ -325,7 +324,6 @@ function emailErrors(error: unknown) {
   return serverErrors(error);
 }
 
-/** A short confirmation that something was saved. */
 function SavedNote({ children }: { children: ReactNode }) {
   return <output className="text-13 leading-normal text-muted-foreground">{children}</output>;
 }
@@ -401,7 +399,6 @@ function AppearanceSection() {
   );
 }
 
-/** Password and sessions. */
 function SessionSection({ user }: { user: User | undefined }) {
   const api = useApi();
   const router = useRouter();
@@ -524,6 +521,7 @@ function ChangePasswordDialog(props: {
 
   const wrongPassword =
     change.error instanceof ApiError && change.error.code === "invalid_password";
+
   const other = serverErrors(change.error);
 
   return (
@@ -565,11 +563,14 @@ function ChangePasswordDialog(props: {
       ]}
       validate={(values) => {
         const found: Record<string, TranslationKey> = {};
+
         const checked = newPasswordSchema.safeParse(values["new_password"]);
 
         if (!values["current_password"]) found["current_password"] = "validation.passwordRequired";
+
         if (!checked.success)
           found["new_password"] = checked.error.issues[0]?.message as TranslationKey;
+
         if (values["confirm"] !== values["new_password"])
           found["confirm"] = "validation.passwordMismatch";
 
@@ -585,7 +586,6 @@ function ChangePasswordDialog(props: {
   );
 }
 
-/** Export and account deletion. */
 function DataSection() {
   const api = useApi();
   const router = useRouter();
@@ -600,6 +600,7 @@ function DataSection() {
   const exportData = useMutation({
     mutationFn: async () => {
       const data = await api.exportData();
+
       const filename = exportFilename();
 
       downloadJson(data, filename);
@@ -622,6 +623,7 @@ function DataSection() {
 
   const wrongPassword =
     remove.error instanceof ApiError && remove.error.code === "invalid_password";
+
   const other = serverErrors(remove.error);
 
   return (
@@ -690,7 +692,6 @@ function DataSection() {
             placeholder: word,
           },
         ]}
-        // The button stays off until the password is typed and the word matches, as in the other deletions.
         canSubmit={(values) =>
           (values["current_password"] ?? "") !== "" &&
           (values["confirmation"] ?? "").trim() === word
@@ -787,7 +788,6 @@ function TimeZoneRow({ user }: { user: User }) {
 
     onSuccess: (updated) => {
       queryClient.setQueryData(meQueryKey, updated);
-      // Days change with the zone, so every total does too.
       void queryClient.invalidateQueries({ queryKey: analyticsQueryKey });
     },
   });

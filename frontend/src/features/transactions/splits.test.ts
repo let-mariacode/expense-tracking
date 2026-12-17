@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { Transaction } from "@/api/schemas.ts";
+
 import { evaluateSplit, initialDrafts, MAX_PARTS, type DraftPart } from "./splits.ts";
 
 const tx = (over: Partial<Transaction> = {}) =>
@@ -41,6 +43,7 @@ describe("evaluateSplit", () => {
 
     expect(result.remainder).toBe("40");
     expect(result.problem).toBeNull();
+
     expect(result.parts).toEqual([
       { amount: "-60", category_id: "c1", note: "" },
       { amount: "-40", category_id: "cat-home", note: "" },

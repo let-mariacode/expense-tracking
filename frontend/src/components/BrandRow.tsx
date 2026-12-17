@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
+
 import { LogoMark } from "@/app/layouts/nav-icons.tsx";
 
-/** Logo box and the app name; the row on top of the auth and onboarding screens. */
 export function BrandRow() {
   const { t } = useTranslation();
 

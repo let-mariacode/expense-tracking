@@ -1,6 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { transactionAuditLog, transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
@@ -53,7 +54,6 @@ async function add(client: TestClient, walletId: string, amount: string) {
   return res.json<Tx>().id;
 }
 
-/** Money out of one wallet and into another. */
 async function pair() {
   const card = await wallet(alice, "Card");
   const cash = await wallet(alice, "Cash");
@@ -220,7 +220,6 @@ describe("DELETE /transactions/:id/transfer", () => {
       counterpart: { id: out, transfer_transaction_id: null },
     });
 
-    // They can be linked again, to anything suitable.
     expect((await link(alice, out, into)).statusCode).toBe(200);
   });
 
@@ -259,7 +258,6 @@ describe("transfers and other changes", () => {
   it("a hidden bank transaction does not stay linked", async () => {
     const { card, out, into } = await pair();
 
-    // Imported rows cannot be created through the API yet.
     await db.update(transactions).set({ source: "import" }).where(eq(transactions.id, out));
 
     await link(alice, out, into);
@@ -271,7 +269,6 @@ describe("transfers and other changes", () => {
     expect(rows[0]?.deletedAt).not.toBeNull();
     expect(rows[0]?.transferTransactionId).toBeNull();
 
-    // The other side went with it (a manual row is removed for good).
     const other = await db.select().from(transactions).where(eq(transactions.id, into));
 
     expect(other).toEqual([]);

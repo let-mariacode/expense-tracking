@@ -20,7 +20,6 @@ import {
   parseDateTimeCell,
 } from "../values.js";
 
-/** Columns of the Revolut CSV/Excel statement, in this order. */
 const COLUMN = {
   type: 0,
   product: 1,
@@ -36,28 +35,8 @@ const COLUMN = {
 
 const COLUMN_COUNT = 10;
 
-/**
- * UNVERIFIED ASSUMPTION: the format description does not say which time zone
- * the statement times are in. They are read as Kyiv time, like the rest of the
- * application. Change it here if a real statement shows otherwise.
- */
 export const REVOLUT_TIME_ZONE = "Europe/Kyiv";
 
-/**
- * Revolut statement (CSV or Excel; the PDF is read by `parsePdfLines` below), per the description of the format from the
- * project owner; not yet checked against a real file. Row 1 is the header, the
- * transactions follow, and the column order never changes (the column names
- * may be translated, so they are not read).
- *
- * - Only COMPLETED rows are imported. PENDING, REVERTED and DECLINED rows are
- *   skipped (and listed as skipped); a pending payment is imported by a later
- *   statement, once it is completed.
- * - The date is the Completed Date, the day money actually moved (assumption).
- * - The amount is Amount minus Fee: the wallet balance after a row is the
- *   balance before it plus Amount minus Fee (assumption).
- * - The Currency is the currency of the account of the statement and must be
- *   the wallet's currency.
- */
 export const revolutParser: StatementParser = {
   parsePdf: parsePdfLines,
   parse(grid: Grid, context): RowOutcome[] {
@@ -90,6 +69,7 @@ export const revolutParser: StatementParser = {
 
           const currency = parseCurrencyCell(row[COLUMN.currency]);
           const amount = parseAmountCell(row[COLUMN.amount], ".");
+
           const fee = isEmptyCell(row[COLUMN.fee])
             ? new Decimal(0)
             : parseAmountCell(row[COLUMN.fee], ".");
@@ -108,7 +88,6 @@ export const revolutParser: StatementParser = {
             settlementAmount: total,
             settlementCurrency: currency,
             walletCurrency: context.walletCurrency,
-            // A payment without a description is still told apart by its type.
             description: cellText(row[COLUMN.description]) || cellText(row[COLUMN.type]),
           });
         }),
@@ -118,8 +97,6 @@ export const revolutParser: StatementParser = {
     return outcomes;
   },
 };
-
-/* ------------------------------------------------------------------ PDF */
 
 const MONTHS: Record<string, number> = {
   jan: 1,
@@ -136,10 +113,8 @@ const MONTHS: Record<string, number> = {
   dec: 12,
 };
 
-/** "16 Dec 2026" (also "16 December 2026" and "Sept"). */
 const DATE_CELL = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/;
 
-/** A money cell: "€23.33", "£1,234.50", "$1.00", "-€5.00", "CHF 12.00", "12.00 PLN". */
 const MONEY_CELL = /^([-−+])?\s*([€£$¥₴]|[A-Z]{3})?\s*([-−+])?\s*(\d[\d,]*\.\d{2})\s*([A-Z]{3})?$/;
 
 const SYMBOL_CURRENCY: Record<string, string> = {
@@ -150,7 +125,6 @@ const SYMBOL_CURRENCY: Record<string, string> = {
   "₴": "UAH",
 };
 
-/** A cell that is a money cell of the statement: its sign, currency (when printed) and digits. */
 function readMoney(
   text: string,
 ): { negative: boolean; currency?: string; value: string } | undefined {
@@ -159,6 +133,7 @@ function readMoney(
   if (!match) return undefined;
 
   const code = match[2] ?? match[5];
+
   const currency = code
     ? (SYMBOL_CURRENCY[code] ?? (/^[A-Z]{3}$/.test(code) ? code : undefined))
     : undefined;
@@ -176,12 +151,12 @@ function parseDateText(text: string): Date | undefined {
   if (!match) return undefined;
 
   const month = MONTHS[(match[2] ?? "").slice(0, 3).toLowerCase()];
+
   const day = Number(match[1]);
   const year = Number(match[3]);
 
   if (!month || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return undefined;
 
-  // Only the day is printed: noon UTC is the same calendar day in every time zone the app supports.
   return new Date(Date.UTC(year, month - 1, day, 12));
 }
 
@@ -195,7 +170,6 @@ interface Columns {
 
 const centre = (cell: PdfCell) => (cell.x0 + cell.x1) / 2;
 
-/** The header "Date | Description | Money out | Money in | Balance" (or "Start date" for pending / reverted). */
 function readColumns(cells: PdfCell[]): Columns | undefined {
   const out = cells.find((cell) => /^money out$/i.test(cell.text));
   const incoming = cells.find((cell) => /^money in$/i.test(cell.text));
@@ -221,7 +195,6 @@ interface Entry {
   balance?: string;
   fee?: string;
   reference?: string;
-  /** Money cells below the first line: the amount before the fee, the original currency amount. */
   extra: { currency?: string; value: string }[];
 }
 
@@ -230,29 +203,6 @@ interface Statement {
   entries: Entry[];
 }
 
-/**
- * Revolut statement as a PDF ("Statement" of one currency account, from the
- * Revolut app). Written from one real EUR + GBP statement; layouts of other
- * accounts, languages or months may differ. When the layout is not
- * recognised the file fails with `layout_not_recognized` rather than
- * importing wrong rows.
- *
- * - The PDF can hold several accounts (one "EUR Statement", then a "GBP
- *   Statement", ...), each starting at its "Balance summary". Only the
- *   account in the wallet's currency is read; the other ones are ignored.
- * - A row is a line that starts with a date ("16 Dec 2026") and the lines
- *   under it ("Revolut Rate ...", "To: ...", "Card: ...", "Reference: ...",
- *   "Fee: ..."), up to the next date line.
- * - Only the "Account transactions" table is imported. "Pending" and
- *   "Reverted" rows are skipped and listed as skipped, like the CSV.
- * - The amount is the "Money out" / "Money in" figure of the row, the real
- *   change of the balance (the fee is in it already). A card payment or
- *   transfer in another currency shows the original amount on a line below;
- *   that amount and currency are the original ones.
- * - The PDF has the day only: the time is noon UTC.
- * - The `Balance` column is kept as the balance after the row, used only to
- *   work out the opening balance.
- */
 function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   const statements: Statement[] = [];
 
@@ -289,6 +239,7 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
       statements.push(current);
       section = undefined;
       columns = undefined;
+
       continue;
     }
 
@@ -314,7 +265,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
       continue;
     }
 
-    // Page footers and page numbers end the row above them.
     if (/^(Report lost or stolen card|© \d{4}|Page \d+ of \d+)/i.test(text)) {
       closeEntry();
 
@@ -436,10 +386,9 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
         }
 
         const sign = row.in !== undefined ? 1 : -1;
+
         const settlement = parseAmountCell(moved.value, ".").times(sign);
 
-        // The original amount of a foreign card payment / transfer: a money cell below the first
-        // line in another currency than the statement's.
         const foreign = row.extra.find((cell) => cell.currency && cell.currency !== walletCurrency);
 
         const amount = foreign ? parseAmountCell(foreign.value, ".").abs().times(sign) : settlement;

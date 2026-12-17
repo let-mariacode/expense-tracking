@@ -1,6 +1,5 @@
 import { crc32, deflateRawSync } from "node:zlib";
 
-/** What a test cell can hold. A `Date`-like value is written as the serial number, as Excel stores it. */
 export type TestCell = string | number | null | { inline: string } | { text: string };
 
 const escapeXml = (text: string) =>
@@ -69,12 +68,6 @@ function zip(files: Record<string, string>): Buffer {
   return Buffer.concat([...locals, central, end]);
 }
 
-/**
- * A minimal but valid XLSX workbook with one sheet, for tests. Strings are
- * written as shared strings, `{ inline }` as inline strings, numbers as
- * numbers; `null` leaves the cell out. `rowOffset` leaves that many empty rows
- * at the top (rows are numbered, so the file has gaps like a real one).
- */
 export function buildXlsx(
   rows: TestCell[][],
   options: { hiddenFirstSheet?: boolean } = {},

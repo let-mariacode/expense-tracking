@@ -10,22 +10,24 @@ import {
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+
 import type { ApiClient } from "../api/client.ts";
+import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
 import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage.tsx";
 import { LoginPage } from "../features/auth/LoginPage.tsx";
 import { meQueryOptions } from "../features/auth/queries.ts";
-import { isOnboardingDone } from "../features/onboarding/onboarding-flag.ts";
-import { OnboardingPage } from "../features/onboarding/OnboardingPage.tsx";
-import { walletsQueryOptions } from "../features/wallets/queries.ts";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
-import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
-import { NotificationsPage } from "../features/notifications/NotificationsPage.tsx";
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
 import { ImportsPage } from "../features/imports/ImportsPage.tsx";
 import { MonobankPage } from "../features/monobank/MonobankPage.tsx";
+import { NotificationsPage } from "../features/notifications/NotificationsPage.tsx";
+import { isOnboardingDone } from "../features/onboarding/onboarding-flag.ts";
+import { OnboardingPage } from "../features/onboarding/OnboardingPage.tsx";
 import { SettingsPage } from "../features/settings/SettingsPage.tsx";
 import { TransactionsPage } from "../features/transactions/TransactionsPage.tsx";
+import { walletsQueryOptions } from "../features/wallets/queries.ts";
 import { WalletsPage } from "../features/wallets/WalletsPage.tsx";
+
 import { AppLayout } from "./layouts/AppLayout.tsx";
 import type { Session } from "./session.ts";
 
@@ -35,11 +37,6 @@ export interface RouterContext {
   session: Session;
 }
 
-/**
- * Code-based route tree (no file-based route generation). Public routes:
- * /login, /register. Everything under the "app" layout requires a session;
- * see docs/phase-0-foundations.md, Frontend routing.
- */
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Outlet,
   notFoundComponent: NotFound,
@@ -71,10 +68,6 @@ const registerRoute = createRoute({
   component: RegisterPage,
 });
 
-/**
- * First-run welcome flow, outside the app layout. Signed-in only; a user who
- * finished it, or already has a wallet, goes straight to the app.
- */
 const welcomeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/welcome",

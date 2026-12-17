@@ -1,7 +1,9 @@
 import { z } from "zod";
+
 import { isSupportedCurrency } from "../../../shared/money/currencies.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import { RateProviderError, type CurrentRateProvider, type ProviderRate } from "../rates.types.js";
+
 import { NUMERIC_TO_ALPHA, UAH_NUMERIC } from "./iso-numeric.js";
 
 export const MONOBANK_CURRENCY_URL = "https://api.monobank.ua/bank/currency";
@@ -10,7 +12,6 @@ const responseSchema = z.array(
   z.object({
     currencyCodeA: z.number().int(),
     currencyCodeB: z.number().int(),
-    // Unix seconds.
     date: z.number().int(),
     rateBuy: z.number().optional(),
     rateSell: z.number().optional(),
@@ -24,14 +25,6 @@ export interface MonobankProviderOptions {
   timeoutMs?: number;
 }
 
-/**
- * Adapter for Monobank's public card-rate endpoint. Only pairs quoted against
- * UAH are used. A pair with buy and sell rates is valued at their midpoint
- * (the plain average, not rounded); a pair with only a cross rate uses it.
- * Monobank answers 429 when asked more than once every 5 seconds: that is a
- * RateProviderError like any other failure, and the Redis cache is what keeps
- * the call rate low.
- */
 export function createMonobankProvider(options: MonobankProviderOptions = {}): CurrentRateProvider {
   const url = options.url ?? MONOBANK_CURRENCY_URL;
   const doFetch = options.fetch ?? fetch;

@@ -1,4 +1,5 @@
 import type { MonobankConfig } from "../../../app/config/env.js";
+
 import type { MonobankClient } from "./client.js";
 import { createFakeMonobankClient } from "./fake-client.js";
 import { createHttpMonobankClient } from "./http-client.js";
@@ -10,7 +11,6 @@ export interface MonobankSetup {
   publicBaseUrl: string | undefined;
 }
 
-/** Undefined (the integration is off) when disabled or without an encryption key. */
 export function createMonobankSetup(config: MonobankConfig): MonobankSetup | undefined {
   if (config.mode === "disabled" || !config.tokenKeys) return undefined;
 

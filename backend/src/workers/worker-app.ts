@@ -1,7 +1,8 @@
 import type { Queue, Worker } from "bullmq";
-import type { AlertSink } from "../infrastructure/jobs/alerts.js";
 import type { Logger } from "pino";
+
 import type { Database } from "../infrastructure/database/client.js";
+import type { AlertSink } from "../infrastructure/jobs/alerts.js";
 import { QUEUES, type QueueName } from "../infrastructure/jobs/jobs.js";
 import {
   createQueue,
@@ -10,7 +11,17 @@ import {
   type QueueSettings,
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
+import {
+  refreshTokenCleanupJob,
+  refreshTokenCleanupSchedule,
+} from "../modules/auth/refresh-token-cleanup.job.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
+import {
+  monobankRetentionJob,
+  monobankRetentionSchedule,
+  monobankSyncJob,
+  monobankSyncSchedule,
+} from "../modules/bank-integrations/monobank/jobs.js";
 import type { CategoryClassifier } from "../modules/categorization/classifier.js";
 import {
   CATEGORIZE_JOB,
@@ -18,32 +29,21 @@ import {
   categorizeSchedule,
 } from "../modules/categorization/job.js";
 import {
-  monobankRetentionJob,
-  monobankRetentionSchedule,
-  monobankSyncJob,
-  monobankSyncSchedule,
-} from "../modules/bank-integrations/monobank/jobs.js";
+  SYNC_NBU_RATES_JOB,
+  syncNbuRatesJob,
+  syncNbuRatesSchedule,
+} from "../modules/currencies/exchange-rates.job.js";
+import { createMonobankProvider } from "../modules/currencies/providers/monobank.provider.js";
+import { createNbuProvider } from "../modules/currencies/providers/nbu.provider.js";
+import { createRateCache } from "../modules/currencies/rate-cache.js";
+import { createRatesService, type RatesService } from "../modules/currencies/rates.service.js";
 import {
   importRetentionJob,
   importRetentionSchedule,
   processImportJob,
 } from "../modules/statement-import/imports.job.js";
-import {
-  SYNC_NBU_RATES_JOB,
-  syncNbuRatesJob,
-  syncNbuRatesSchedule,
-} from "../modules/currencies/exchange-rates.job.js";
-import { createRateCache } from "../modules/currencies/rate-cache.js";
-import { createRatesService, type RatesService } from "../modules/currencies/rates.service.js";
-import { createMonobankProvider } from "../modules/currencies/providers/monobank.provider.js";
-import { createNbuProvider } from "../modules/currencies/providers/nbu.provider.js";
 import { accountPurgeJob, accountPurgeSchedule } from "../modules/users/account-deletion.job.js";
-import {
-  refreshTokenCleanupJob,
-  refreshTokenCleanupSchedule,
-} from "../modules/auth/refresh-token-cleanup.job.js";
 
-/** Every recurring job. Upserted on each worker start. */
 export const RECURRING_JOBS: readonly RecurringJob[] = [
   refreshTokenCleanupSchedule,
   accountPurgeSchedule,
@@ -56,11 +56,9 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
 export interface WorkerApp {
   queues: ReadonlyMap<QueueName, Queue>;
   workers: readonly Worker[];
-  /** Stops taking new jobs, waits for running ones, then closes the connections. */
   close(): Promise<void>;
 }
 
-/** Opens the queues, registers the recurring jobs and starts the workers. */
 export async function startWorkerApp(
   deps: {
     db: Database;
@@ -68,9 +66,7 @@ export async function startWorkerApp(
     now?: () => Date;
     ratesService?: RatesService;
     monobank?: MonobankSetup | undefined;
-    /** The model layer of categorization; without it only the local layers run. */
     classifier?: CategoryClassifier | undefined;
-    /** Told when a job has failed for good. */
     alert?: AlertSink | undefined;
   },
   settings: QueueSettings,
@@ -91,7 +87,6 @@ export async function startWorkerApp(
     [QUEUES.imports, imports],
   ]);
 
-  // The job only needs the stored (historical) rates, so it has no Redis cache.
   const ratesService =
     deps.ratesService ??
     createRatesService({
@@ -103,7 +98,6 @@ export async function startWorkerApp(
       ...(deps.now ? { now: deps.now } : {}),
     });
 
-  // The sync tick runs only when the integration is configured.
   await upsertRecurringJobs(
     queues,
     deps.monobank ? [...RECURRING_JOBS, monobankSyncSchedule] : RECURRING_JOBS,
@@ -130,8 +124,6 @@ export async function startWorkerApp(
       [
         processImportJob({
           db: deps.db,
-          // Imported rows of past days need their NBU rates: ask for a rates run now
-          // instead of waiting for the next hourly one.
           afterImport: async () => {
             await rates.add(SYNC_NBU_RATES_JOB, {});
             await categorization.add(CATEGORIZE_JOB, {});
@@ -142,7 +134,6 @@ export async function startWorkerApp(
     ),
   ];
 
-  // After the others: tests rely on the maintenance worker being first.
   workers.push(
     createWorker(
       QUEUES.categorization,

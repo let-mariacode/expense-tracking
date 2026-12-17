@@ -1,4 +1,3 @@
-import { render, screen, within } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -7,9 +6,12 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
+import { render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it } from "vitest";
+
 import { createI18n } from "@/i18n/index.ts";
+
 import { AppShell } from "./AppShell.tsx";
 import { NAV_ITEMS } from "./nav-items.ts";
 import type { ShellLayout } from "./use-layout.ts";
@@ -46,6 +48,7 @@ async function renderShell(layout: ShellLayout) {
 describe("AppShell", () => {
   it("desktop: lists the seven items in order with the active one marked, plus the profile card", async () => {
     const nav = await renderShell("desktop");
+
     const links = within(nav).getAllByRole("link");
 
     expect(
@@ -60,14 +63,17 @@ describe("AppShell", () => {
       "Categories",
       expect.stringMatching(/^Profile and settings/),
     ]);
+
     expect(within(nav).getByRole("link", { name: "Transactions" })).toHaveAttribute(
       "data-status",
       "active",
     );
+
     expect(within(nav).getByRole("link", { name: /^Profile and settings/ })).toHaveAttribute(
       "href",
       "/profile",
     );
+
     expect(within(nav).getByText("EN · Dark theme")).toBeInTheDocument();
   });
 
@@ -107,9 +113,9 @@ describe("AppShell", () => {
         .map((l) => l.getAttribute("aria-label") ?? l.textContent),
     ).toEqual(["Wallets", "Operations", "Analytics", "More"]);
 
-    // The centre "+" opens the add dialog rather than navigating.
     expect(within(nav).getByRole("button", { name: "Add transaction" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "More" })).toHaveAttribute("href", "/profile");
+
     expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(
       "href",
       "/notifications",

@@ -10,19 +10,15 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+
 import { users } from "./users.js";
 
 export const WALLET_TYPES = ["bank_card", "cash", "ewallet"] as const;
 
-/** A jar is a Monobank savings jar kept as its own wallet; everything else is a regular wallet. */
 export const WALLET_KINDS = ["regular", "jar"] as const;
 
 export const WALLET_SOURCES = ["manual", "monobank"] as const;
 
-/**
- * A wallet's balance is not stored: it is the initial balance plus the
- * settlement amounts of its transactions. See docs/phase-1-wallets-transactions.md.
- */
 export const wallets = pgTable(
   "wallets",
   {
@@ -41,8 +37,6 @@ export const wallets = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    // Target of the transactions foreign key: it ties a transaction to its
-    // wallet's owner and currency.
     unique("wallets_id_user_currency_unique").on(t.id, t.userId, t.currency),
     index("wallets_user_id_idx").on(t.userId),
     check("wallets_type_valid", sql`${t.type} IN ('bank_card', 'cash', 'ewallet')`),

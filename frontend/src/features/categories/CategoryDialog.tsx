@@ -1,6 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import { categoryKindSchema, type Category, type CategoryKind } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
@@ -11,11 +13,11 @@ import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+
 import { categoriesQueryKey } from "./queries.ts";
 
 const SELECT = "h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
-/** The new-category form: a Dialog, or a Sheet on mobile. */
 export function CategoryDialog(props: {
   open: boolean;
   onOpenChange(open: boolean): void;

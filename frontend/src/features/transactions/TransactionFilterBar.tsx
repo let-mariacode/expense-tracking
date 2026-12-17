@@ -1,15 +1,16 @@
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
 import { categoryKindSchema, type Category, type Wallet } from "@/api/schemas.ts";
 import { Chip } from "@/components/ui/chip.tsx";
-import { Segmented } from "@/components/ui/segmented.tsx";
 import { MultiSelectDropdown } from "@/components/ui/dropdown-panel.tsx";
+import { Segmented } from "@/components/ui/segmented.tsx";
 import { categoryName } from "@/features/categories/category-names.ts";
 import { formatMoney } from "@/lib/money.ts";
+
 import { type FilterValues } from "./filters.ts";
 import { PeriodFilter } from "./PeriodFilter.tsx";
 
-/** The API takes one wallet and one category, so these behave as single choices. */
 function single(next: string[], current: string): string {
   return next.find((value) => value !== current) ?? "";
 }
@@ -22,6 +23,7 @@ export function TransactionFilterBar(props: {
   defaults: FilterValues;
 }) {
   const { t, i18n } = useTranslation();
+
   const { values } = props;
   const set = (change: Partial<FilterValues>) => props.onChange({ ...values, ...change });
 

@@ -1,7 +1,7 @@
 import { Decimal } from "../../shared/money/decimal.js";
+
 import type { ProviderRate } from "./rates.types.js";
 
-/** An official rate that moves more than this between two stored days deserves a look. */
 export const MAX_RATE_JUMP = 0.3;
 
 export interface RateJump {
@@ -9,16 +9,9 @@ export interface RateJump {
   rate: string;
   neighbourRate: string;
   neighbourDate: string;
-  /** Relative change, e.g. "0.45" for 45%. */
   change: string;
 }
 
-/**
- * Rates that differ from the stored rate of the nearest other day by more
- * than `MAX_RATE_JUMP`. Real shocks happen (the hryvnia lost a quarter of its
- * value in one day in July 2022), so a jump is reported, never refused:
- * refusing a true rate would leave every conversion of that day without one.
- */
 export function findRateJumps(
   rates: readonly ProviderRate[],
   neighbours: ReadonlyMap<string, { rate: string; date: string }>,

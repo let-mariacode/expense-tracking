@@ -1,18 +1,13 @@
 import { z } from "zod";
+
 import { DEFAULT_TIME_ZONE, timeZoneSchema } from "../../../shared/validation/timezone.js";
 import { DATE_FORMATS } from "../values.js";
 
-/** A column by its 1-based position (A is 1) or by the text of its header cell. */
 const columnRefSchema = z.union([
   z.number().int().min(1).max(100),
   z.string().trim().min(1).max(100),
 ]);
 
-/**
- * How the columns of an arbitrary CSV or XLSX file map to a transaction. The
- * amount comes either from one signed `amount` column, or from a `debit` and a
- * `credit` column.
- */
 export const genericMappingSchema = z
   .object({
     header_row: z

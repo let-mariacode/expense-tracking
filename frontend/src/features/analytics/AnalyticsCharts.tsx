@@ -1,28 +1,25 @@
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/utils.ts";
+
 import { formatThousands } from "@/lib/money.ts";
+import { cn } from "@/lib/utils.ts";
+
 import { shortMonth, type MonthPoint } from "./view.ts";
 
-/** The tallest value among the months, as a number for geometry only (never for money). */
 function tallest(points: readonly MonthPoint[]): number {
   return Math.max(1, ...points.flatMap((point) => [Number(point.income), Number(point.expenses)]));
 }
 
-/**
- * Income and expenses as paired bars, a column per month: a button that selects the month.
- * Heights are geometry only (the largest value is `maxHeight` px); the exact amounts are in the
- * readout above and in the table for screen readers.
- */
 export function MonthBars(props: {
   points: readonly MonthPoint[];
   selected: string;
   onSelect(key: string): void;
   currency: string;
-  /** Desktop and tablet: 22px bars, 200px; mobile: 16px bars, 140px. */
   compact: boolean;
 }) {
   const { t, i18n } = useTranslation();
+
   const maxHeight = props.compact ? 140 : 200;
+
   const max = tallest(props.points);
 
   const bar = (value: string, tone: string) => (
@@ -44,6 +41,7 @@ export function MonthBars(props: {
       >
         {props.points.map((point) => {
           const active = point.key === props.selected;
+
           const label = shortMonth(point.key, i18n.language);
 
           return (
@@ -113,7 +111,6 @@ const LEFT = 44;
 const RIGHT = 20;
 const TOP = 36;
 
-/** The drawing's size in SVG units: the compact one matches a phone's width, so text stays readable. */
 function chartSize(compact: boolean) {
   const width = compact ? 330 : 620;
   const height = compact ? 250 : 290;
@@ -121,7 +118,6 @@ function chartSize(compact: boolean) {
   return { width, height, bottom: height - 38 };
 }
 
-/** A step of 1, 2 or 5 times a power of ten that fits `count` intervals into `range`. */
 export function niceStep(range: number, count: number): number {
   const raw = range / count;
   const power = 10 ** Math.floor(Math.log10(raw));
@@ -130,7 +126,6 @@ export function niceStep(range: number, count: number): number {
   return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power;
 }
 
-/** Round gridline values (multiples of a nice step) that cover `min` to `max`. */
 export function niceTicks(min: number, max: number, count = 3): number[] {
   const step = niceStep(max - min || 1, count);
   const first = Math.floor(min / step);
@@ -139,9 +134,9 @@ export function niceTicks(min: number, max: number, count = 3): number[] {
   return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
 }
 
-/** "140" or "140k": the gridline labels. Steps under 1 000 are shown in whole units (or decimals for tiny steps). */
 export function axisLabel(value: number, ukrainian: boolean, step: number): string {
   const sign = value < 0 ? "−" : "";
+
   const abs = Math.abs(value);
 
   if (step < 1000) {
@@ -155,16 +150,10 @@ export function axisLabel(value: number, ukrainian: boolean, step: number): stri
   return `${sign}${thousands}${ukrainian ? "" : "k"}`;
 }
 
-/**
- * The balance at the end of each month as an area and line chart, drawn as plain SVG
- * (620 x 290 units): 4 gridlines with labels, the area fading from teal, a ringed point per
- * month and a filled last point with its value above. Heights are geometry only.
- */
 export function BalanceChart(props: {
   months: readonly string[];
   balances: readonly string[];
   currency: string;
-  /** Mobile: a shorter picture of the same chart. */
   compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -172,18 +161,24 @@ export function BalanceChart(props: {
   const values = props.balances.map(Number);
   const low = Math.min(...values);
   const high = Math.max(...values);
+
   const pad = (high - low) * 0.15 || Math.abs(high) * 0.1 || 1;
+
   const gridlines = niceTicks(low - pad, high + pad);
+
   const labelStep = (gridlines[1] ?? 1) - (gridlines[0] ?? 0);
   const min = gridlines[0] ?? low - pad;
   const max = gridlines.at(-1) ?? high + pad;
+
   const { width: WIDTH, height: HEIGHT, bottom: BOTTOM } = chartSize(props.compact ?? false);
+
   const step = (WIDTH - LEFT - RIGHT) / Math.max(1, values.length);
 
   const x = (index: number) => LEFT + step * (index + 0.5);
   const y = (value: number) => BOTTOM - ((value - min) / (max - min)) * (BOTTOM - TOP);
 
   const line = values.map((value, index) => `${index === 0 ? "M" : "L"}${x(index)} ${y(value)}`);
+
   const lastIndex = values.length - 1;
   const area = `${line.join(" ")} L${x(lastIndex)} ${BOTTOM} L${x(0)} ${BOTTOM} Z`;
 

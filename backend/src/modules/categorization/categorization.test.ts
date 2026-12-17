@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { ClassifierError, parseAnswer } from "./classifier.js";
 import { createGeminiClassifier } from "./gemini.js";
 import { categoryOfMcc, MCC_CATEGORIES } from "./mcc.js";
@@ -52,7 +53,6 @@ describe("categoryOfMcc", () => {
   });
 
   it("falls back to the group of the MCC dataset for codes the table does not list", () => {
-    // Airlines 3300-3302 are outside the table's airline range; 5561 is a car dealer; 7833 a cinema.
     expect(categoryOfMcc("3301")).toBe("travel");
     expect(categoryOfMcc("5561")).toBe("transport");
     expect(categoryOfMcc("7833")).toBe("entertainment");
@@ -60,11 +60,9 @@ describe("categoryOfMcc", () => {
   });
 
   it("lets the table win over the group, and never uses mixed groups", () => {
-    // 7512 is car rental (CR) and in the table as travel; 4411 is in the table, not in a travel group.
     expect(categoryOfMcc("7512")).toBe("travel");
     expect(categoryOfMcc("4411")).toBe("travel");
 
-    // Retail (5299), service providers (6022), business services (7389): listed one by one or not at all.
     expect(categoryOfMcc("5299")).toBeUndefined();
     expect(categoryOfMcc("6022")).toBeUndefined();
     expect(categoryOfMcc("7389")).toBeUndefined();
@@ -122,6 +120,7 @@ describe("model answers", () => {
 
   it("calls Gemini with the key in a header and only the minimal data", async () => {
     const text = '{"category_slug":"restaurants","merchant_name":"Aroma Kava"}';
+
     const send = vi.fn<typeof fetch>(async () =>
       Response.json({ candidates: [{ content: { parts: [{ text }] } }] }),
     );
@@ -134,10 +133,12 @@ describe("model answers", () => {
     });
 
     const [url, init] = send.mock.calls[0] ?? [];
+
     const body = JSON.parse(String(init?.body));
 
     expect(String(url)).not.toContain("test-key");
     expect(init?.headers).toMatchObject({ "x-goog-api-key": "test-key" });
+
     expect(JSON.parse(body.contents[0].parts[0].text)).toEqual({
       merchant: "aroma kava",
       mcc: null,
@@ -148,6 +149,7 @@ describe("model answers", () => {
 
   it("tells Gemini what the MCC means, and says nothing extra without one", async () => {
     const text = '{"category_slug":"shopping","merchant_name":null}';
+
     const send = vi.fn<typeof fetch>(async () =>
       Response.json({ candidates: [{ content: { parts: [{ text }] } }] }),
     );
@@ -161,6 +163,7 @@ describe("model answers", () => {
     });
 
     const [, init] = send.mock.calls[0] ?? [];
+
     const body = JSON.parse(String(init?.body));
 
     expect(JSON.parse(body.contents[0].parts[0].text)).toEqual({
@@ -170,6 +173,7 @@ describe("model answers", () => {
       direction: "expense",
       allowed_category_slugs: SLUGS,
     });
+
     expect(body.systemInstruction.parts[0].text).toContain("mcc_description");
   });
 

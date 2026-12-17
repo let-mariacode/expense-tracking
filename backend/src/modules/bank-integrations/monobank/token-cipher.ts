@@ -1,11 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
-/**
- * Bank tokens at rest: AES-256-GCM, a random 96-bit nonce per encryption, a
- * 128-bit authentication tag, and the owner's user id as additional data, so a
- * ciphertext copied to another user does not decrypt. Each record names the
- * key version it was written with. See docs/phase-5-monobank.md.
- */
 export interface EncryptedToken {
   ciphertext: string;
   nonce: string;
@@ -17,12 +11,12 @@ export type TokenKeys = ReadonlyMap<number, Buffer>;
 
 export const KEY_BYTES = 32;
 
-/** Parses "1:<base64 of 32 bytes>,2:<...>". Errors never include key material. */
 export function parseTokenKeys(text: string): TokenKeys {
   const keys = new Map<number, Buffer>();
 
   for (const entry of text.split(",")) {
     const match = /^\s*([1-9]\d{0,5}):([A-Za-z0-9+/_-]+={0,2})\s*$/.exec(entry);
+
     const key = match ? Buffer.from(match[2] as string, "base64") : undefined;
 
     if (!match || key?.length !== KEY_BYTES) {
@@ -37,7 +31,6 @@ export function parseTokenKeys(text: string): TokenKeys {
   return keys;
 }
 
-/** New tokens are written with the highest version; older ones stay readable. */
 export function createTokenCipher(keys: TokenKeys) {
   const current = Math.max(...keys.keys());
 

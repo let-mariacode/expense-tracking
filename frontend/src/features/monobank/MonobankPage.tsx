@@ -1,25 +1,28 @@
+import { useEffect, useState, type FormEvent } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { MonobankStatus } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
-import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { Field } from "@/components/Field.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
+import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { ErrorCard } from "@/components/ui/error-state.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
-import { walletColor, currencySymbol } from "@/features/wallets/view.ts";
 import { walletsQueryKey } from "@/features/wallets/queries.ts";
+import { walletColor, currencySymbol } from "@/features/wallets/view.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { HistoryProgress } from "./HistoryProgress.tsx";
 import { monobankQueryKey, monobankQueryOptions } from "./queries.ts";
 import {
@@ -30,7 +33,6 @@ import {
   SYNC_COOLDOWN_SECONDS,
 } from "./view.ts";
 
-/** Months of history to offer; 0 is "from now on", 120 is "everything there is". */
 const HISTORY_OPTIONS = [0, 1, 3, 6, 12, 24, 120] as const;
 
 const CARD = "rounded-24 border border-border bg-card";
@@ -42,7 +44,9 @@ type Account = MonobankStatus["accounts"][number];
 export function MonobankPage() {
   const api = useApi();
   const { t } = useTranslation();
+
   const mobile = useLayout() === "mobile";
+
   const status = useQuery(monobankQueryOptions(api));
 
   if (status.isPending) {
@@ -156,7 +160,6 @@ function HistorySelect(props: {
   id: string;
   value: number;
   onChange: (months: number) => void;
-  /** Just the select (its label is for screen readers): the one beside the sync button. */
   compact?: boolean;
 }) {
   const { t } = useTranslation();
@@ -204,7 +207,6 @@ function HistorySelect(props: {
   );
 }
 
-/** Refreshes the status and the wallets after a change of the connection. */
 function useRefresh() {
   const queryClient = useQueryClient();
 
@@ -241,7 +243,6 @@ function ConnectCard({ mobile }: { mobile: boolean }) {
   const connect = useMutation({
     mutationFn: () => api.connectMonobank(token.trim(), months),
     onSuccess: refresh,
-    // The token is not kept in the page, whether it was accepted or not.
     onSettled: () => setToken(""),
   });
 
@@ -349,7 +350,6 @@ function WhatHappens() {
   );
 }
 
-/** The current time, refreshed every 30 seconds, for "5 min ago". */
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
 
@@ -362,7 +362,6 @@ function useNow(): number {
   return now;
 }
 
-/** Seconds left before the next manual sync is allowed; Monobank gives one request a minute. */
 function useCooldown(): [number, () => void] {
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -408,9 +407,12 @@ function Connected({ status, mobile }: { status: MonobankStatus; mobile: boolean
 
   const active = status.status === "active";
   const failed = sync.isError ? sync.error : disconnect.isError ? disconnect.error : undefined;
+
   const last = lastSyncedAt(status.accounts);
   const now = useNow();
+
   const ago = last ? formatAgo(last, i18n.language, now) : null;
+
   const loading = loadingAccounts(status.accounts);
 
   const lastLine = last
@@ -568,6 +570,7 @@ function accountTag(account: Account) {
 
 function AccountsCard(props: { accounts: readonly Account[]; mobile: boolean; locale: string }) {
   const { t } = useTranslation();
+
   const { mobile, locale } = props;
 
   const details = (account: Account) =>

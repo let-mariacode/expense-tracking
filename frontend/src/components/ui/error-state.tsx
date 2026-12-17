@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+
 import { CircleAlert, TriangleAlert } from "lucide-react";
+
 import { cn } from "@/lib/utils.ts";
 
-/** An error line under a field: icon plus text, so it never relies on colour alone. */
 export function ErrorLine({
   id,
   className,
@@ -33,10 +34,6 @@ const CARD_TONES = {
   danger: "bg-destructive/14 text-destructive",
 } as const;
 
-/**
- * A state card: a load that failed or a connection that is gone. The same shape as EmptyState
- * (24 padding, 22 radius, 14 gap), with an amber icon box by default or a red one for "danger".
- */
 export function ErrorCard({
   title,
   children,
@@ -70,7 +67,6 @@ export function ErrorCard({
   );
 }
 
-/** A failed action in a form or result: red tinted block with an optional bold title. */
 export function ErrorBlock({
   title,
   children,
@@ -94,7 +90,6 @@ export function ErrorBlock({
   );
 }
 
-/** A caution that does not stop anything, for example a rate that is out of date. */
 export function WarningNote({ children }: { children: ReactNode }) {
   return (
     <output className="flex items-start gap-2.5 rounded-14 border border-warning/35 bg-warning/10 px-3.5 py-3 text-13 leading-normal text-chip-foreground">

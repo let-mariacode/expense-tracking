@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { transactionAuditLog, transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
@@ -133,9 +134,11 @@ describe("refund link", () => {
     expect(notIncome.statusCode).toBe(409);
     expect(notIncome.json<{ error: { code: string } }>().error.code).toBe("refund_must_be_income");
     expect(notPurchase.statusCode).toBe(409);
+
     expect(notPurchase.json<{ error: { code: string } }>().error.code).toBe(
       "refund_target_must_be_purchase",
     );
+
     expect(self.statusCode).toBe(400);
   });
 

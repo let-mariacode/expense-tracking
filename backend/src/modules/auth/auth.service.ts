@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+
 import type { AuthConfig } from "../../app/config/env.js";
 import { isUniqueViolation, type Database } from "../../infrastructure/database/client.js";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, unauthorized } from "../../shared/errors/app-error.js";
 import { createUsersRepository } from "../users/users.repository.js";
+
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh-token.js";
 import { createRefreshTokensRepository } from "./refresh-tokens.repository.js";
@@ -20,7 +22,6 @@ export interface AuthResult {
   tokens: IssuedTokens;
 }
 
-/** Signs a short-lived access token for a user id. Provided by the JWT plugin. */
 export type AccessTokenSigner = (userId: string) => string;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -50,9 +51,8 @@ export function createAuthService(deps: {
   ): Promise<IssuedTokens> {
     const refreshToken = generateRefreshToken();
 
-    // Whole seconds, so the database, the cookie Expires attribute (second
-    // precision) and the response body all carry the same instant.
     const expiresMs = now().getTime() + config.refreshTokenTtlDays * DAY_MS;
+
     const refreshTokenExpiresAt = new Date(Math.floor(expiresMs / 1000) * 1000);
 
     await createRefreshTokensRepository(tx).insert({
@@ -71,7 +71,6 @@ export function createAuthService(deps: {
   }
 
   return {
-    /** Email must already be normalised (trimmed, lowercased). */
     async register(input: {
       email: string;
       password: string;
@@ -100,13 +99,13 @@ export function createAuthService(deps: {
 
     async login(input: { email: string; password: string }): Promise<AuthResult> {
       const user = await createUsersRepository(db).findByEmail(input.email);
+
       const valid = user
         ? await verifyPassword(user.passwordHash, input.password)
         : await verifyAgainstDummy(input.password);
 
       if (!user || !valid) throw invalidCredentials();
 
-      // Signing in again, with the right password, cancels a pending deletion.
       if (user.deletedAt) {
         const restored = await createUsersRepository(db).update(user.id, { deletedAt: null });
 
@@ -116,24 +115,19 @@ export function createAuthService(deps: {
       return { user, tokens: await issueTokens(db, user.id) };
     },
 
-    /**
-     * Rotates a refresh token. Presenting an already-revoked token is treated
-     * as theft: the whole token family is revoked and the client must log in
-     * again.
-     */
     async refresh(refreshToken: string): Promise<IssuedTokens> {
       const tokenHash = hashRefreshToken(refreshToken);
 
-      // The family revocation must commit, so the outcome is returned from the
-      // transaction and the error is thrown after it.
       const outcome = await db.transaction(async (tx) => {
         const repo = createRefreshTokensRepository(tx);
+
         const row = await repo.findByHashForUpdate(tokenHash);
 
         if (!row) return { ok: false as const };
 
         if (row.revokedAt) {
           await repo.revokeFamily(row.familyId);
+
           return { ok: false as const };
         }
 
@@ -149,18 +143,12 @@ export function createAuthService(deps: {
       return outcome.tokens;
     },
 
-    /**
-     * Sets a new password and ends every session, then starts a fresh one so
-     * the device that changed the password stays signed in. Access tokens that
-     * were already issued stay valid until they expire (at most the access TTL).
-     */
     async changePassword(
       userId: string,
       input: { currentPassword: string; newPassword: string },
     ): Promise<IssuedTokens> {
       const user = await createUsersRepository(db).findById(userId);
 
-      // A valid token for a deleted user is treated as unauthenticated.
       if (!user) throw unauthorized();
 
       if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
@@ -177,14 +165,13 @@ export function createAuthService(deps: {
       });
     },
 
-    /** Ends every session of the user, including this one. */
     async logoutEverywhere(userId: string): Promise<void> {
       await createRefreshTokensRepository(db).revokeAllForUser(userId);
     },
 
-    /** Revokes the token family of the given refresh token. Unknown tokens are ignored. */
     async logout(refreshToken: string): Promise<void> {
       const repo = createRefreshTokensRepository(db);
+
       const row = await repo.findByHash(hashRefreshToken(refreshToken));
 
       if (row) await repo.revokeFamily(row.familyId);

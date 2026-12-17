@@ -1,15 +1,14 @@
 import type { TFunction } from "i18next";
+
 import type { NotificationItem } from "./notifications.tsx";
 
 const MINUTE = 60_000;
 
-/** The four example notifications of the design; only used with VITE_MOCKS. */
 export function mockNotifications(t: TFunction, now: number): NotificationItem[] {
   const eight = new Date(now);
 
   eight.setHours(8, 0, 0, 0);
 
-  // "today, 08:00" when that was a while ago, otherwise a few hours back.
   const rates = now - eight.getTime() > 180 * MINUTE ? eight.getTime() : now - 210 * MINUTE;
 
   return [

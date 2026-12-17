@@ -1,9 +1,9 @@
 import type { TFunction } from "i18next";
+
 import type { Category, Transaction, Wallet } from "@/api/schemas.ts";
 import { categoryName } from "@/features/categories/category-names.ts";
 import { formatMoney, sumAmounts } from "@/lib/money.ts";
 
-/** Avatar colour pairs (text and 18% tint), as full class names so Tailwind sees them. */
 export const AVATAR_STYLES = [
   "bg-avatar-1/18 text-avatar-1",
   "bg-avatar-2/18 text-avatar-2",
@@ -15,7 +15,6 @@ export const AVATAR_STYLES = [
   "bg-avatar-8/18 text-avatar-8",
 ] as const;
 
-/** A stable colour per name: the same transaction always gets the same avatar. */
 export function avatarStyle(seed: string): string {
   let hash = 0;
 
@@ -38,7 +37,6 @@ export function transactionTitle(transaction: Transaction, t: TFunction): string
   );
 }
 
-/** The bank's own text, shown as the note when a cleaned merchant name is the title. */
 export function transactionNote(transaction: Transaction): string {
   const merchant = transaction.merchant_name?.trim();
   const description = transaction.description.trim();
@@ -66,7 +64,6 @@ export function categoryOf(
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Local calendar day of a transaction, "YYYY-MM-DD". */
 export function dayKey(iso: string): string {
   const date = new Date(iso);
 
@@ -78,7 +75,6 @@ export interface DayGroup {
   rows: Transaction[];
 }
 
-/** Rows grouped by local day, in the order they arrive (newest first). */
 export function groupByDay(rows: readonly Transaction[]): DayGroup[] {
   const groups: DayGroup[] = [];
 
@@ -93,14 +89,9 @@ export function groupByDay(rows: readonly Transaction[]): DayGroup[] {
   return groups;
 }
 
-/** Transfers between own wallets are not income or expense. */
 export const countsAsMoney = (transaction: Transaction) =>
   transaction.transfer_transaction_id === null;
 
-/**
- * Totals per currency of what was actually charged, income and expense netted
- * in each row's own currency: never mixed across currencies.
- */
 export function totalsByCurrency(rows: readonly Transaction[]): Map<string, string> {
   const amounts = new Map<string, string[]>();
 
@@ -114,7 +105,6 @@ export function totalsByCurrency(rows: readonly Transaction[]): Map<string, stri
   return new Map([...amounts].map(([currency, list]) => [currency, sumAmounts(list)]));
 }
 
-/** "+60 971 ₴", or "−4 280 ₴ і −$15,49" when several currencies are mixed. */
 export function dayTotalLabel(rows: readonly Transaction[], locale: string, and: string): string {
   return [...totalsByCurrency(rows)]
     .map(([currency, total]) =>
@@ -123,7 +113,6 @@ export function dayTotalLabel(rows: readonly Transaction[], locale: string, and:
     .join(` ${and} `);
 }
 
-/** Income, expenses and their difference in the display currency, or null when a row has no usable amount in it. */
 export function summarize(
   rows: readonly Transaction[],
   displayCurrency: string,

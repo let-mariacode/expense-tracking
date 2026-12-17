@@ -2,6 +2,7 @@ import { UnrecoverableError, type Job } from "bullmq";
 import type { Logger } from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+
 import {
   createJobProcessor,
   DEFAULT_JOB_OPTIONS,
@@ -79,6 +80,7 @@ describe("defineJob", () => {
 describe("createJobProcessor", () => {
   it("dispatches on the job name with a bound child logger", async () => {
     const logger = fakeLogger();
+
     const handle = vi.fn<(data: object, context: JobContext) => Promise<string>>(
       async () => "done",
     );
@@ -90,12 +92,14 @@ describe("createJobProcessor", () => {
     );
 
     expect(await processor(fakeJob({ name: "demo", attemptsMade: 2 }))).toBe("done");
+
     expect(logger.child).toHaveBeenCalledWith({
       queue: "maintenance",
       job: "demo",
       jobId: "1",
       attempt: 3,
     });
+
     expect(handle).toHaveBeenCalledWith({}, expect.objectContaining({ attempt: 3, jobId: "1" }));
   });
 
@@ -129,6 +133,7 @@ describe("logJobFailure", () => {
       expect.objectContaining({ final: false, attemptsMade: 1, maxAttempts: 3 }),
       "Job attempt failed; will retry",
     );
+
     expect(logger.error).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Logger } from "pino";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   transactions,
@@ -7,14 +8,15 @@ import {
   type NewImportRowRecord,
 } from "../../infrastructure/database/schema/index.js";
 import { Decimal } from "../../shared/money/decimal.js";
+
 import { fingerprintStatement } from "./fingerprint.js";
+import { createImportsRepository } from "./imports.repository.js";
 import { ingestTransactions } from "./ingest.js";
 import { inferOpeningBalance } from "./opening-balance.js";
-import { createImportsRepository } from "./imports.repository.js";
 import { getParser } from "./parsers/index.js";
-import { readXlsx } from "./readers/xlsx.reader.js";
 import { readCsv } from "./readers/csv.reader.js";
 import { readPdf } from "./readers/pdf.reader.js";
+import { readXlsx } from "./readers/xlsx.reader.js";
 import {
   StatementFileError,
   type ParseContext,
@@ -22,7 +24,6 @@ import {
   type StatementParser,
 } from "./types.js";
 
-/** Rows stored in one database transaction: a failed batch is retried whole. */
 export const ROWS_PER_BATCH = 500;
 
 export type ProcessResult =
@@ -65,26 +66,13 @@ async function openingBalanceToApply(
   return inferOpeningBalance(outcomes, wallet.currency);
 }
 
-/**
- * Processes one uploaded statement: parse, normalize, deduplicate, insert,
- * count. Safe to run again after a crash or a retry:
- *
- * - the import is claimed only while pending or processing, so a finished one is not touched;
- * - each batch stores its transactions and its row outcomes in one database
- *   transaction, and a row outcome already stored is never overwritten, so a
- *   batch done before the crash stays as it was and the counts, taken from
- *   the stored row outcomes at the end, are exact;
- * - the uploaded bytes are dropped as soon as the import is completed or failed.
- *
- * File-level problems fail the import (status failed, with a code); row-level
- * ones are stored per row and do not stop the rest.
- */
 export async function processImport(
   db: Database,
   importId: string,
   logger: Pick<Logger, "info" | "warn" | "error">,
 ): Promise<ProcessResult> {
   const repo = createImportsRepository(db);
+
   const job = await repo.claim(importId);
 
   if (!job) return { outcome: "ignored" };
@@ -113,7 +101,6 @@ export async function processImport(
   } catch (err) {
     if (err instanceof StatementFileError) return fail(err.code, err.message);
 
-    // A parser bug or a file nobody anticipated: not retried (it would fail again), never the file's contents in the log.
     logger.error(
       { importId, err: { message: (err as Error).message } },
       "Statement parsing failed",
@@ -122,10 +109,6 @@ export async function processImport(
     return fail("parse_failed", "The file could not be read");
   }
 
-  // The opening balance is optional for the user: a wallet with no initial
-  // balance entered (zero) and no transactions yet gets it from the statement.
-  // A balance the user did enter is never touched. Worked out before anything
-  // is inserted, stored with the first batch.
   const openingBalance = await openingBalanceToApply(db, wallet, outcomes);
 
   const transactionRows = outcomes.filter((outcome) => outcome.kind === "transaction");
@@ -143,8 +126,6 @@ export async function processImport(
     const batch = outcomes.slice(start, start + ROWS_PER_BATCH);
 
     await db.transaction(async (tx) => {
-      // Together with the first batch, so a retry after a crash cannot see the
-      // transactions without the balance.
       if (start === 0 && openingBalance !== undefined) {
         await tx
           .update(wallets)

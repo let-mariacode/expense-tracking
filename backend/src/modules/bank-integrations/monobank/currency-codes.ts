@@ -1,7 +1,3 @@
-/**
- * ISO 4217 numeric codes of every currency in shared/money/currencies.ts. The
- * bank reports currencies by number, and a purchase can be in any of them.
- */
 export const CURRENCY_BY_NUMBER: ReadonlyMap<number, string> = new Map([
   [784, "AED"],
   [971, "AFN"],

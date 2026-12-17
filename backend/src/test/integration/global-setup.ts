@@ -1,7 +1,9 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, escapeIdentifier } from "pg";
+
 import { MIGRATIONS_FOLDER } from "../../infrastructure/database/migrations-folder.js";
+
 import { TEST_DATABASE_URL, testDatabaseName } from "./env.js";
 
 const HINT =
@@ -20,14 +22,11 @@ async function connect(url: string): Promise<Client> {
   return client;
 }
 
-/**
- * Creates the test database if it does not exist, then rebuilds its schema
- * from the committed migrations, so every run starts from the same state.
- */
 export default async function setup(): Promise<void> {
   const name = testDatabaseName();
 
   const adminUrl = new URL(TEST_DATABASE_URL);
+
   adminUrl.pathname = "/postgres";
 
   const admin = await connect(adminUrl.toString());

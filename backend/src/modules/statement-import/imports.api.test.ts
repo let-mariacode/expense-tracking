@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { importRows, imports, transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
+import { buildPdf } from "../../test/pdf-writer.js";
 import {
   excelSerial,
   privatRow,
@@ -13,9 +15,9 @@ import {
   wiseCsv,
   wiseLine,
 } from "../../test/statement-fixtures.js";
-import { buildPdf } from "../../test/pdf-writer.js";
-import { buildXlsx } from "../../test/xlsx-writer.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
+import { buildXlsx } from "../../test/xlsx-writer.js";
+
 import { importRetentionJob, RAW_DATA_RETENTION_DAYS } from "./imports.job.js";
 import { processImport } from "./imports.processor.js";
 
@@ -77,7 +79,6 @@ beforeEach(async () => {
   bob = await registerClient(app, "bob@example.com");
 });
 
-/** Runs the queued background jobs, as the worker would. */
 async function drain(): Promise<void> {
   for (const id of queued.splice(0)) await processImport(db, id, silent);
 }
@@ -103,7 +104,6 @@ async function upload(
   return client.upload("/transactions/import", { wallet_id: walletId, ...fields }, file);
 }
 
-/** Uploads, runs the job and returns the finished import. */
 async function importFile(
   client: TestClient,
   walletId: string,
@@ -189,7 +189,6 @@ describe("POST /transactions/import", () => {
       ["Покупка: АТБ", "-125.50", "import"],
     ]);
 
-    // The wallet balance moves with the imported rows.
     const wallets = (await alice.get("/wallets")).json<{
       wallets: { id: string; balance: string }[];
     }>();
@@ -198,7 +197,6 @@ describe("POST /transactions/import", () => {
   });
 
   describe("the balance before the statement", () => {
-    // Newest first, as PrivatBank writes it: 30 before, 20 after.
     const withBalances = () =>
       privatXlsx([
         privatRow(excelSerial(2026, 11, 28, 4, 0, 0), "Округлення", -1, { balance: 20 }),
@@ -289,7 +287,6 @@ describe("POST /transactions/import", () => {
 
     await importFile(alice, walletId, xlsxFile(november()));
 
-    // The same operations as another export words them: other descriptions.
     const reworded = privatXlsx([
       PURCHASE(0, "ATB Market 12", -125.5),
       PURCHASE(5, "Сільпо", -80),
@@ -301,17 +298,18 @@ describe("POST /transactions/import", () => {
       possible_duplicates: { description: string; existing_description: string; amount: string }[];
     };
 
-    // Nothing is skipped or removed: all three were stored.
     expect(second).toMatchObject({ imported_count: 3, duplicates_skipped: 0 });
     expect((await db.select().from(transactions)).length).toBe(6);
 
     expect(second.possible_duplicates_count).toBe(2);
+
     expect(second.possible_duplicates.map((d) => [d.description, d.existing_description])).toEqual(
       expect.arrayContaining([
         ["ATB Market 12", expect.stringContaining("АТБ")],
         ["Сільпо", expect.stringContaining("Сільпо")],
       ]),
     );
+
     expect(second.possible_duplicates.map((d) => d.amount).toSorted()).toEqual([
       "-125.50",
       "-80.00",
@@ -344,12 +342,12 @@ describe("POST /transactions/import", () => {
       imported_count: 2,
       duplicates_skipped: 0,
     });
+
     expect(await importFile(alice, walletId, xlsxFile(twice))).toMatchObject({
       imported_count: 0,
       duplicates_skipped: 2,
     });
 
-    // A later statement that shows only one of the two (its period ends between them) adds nothing.
     const once = privatXlsx([PURCHASE(0, "Кава", -45)]);
 
     expect(await importFile(alice, walletId, xlsxFile(once))).toMatchObject({
@@ -357,7 +355,6 @@ describe("POST /transactions/import", () => {
       duplicates_skipped: 1,
     });
 
-    // But a third identical purchase in a later statement is new.
     const thrice = privatXlsx([
       PURCHASE(0, "Кава", -45),
       PURCHASE(0, "Кава", -45),
@@ -391,6 +388,7 @@ describe("POST /transactions/import", () => {
     await importFile(alice, walletId, xlsxFile(november()));
 
     const [first] = await db.select().from(transactions);
+
     const category = (await alice.get("/categories")).json<{ categories: { id: string }[] }>()
       .categories[0];
 
@@ -440,6 +438,7 @@ describe("POST /transactions/import", () => {
     expect(rows.rows).toEqual([
       { row_number: 9, status: "skipped", code: "zero_amount", message: expect.any(String) },
     ]);
+
     expect(rows.next_after).toBeNull();
   });
 
@@ -487,7 +486,6 @@ describe("POST /transactions/import", () => {
   it("fails the import when the file is not in the chosen bank's layout", async () => {
     const walletId = await wallet(alice);
 
-    // A valid workbook, but a Revolut file has ten columns in the header.
     const result = await importFile(alice, walletId, xlsxFile(buildXlsx([["a"]])), {
       bank_format: "revolut",
     });
@@ -559,7 +557,6 @@ describe("POST /transactions/import", () => {
       imported_count: 1,
     });
 
-    // The same statement again adds nothing.
     expect(await importFile(alice, walletId, file, { bank_format: "wise" })).toMatchObject({
       status: "completed",
       imported_count: 0,
@@ -604,7 +601,6 @@ describe("POST /transactions/import", () => {
       expect(res.json<{ error: { code: string } }>().error.code).toBe("pdf_not_supported");
     }
 
-    // Not a PDF under a .pdf name.
     expect(
       (
         await upload(
@@ -656,6 +652,7 @@ describe("POST /transactions/import", () => {
       description: "What",
       amount: "How much",
     });
+
     const csv = Buffer.from(
       "When;What;How much\n03.11.2026;Coffee;-45,50\n04.11.2026;Salary;1000,00\n",
     );
@@ -712,6 +709,7 @@ describe("upload checks", () => {
     expect(
       (await alice.upload("/transactions/import", { bank_format: "privatbank" }, csv())).statusCode,
     ).toBe(400);
+
     expect(
       (
         await alice.upload(
@@ -721,6 +719,7 @@ describe("upload checks", () => {
         )
       ).statusCode,
     ).toBe(400);
+
     expect(
       (
         await alice.upload(
@@ -730,6 +729,7 @@ describe("upload checks", () => {
         )
       ).statusCode,
     ).toBe(400);
+
     expect(
       (
         await alice.upload("/transactions/import", {
@@ -854,7 +854,6 @@ describe("upload checks", () => {
     expect(big.statusCode).toBe(413);
     expect(big.json<{ error: { code: string } }>().error.code).toBe("file_too_large");
 
-    // Exactly 10 MB is allowed.
     expect(
       (await upload(alice, walletId, { name: "s.csv", type: "text/csv", content: exactly }))
         .statusCode,
@@ -892,6 +891,7 @@ describe("upload checks", () => {
     });
 
     expect(invalid.statusCode).toBe(400);
+
     expect(invalid.json<{ error: { code: string; details: unknown[] } }>().error).toMatchObject({
       code: "invalid_mapping",
     });
@@ -900,6 +900,7 @@ describe("upload checks", () => {
       (await upload(alice, walletId, csv(), { bank_format: "generic", mapping: "{not json" }))
         .statusCode,
     ).toBe(400);
+
     expect(
       (await upload(alice, walletId, csv(), { bank_format: "revolut", mapping: "{}" })).statusCode,
     ).toBe(400);
@@ -943,6 +944,7 @@ describe("access to imports", () => {
     expect((await bob.get(`/imports/${mine.id}`)).statusCode).toBe(404);
     expect((await bob.get(`/imports/${mine.id}/rows`)).statusCode).toBe(404);
     expect((await bob.get("/imports")).json<{ imports: unknown[] }>().imports).toEqual([]);
+
     expect(
       (await alice.get("/imports"))
         .json<{ imports: { id: string }[] }>()
@@ -972,6 +974,7 @@ describe("retention of files and raw data", () => {
   it("keeps the uploaded file only until it has been parsed", async () => {
     const walletId = await wallet(alice);
     const res = await upload(alice, walletId, xlsxFile(november()));
+
     const id = res.json<Import>().id;
 
     const [pending] = await db.select().from(imports).where(eq(imports.id, id));
@@ -1025,7 +1028,6 @@ describe("retention of files and raw data", () => {
     expect(after).toHaveLength(3);
     expect(after.every((row) => row.raw === null && row.status === "imported")).toBe(true);
 
-    // Idempotent.
     expect(
       await run(() => new Date(Date.now() + (RAW_DATA_RETENTION_DAYS + 1) * 86_400_000)),
     ).toMatchObject({ rawCleared: 0 });
@@ -1034,6 +1036,7 @@ describe("retention of files and raw data", () => {
   it("fails and clears an upload whose job never ran", async () => {
     const walletId = await wallet(alice);
     const res = await upload(alice, walletId, xlsxFile(november()));
+
     const id = res.json<Import>().id;
 
     const run = (hours: number) =>
@@ -1055,13 +1058,16 @@ describe("processing is safe to repeat", () => {
   it("ignores an import that is already finished", async () => {
     const walletId = await wallet(alice);
     const res = await upload(alice, walletId, xlsxFile(november()));
+
     const id = res.json<Import>().id;
 
     expect(await processImport(db, id, silent)).toMatchObject({
       outcome: "completed",
       imported: 3,
     });
+
     expect(await processImport(db, id, silent)).toEqual({ outcome: "ignored" });
+
     expect(await processImport(db, "00000000-0000-4000-8000-000000000000", silent)).toEqual({
       outcome: "ignored",
     });
@@ -1070,11 +1076,11 @@ describe("processing is safe to repeat", () => {
   it("finishes correctly after a crash left some batches stored (counts stay exact)", async () => {
     const walletId = await wallet(alice);
     const res = await upload(alice, walletId, xlsxFile(november()));
+
     const id = res.json<Import>().id;
 
     await processImport(db, id, silent);
 
-    // Put the import back as if the worker died after storing every batch but before completing it.
     const [saved] = await db.select().from(imports).where(eq(imports.id, id));
 
     await db
@@ -1103,9 +1109,9 @@ describe("processing is safe to repeat", () => {
   it("never lets one user's import write into another user's wallet", async () => {
     const aliceWallet = await wallet(alice);
     const res = await upload(alice, aliceWallet, xlsxFile(november()));
+
     const id = res.json<Import>().id;
 
-    // Tamper: point the import at Bob's wallet.
     const bobWallet = await wallet(bob);
 
     await db.update(imports).set({ walletId: bobWallet }).where(eq(imports.id, id));
@@ -1114,6 +1120,7 @@ describe("processing is safe to repeat", () => {
       outcome: "failed",
       code: "wallet_not_found",
     });
+
     expect((await db.select().from(transactions)).length).toBe(0);
   });
 });

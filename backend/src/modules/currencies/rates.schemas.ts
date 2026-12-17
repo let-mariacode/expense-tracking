@@ -1,5 +1,7 @@
 import { z } from "zod";
+
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
+
 import type { HistoricalConversion, LiveConversion } from "./rates.service.js";
 
 const unavailableFields = {
@@ -13,7 +15,6 @@ const unavailableFields = {
   missing_currencies: z.array(z.string()),
 };
 
-/** A transaction amount converted at the NBU rates of the transaction's own day. */
 export const historicalConversionSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ok"),
@@ -28,7 +29,6 @@ export const historicalConversionSchema = z.discriminatedUnion("status", [
   z.object(unavailableFields),
 ]);
 
-/** An amount converted at current rates, with where and when the rates came from. */
 export const liveConversionSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ok"),
@@ -87,7 +87,6 @@ export function toLiveConversionResponse(value: LiveConversion): LiveConversionR
   };
 }
 
-/** `display_currency` query parameter shared by the transaction and wallet lists. */
 export const displayCurrencySchema = currencyCodeSchema.describe(
   "Also return amounts converted to this currency",
 );

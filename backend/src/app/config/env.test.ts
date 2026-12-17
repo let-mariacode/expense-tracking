@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { loadConfig } from "./env.js";
 
 const valid = {
@@ -20,6 +21,7 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid, JWT_ACCESS_SECRET: "tooshort-secret" })).toThrow(
       /JWT_ACCESS_SECRET/,
     );
+
     expect(() => loadConfig({ ...valid, JWT_ACCESS_SECRET: "tooshort-secret" })).not.toThrow(
       /tooshort-secret/,
     );
@@ -27,9 +29,11 @@ describe("loadConfig", () => {
 
   it("keeps the refresh cookie Secure unless explicitly disabled", () => {
     expect(loadConfig(valid).auth.refreshCookieSecure).toBe(true);
+
     expect(loadConfig({ ...valid, REFRESH_COOKIE_SECURE: "false" }).auth.refreshCookieSecure).toBe(
       false,
     );
+
     expect(() => loadConfig({ ...valid, REFRESH_COOKIE_SECURE: "maybe" })).toThrow(
       /REFRESH_COOKIE_SECURE/,
     );
@@ -46,6 +50,7 @@ describe("loadConfig REDIS_URL", () => {
   it("is optional outside production, and an empty value means unset", () => {
     expect(loadConfig(valid).redisUrl).toBeUndefined();
     expect(loadConfig({ ...valid, REDIS_URL: "" }).redisUrl).toBeUndefined();
+
     expect(loadConfig({ ...valid, REDIS_URL: "redis://127.0.0.1:6379" }).redisUrl).toBe(
       "redis://127.0.0.1:6379",
     );
@@ -53,6 +58,7 @@ describe("loadConfig REDIS_URL", () => {
 
   it("is required in production", () => {
     expect(() => loadConfig({ ...valid, NODE_ENV: "production" })).toThrow(/REDIS_URL/);
+
     expect(
       loadConfig({ ...valid, NODE_ENV: "production", REDIS_URL: "rediss://cache:6380/0" }).redisUrl,
     ).toBe("rediss://cache:6380/0");
@@ -60,6 +66,7 @@ describe("loadConfig REDIS_URL", () => {
 
   it("rejects non-Redis URLs without echoing them", () => {
     expect(() => loadConfig({ ...valid, REDIS_URL: "http://secret-host:1" })).toThrow(/REDIS_URL/);
+
     expect(() => loadConfig({ ...valid, REDIS_URL: "http://secret-host:1" })).not.toThrow(
       /secret-host/,
     );

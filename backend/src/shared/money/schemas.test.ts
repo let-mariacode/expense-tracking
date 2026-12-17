@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import { currencyCodeSchema } from "../validation/currency.js";
+
 import { decimalStringSchema, moneyAmountSchema, moneySchema } from "./schemas.js";
 
 describe("decimalStringSchema", () => {
@@ -32,6 +34,7 @@ describe("moneySchema", () => {
       amount: "12.50",
       currency: "UAH",
     });
+
     expect(moneySchema.parse({ amount: "1200", currency: "JPY" }).amount).toBe("1200");
   });
 

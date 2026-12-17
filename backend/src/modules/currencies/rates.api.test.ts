@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { exchangeRates } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
@@ -119,6 +120,7 @@ describe("display_currency on transactions", () => {
       description: "a",
       occurred_at: "2026-11-30T12:00:00Z",
     });
+
     await client.post("/transactions/quick", {
       wallet_id: eur,
       amount: "-10.00",
@@ -139,7 +141,6 @@ describe("display_currency on transactions", () => {
       converted: { status: "ok", amount: "-109.09", currency: "USD", rate_date: "2026-11-30" },
     });
 
-    // 29 November has no stored or published rate: a marker, not another day's rate.
     expect(rows.find((r) => r.description === "b")?.converted).toEqual({
       status: "rate_unavailable",
       currency: "USD",

@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
+
 import { createMonobankProvider } from "./monobank.provider.js";
 import { createNbuProvider } from "./nbu.provider.js";
 
@@ -60,7 +62,6 @@ describe("Monobank /bank/currency contract (recorded 2026-12-14)", () => {
   it("ignores pairs that are not quoted against UAH", async () => {
     const rates = await provider.fetchCurrentRates();
 
-    // EUR/USD is in the answer; only the EUR/UAH rate may come out.
     expect(rates.filter((r) => r.currency === "EUR")).toHaveLength(1);
     expect(rates.find((r) => r.currency === "EUR")?.rate).toBe("49.0005");
   });

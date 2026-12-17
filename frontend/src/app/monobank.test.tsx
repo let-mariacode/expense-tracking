@@ -3,8 +3,10 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { monobankPolling } from "../features/monobank/queries.ts";
 import { fakeBackend } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -43,14 +45,17 @@ describe("Monobank page", () => {
     expect(await screen.findByText(/Last synchronized/)).toBeInTheDocument();
     expect(screen.getByText("→ Monobank black *1234")).toBeInTheDocument();
     expect(screen.queryByLabelText("Monobank token")).not.toBeInTheDocument();
+
     expect(
       JSON.parse(backend.lastRequest("POST", "/api/v1/integrations/monobank")?.body ?? ""),
     ).toEqual({ token: "fake-token", history_months: 3 });
+
     expect(JSON.stringify(localStorage)).not.toContain("fake-token");
   });
 
   it("explains a refused token and clears the field", async () => {
     const user = renderMonobank();
+
     const field = await screen.findByLabelText("Monobank token");
 
     await user.type(field, "wrong");
@@ -61,6 +66,7 @@ describe("Monobank page", () => {
         "Monobank did not accept the token. Check that you copied it in full and try again.",
       ),
     ).toBeInTheDocument();
+
     expect(field).toHaveValue("");
   });
 
@@ -73,7 +79,6 @@ describe("Monobank page", () => {
 
     expect(backend.count("POST", "/api/v1/integrations/monobank/sync")).toBe(1);
 
-    // The next synchronization is allowed in a minute.
     expect(await screen.findByRole("button", { name: /Synchronize in [0-9]+ s/ })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
@@ -112,9 +117,11 @@ describe("Monobank page", () => {
     renderMonobank();
 
     expect(await screen.findByText(/Connected/)).toBeInTheDocument();
+
     expect(
       screen.getByText("The token is stored encrypted and is never shown again."),
     ).toBeInTheDocument();
+
     expect(screen.getByText("Instant updates (webhook)")).toBeInTheDocument();
     expect(screen.getByText("Off")).toBeInTheDocument();
     expect(screen.getByText("₴25,400.00")).toBeInTheDocument();
@@ -122,6 +129,7 @@ describe("Monobank page", () => {
 
   it("shows the progress bar while history loads", async () => {
     backend.monobankConnected = true;
+
     backend.monobankAccounts = [
       {
         wallet_id: "w1",

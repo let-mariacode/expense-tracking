@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { RateProviderError } from "../rates.types.js";
+
 import { createMonobankProvider } from "./monobank.provider.js";
 import { createNbuProvider } from "./nbu.provider.js";
 

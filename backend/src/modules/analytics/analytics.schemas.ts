@@ -1,11 +1,11 @@
 import { z } from "zod";
+
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
+
 import type { AnalyticsService } from "./analytics.service.js";
 
-/** Longest range the analytics endpoints accept, in days. */
 export const MAX_RANGE_DAYS = 1830;
 
-/** Longest range with one point per day, in days. */
 export const MAX_DAILY_RANGE_DAYS = 366;
 
 const calendarDate = z
@@ -42,7 +42,6 @@ const rangeFields = {
 
 type RangeQuery = { from: string; to: string };
 
-/** The range must run forwards and stay within the supported size. */
 function checkRange(query: RangeQuery, context: z.RefinementCtx, maxDays: number, what: string) {
   if (query.from > query.to) {
     context.addIssue({ code: "custom", path: ["to"], message: "Must not be before from" });

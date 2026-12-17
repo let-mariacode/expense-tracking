@@ -1,14 +1,17 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/utils.ts";
-import { activeLanguage } from "@/i18n/index.ts";
+
 import {
   NotificationBell,
   NotificationBellLink,
 } from "@/features/notifications/NotificationBell.tsx";
 import { useTransactionDialog } from "@/features/transactions/TransactionDialog.tsx";
+import { activeLanguage } from "@/i18n/index.ts";
+import { cn } from "@/lib/utils.ts";
 import { useTheme } from "@/theme/useTheme.ts";
+
 import {
   LogoMark,
   PlusIcon,
@@ -21,7 +24,6 @@ import { NAV_ITEMS } from "./nav-items.ts";
 import type { ShellLayout } from "./use-layout.ts";
 
 export interface ShellUser {
-  /** Shown in the profile card; the API has no display name, so this is the email's local part. */
   name: string;
 }
 
@@ -67,10 +69,10 @@ function Logo(props: { box: string; icon: string }) {
   );
 }
 
-/** Desktop: a labelled sidebar with the profile card pinned to the bottom. */
 function Sidebar({ user }: { user: ShellUser | undefined }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
+
   const language = activeLanguage(i18n) === "uk" ? "UA" : "EN";
 
   return (
@@ -125,7 +127,6 @@ function Sidebar({ user }: { user: ShellUser | undefined }) {
   );
 }
 
-/** Tablet: an icon-only rail; the avatar at the bottom opens the profile. */
 function Rail({ user }: { user: ShellUser | undefined }) {
   const { t } = useTranslation();
 
@@ -164,7 +165,6 @@ function Rail({ user }: { user: ShellUser | undefined }) {
 const TAB =
   "group flex min-w-15 flex-col items-center gap-1 text-11 font-semibold text-muted-soft data-[status=active]:font-bold data-[status=active]:text-accent-text";
 
-/** Mobile: the bottom bar with a centre action button. */
 function BottomNav() {
   const { t } = useTranslation();
   const { openAdd } = useTransactionDialog();
@@ -229,10 +229,6 @@ function MobileHeader({ user }: { user: ShellUser | undefined }) {
   );
 }
 
-/**
- * The app shell in its three layouts: sidebar (desktop), icon rail (tablet) and
- * bottom bar with a header (mobile). Pages render inside as `children`.
- */
 export function AppShell(props: AppShellProps) {
   if (props.layout === "mobile") {
     return (

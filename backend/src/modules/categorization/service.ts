@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   categories,
@@ -11,12 +12,12 @@ import {
 import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { categoryNotFound } from "../categories/categories.service.js";
 import { createTransactionsRepository } from "../transactions/transactions.repository.js";
+
 import { applyCategories, kindOf, merchantRows, type CategoryChange } from "./apply.js";
 import { merchantKey, ruleKey } from "./merchant.js";
 
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
 
-/** Records category changes the user asked for. */
 async function audit(tx: Database, changes: CategoryChange[]): Promise<void> {
   const repo = createTransactionsRepository(tx);
 
@@ -32,7 +33,6 @@ async function audit(tx: Database, changes: CategoryChange[]): Promise<void> {
 
 export function createCategorizationService(deps: {
   db: Database;
-  /** Asks the worker to run now; without it the next tick does the work. */
   enqueue?: (() => Promise<void>) | undefined;
 }) {
   const { db } = deps;
@@ -48,11 +48,6 @@ export function createCategorizationService(deps: {
         .orderBy(asc(merchantRules.merchantKey), asc(merchantRules.kind));
     },
 
-    /**
-     * A rule typed in by the user: a merchant name and a category. The rule is
-     * stored under the first word of the merchant key and applied to the
-     * merchant's transactions that were not categorized by hand.
-     */
     async createRuleByName(
       userId: string,
       merchant: string,
@@ -96,7 +91,6 @@ export function createCategorizationService(deps: {
       });
     },
 
-    /** Existing transactions keep their categories. */
     async deleteRule(userId: string, id: string): Promise<void> {
       const deleted = await db
         .delete(merchantRules)
@@ -106,11 +100,6 @@ export function createCategorizationService(deps: {
       if (deleted.length === 0) throw notFound("merchant_rule_not_found", "Rule not found");
     },
 
-    /**
-     * "Always use this category for this merchant": takes both from the given
-     * transaction, and applies the rule to the merchant's other transactions
-     * that were not categorized by hand.
-     */
     async createRule(
       userId: string,
       transactionId: string,
@@ -154,7 +143,6 @@ export function createCategorizationService(deps: {
           })
           .returning();
 
-        // Rows from before categorization existed have no key yet: give them one first.
         const pending = await tx
           .select()
           .from(transactions)
@@ -178,13 +166,10 @@ export function createCategorizationService(deps: {
       });
     },
 
-    /**
-     * Drops the manual choice and the cached model answer of one transaction
-     * and categorizes it again.
-     */
     async reclassify(userId: string, transactionId: string): Promise<TransactionRow> {
       const row = await db.transaction(async (tx) => {
         const repo = createTransactionsRepository(tx);
+
         const before = await repo.findForUpdate(userId, transactionId);
 
         if (!before) throw transactionNotFound();
@@ -211,7 +196,6 @@ export function createCategorizationService(deps: {
       return row;
     },
 
-    /** Re-runs the layers over a selection. Categories chosen by hand are left alone. */
     async reclassifyMany(
       userId: string,
       filter: { walletId?: string | undefined; from?: Date | undefined; to?: Date | undefined },

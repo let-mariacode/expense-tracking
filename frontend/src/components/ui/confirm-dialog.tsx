@@ -1,18 +1,18 @@
 import { useId, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+
 import { Trash2 } from "lucide-react";
 import { AlertDialog } from "radix-ui";
 import { useTranslation } from "react-i18next";
+
 import { Button } from "./button.tsx";
 import { OVERLAY_CLASS } from "./dialog.tsx";
-import { useReturnFocus } from "./return-focus.ts";
 import { ErrorLine } from "./error-state.tsx";
 import { Input } from "./input.tsx";
+import { useReturnFocus } from "./return-focus.ts";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "./sheet.tsx";
 
-/** Below Tailwind's `sm` breakpoint (40rem). */
 const MOBILE_QUERY = "(max-width: 39.99rem)";
 
-/** matchMedia is missing in some environments (jsdom); treat that as "not mobile". */
 function mobileQuery(): MediaQueryList | undefined {
   return typeof window.matchMedia === "function" ? window.matchMedia(MOBILE_QUERY) : undefined;
 }
@@ -52,17 +52,10 @@ export interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   onConfirm(): void;
-  /** The confirm button stays disabled until the confirmation word is typed. */
   typedConfirmation?: boolean;
-  /** "auto" is a sheet on narrow screens and a dialog otherwise. */
   presentation?: "auto" | "dialog" | "sheet";
 }
 
-/**
- * The content shared by both forms: icon, title, description, optional typed
- * confirmation and the two buttons. The caller supplies the Title and
- * Description elements and how each button is wrapped (so it closes the overlay).
- */
 function ConfirmBody(props: {
   title: ReactNode;
   description: ReactNode;
@@ -79,7 +72,6 @@ function ConfirmBody(props: {
   const [typed, setTyped] = useState("");
 
   const matches = typed.trim() === word;
-  // Only after typing starts, so an empty field never shows an error.
   const mismatch = typed !== "" && !matches;
 
   return (
@@ -136,13 +128,10 @@ function ConfirmBody(props: {
   );
 }
 
-/**
- * "Are you sure?" for destructive actions: a Radix AlertDialog (max 440 wide)
- * or, on mobile, a bottom Sheet with the same content.
- */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const isMobile = useIsMobile();
   const returnFocus = useReturnFocus();
+
   const asSheet = props.presentation === "sheet" || (props.presentation !== "dialog" && isMobile);
   const typedConfirmation = props.typedConfirmation === true;
 

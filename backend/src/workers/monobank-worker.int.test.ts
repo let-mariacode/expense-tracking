@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
+
 import { Queue } from "bullmq";
 import type { FastifyInstance } from "fastify";
 import { pino } from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { buildApp } from "../app/app.js";
 import { createDatabase, type DatabaseConnection } from "../infrastructure/database/client.js";
 import { transactions } from "../infrastructure/database/schema/index.js";
@@ -15,11 +17,11 @@ import { registerClient } from "../test/api-client.js";
 import { TEST_DATABASE_URL, TEST_REDIS_URL } from "../test/integration/env.js";
 import { fakeMonobank, fakeNbu, memoryRateStore } from "../test/rates.js";
 import { testAuthConfig, truncateAll } from "../test/test-app.js";
+
 import { startWorkerApp, type WorkerApp } from "./worker-app.js";
 
 const PREFIX = "test-monobank-sync";
 
-/** Connect through the API, then the worker loads the fake bank's history. */
 describe("Monobank sync through BullMQ (real PostgreSQL and Redis, fake bank)", () => {
   let connection: DatabaseConnection;
   let app: FastifyInstance;
@@ -31,6 +33,7 @@ describe("Monobank sync through BullMQ (real PostgreSQL and Redis, fake bank)", 
     await truncateAll(connection.db);
 
     const settings = { connection: bullmqConnection(TEST_REDIS_URL), prefix: PREFIX };
+
     const monobank = createMonobankSetup({
       mode: "fake",
       tokenKeys: `1:${randomBytes(32).toString("base64")}`,
@@ -87,7 +90,6 @@ describe("Monobank sync through BullMQ (real PostgreSQL and Redis, fake bank)", 
 
     expect(res.statusCode).toBe(201);
 
-    // One request a minute: the first step is the only one this test can wait for.
     await expect
       .poll(
         async () =>
@@ -98,7 +100,6 @@ describe("Monobank sync through BullMQ (real PostgreSQL and Redis, fake bank)", 
       )
       .toBe(true);
 
-    // Nothing but movements the bank has since the connection, which is none yet.
     expect(await connection.db.select().from(transactions)).toHaveLength(0);
   }, 60_000);
 });

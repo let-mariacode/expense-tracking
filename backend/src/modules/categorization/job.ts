@@ -1,7 +1,7 @@
-import { mccInfo } from "./mcc-reference.js";
 import { and, asc, eq, isNotNull, isNull, ne, notExists, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import { z } from "zod";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   categories,
@@ -10,16 +10,16 @@ import {
 } from "../../infrastructure/database/schema/index.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
+
 import { applyCategories, applyFlags, merchantRows, type CategoryKind } from "./apply.js";
 import { ClassifierError, type CategoryClassifier, type Classification } from "./classifier.js";
+import { mccInfo } from "./mcc-reference.js";
 import { looksPersonal } from "./merchant.js";
 
 export const CATEGORIZE_JOB = "categorization.run";
 
-/** Rows given their first look per run. */
 const BACKFILL_LIMIT = 500;
 
-/** Merchants asked about per run, which caps the request rate to the model. */
 export const MERCHANTS_PER_RUN = 10;
 
 export const categorizeSchedule: RecurringJob = {
@@ -30,14 +30,12 @@ export const categorizeSchedule: RecurringJob = {
   repeat: { every: 60_000 },
 };
 
-/** "Grocery, Retail Outlet Services": what a code means, for the model. */
 function describeMcc(mcc: string | null): string | null {
   const info = mccInfo(mcc);
 
   return info ? `${info.nameEn}, ${info.groupNameEn}` : null;
 }
 
-/** Uncategorized merchants the model has not answered about yet. */
 function unanswered(db: Database) {
   const kind = sql<CategoryKind>`CASE WHEN ${transactions.settlementAmount} < 0 THEN 'expense' ELSE 'income' END`;
 
@@ -76,11 +74,6 @@ function unanswered(db: Database) {
     .limit(MERCHANTS_PER_RUN);
 }
 
-/**
- * One run: the first look at rows nothing has categorized yet (older data),
- * then the model for merchants no other layer could place. Safe to repeat.
- * An unreachable model ends the run; the next one picks up where it stopped.
- */
 export async function runCategorization(
   db: Database,
   classifier: CategoryClassifier | undefined,
@@ -95,7 +88,6 @@ export async function runCategorization(
 
   await applyCategories(db, fresh);
 
-  // Rows from before flags existed: flag only, categories stay as they are.
   await applyFlags(
     db,
     await db
@@ -108,12 +100,13 @@ export async function runCategorization(
 
   if (!classifier) return { checked: fresh.length, asked: 0 };
 
-  // Only system categories: the names of the user's own are not sent out.
   const system = await db.select().from(categories).where(isNull(categories.userId));
+
   let asked = 0;
 
   for (const { userId, key, kind, mcc } of await unanswered(db)) {
     const options = system.filter((category) => category.kind === kind);
+
     let answer: Classification = { categorySlug: null, merchantName: null };
 
     if (!looksPersonal(key)) {
@@ -130,7 +123,6 @@ export async function runCategorization(
       } catch (err) {
         if (!(err instanceof ClassifierError)) throw err;
 
-        // Never the merchant text in the log.
         logger.warn({ code: err.code, message: err.message }, "Categorization request failed");
 
         if (err.code === "unavailable") break;

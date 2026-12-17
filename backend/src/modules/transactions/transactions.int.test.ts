@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { createDatabase, type DatabaseConnection } from "../../infrastructure/database/client.js";
 import { TEST_DATABASE_URL } from "../../test/integration/env.js";
 import { truncateAll } from "../../test/test-app.js";
 import { createCategoriesService } from "../categories/categories.service.js";
 import { createUsersRepository } from "../users/users.repository.js";
 import { createWalletsService } from "../wallets/wallets.service.js";
+
 import { createTransactionsService } from "./transactions.service.js";
 
-/** Row locks, NUMERIC sums and timestamp precision on a real connection pool. */
 describe("manual transactions (real PostgreSQL)", () => {
   let connection: DatabaseConnection;
 
@@ -54,13 +55,16 @@ describe("manual transactions (real PostgreSQL)", () => {
     );
 
     const [wallet] = await wallets.list(userId, false);
+
     const seen = new Set<string>();
+
     let cursor: string | undefined;
 
     do {
       const page = await transactions.list(userId, { limit: 3, cursor });
 
       for (const row of page.rows) seen.add(row.id);
+
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
 
@@ -88,7 +92,6 @@ describe("manual transactions (real PostgreSQL)", () => {
       add(),
     ]);
 
-    // An add either lands before the delete or is told the category is gone.
     const failures = results.flatMap((r) => (r.status === "rejected" ? [r.reason.code] : []));
 
     expect(failures.filter((code) => code !== "category_not_found")).toEqual([]);

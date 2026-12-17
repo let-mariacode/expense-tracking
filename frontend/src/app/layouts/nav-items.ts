@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
+
 import type { TranslationKey } from "@/i18n/index.ts";
+
 import {
   AnalyticsIcon,
   CategoriesIcon,
@@ -16,10 +18,6 @@ export interface NavItem {
   icon: ComponentType<{ className?: string }>;
 }
 
-/**
- * The sidebar and rail items, in the mockup's order. Home is "/", which still
- * redirects to the transactions page until a home screen exists.
- */
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "nav.home", icon: HomeIcon },
   { to: "/wallets", label: "nav.wallets", icon: WalletsIcon },

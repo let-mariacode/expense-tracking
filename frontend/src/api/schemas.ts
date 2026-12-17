@@ -1,13 +1,8 @@
 import { z } from "zod";
 
-/**
- * Response shapes of the backend (docs/auth.md, docs/phase-0-foundations.md).
- * Every response is validated before use: API data is untrusted input.
- */
 export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
-  /** The display name; null until the user sets one. */
   name: z.string().nullable(),
   base_currency: z.string().regex(/^[A-Z]{3}$/),
   timezone: z.string().min(1),
@@ -28,7 +23,6 @@ export const authResponseSchema = z.object({ user: userSchema, tokens: tokensSch
 
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
-/** The account export is a document the browser only saves; its content is not read. */
 export const accountExportSchema = z.looseObject({ format_version: z.number() });
 
 export const refreshResponseSchema = z.object({ tokens: tokensSchema });
@@ -64,7 +58,6 @@ const unavailableConversion = z.object({
   missing_currencies: z.array(z.string()),
 });
 
-/** An amount at the NBU rates of its own day (transactions). */
 export const historicalConversionSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ok"),
@@ -76,7 +69,6 @@ export const historicalConversionSchema = z.discriminatedUnion("status", [
   unavailableConversion,
 ]);
 
-/** An amount at current rates (wallet balances). */
 export const liveConversionSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ok"),
@@ -101,7 +93,6 @@ export const walletSchema = z.object({
   initial_balance: decimalString,
   balance: decimalString,
   source: z.enum(["manual", "monobank"]),
-  /** jar: a Monobank savings jar kept as its own wallet. */
   kind: z.enum(["regular", "jar"]).default("regular"),
   archived: z.boolean(),
   converted_balance: liveConversionSchema.optional(),
@@ -127,7 +118,6 @@ export type Category = z.infer<typeof categorySchema>;
 
 export const categoryListSchema = z.object({ categories: z.array(categorySchema) });
 
-/** One part of a divided purchase. Signed like the transaction, in its settlement currency. */
 export const splitPartSchema = z.object({
   id: z.string(),
   amount: decimalString,
@@ -137,7 +127,6 @@ export const splitPartSchema = z.object({
 
 export type SplitPart = z.infer<typeof splitPartSchema>;
 
-/** Body of PUT /transactions/:id/splits. */
 export interface SplitInput {
   amount: string;
   category_id: string | null;
@@ -156,13 +145,10 @@ export const transactionSchema = z.object({
   description: z.string(),
   merchant_name: z.string().nullable(),
   category_id: z.string().nullable(),
-  /** Which layer chose the category. */
   category_source: z.enum(["manual", "mcc", "merchant_rule", "llm"]).nullable().default(null),
   merchant_key: z.string().nullable().default(null),
-  /** Why the purchase deserves a second look: an online store or an unclear merchant. */
   merchant_flag: z.enum(["online_store", "unclear"]).nullable().default(null),
   status: z.enum(["pending", "posted"]).default("posted"),
-  /** The merchant category code and what it means (names in both languages). */
   mcc: z.string().nullable().default(null),
   mcc_info: z
     .object({
@@ -174,20 +160,15 @@ export const transactionSchema = z.object({
     })
     .nullable()
     .default(null),
-  /** The operation code says money was moved: it may be a transfer between own wallets. */
   transfer_hint: z.boolean().default(false),
-  /** What the bank says beyond the amount (Monobank). */
   original_mcc: z.string().nullable().default(null),
   counterparty_name: z.string().nullable().default(null),
   counterparty_tax_id: z.string().nullable().default(null),
   bank_comment: z.string().nullable().default(null),
   cashback_amount: z.string().nullable().default(null),
   commission_amount: z.string().nullable().default(null),
-  /** The parts of a divided purchase; empty when it is not divided. */
   splits: z.array(splitPartSchema).default([]),
-  /** The other side of an internal transfer between the user's wallets. */
   transfer_transaction_id: z.string().nullable().default(null),
-  /** For a refund: the purchase it gives money back for (optional link). */
   refund_of_transaction_id: z.string().nullable().default(null),
   converted: historicalConversionSchema.optional(),
 });
@@ -219,7 +200,6 @@ export const transactionPageSchema = z.object({
 
 export type TransactionPage = z.infer<typeof transactionPageSchema>;
 
-/** Body of POST /transactions/quick; PATCH takes any part of it. */
 export interface TransactionInput {
   wallet_id: string;
   amount: string;
@@ -228,11 +208,9 @@ export interface TransactionInput {
   description: string;
   category_id?: string | null;
   occurred_at?: string;
-  /** Only on PATCH: the purchase a refund gives money back for; null removes the link. */
   refund_of?: string | null;
 }
 
-/** Query parameters of GET /transactions, without paging. */
 export interface TransactionFilters {
   wallet_id?: string;
   category_id?: string;
@@ -241,7 +219,6 @@ export interface TransactionFilters {
   to?: string;
   search?: string;
   transfer?: "linked" | "unlinked";
-  /** Online-store and unclear-merchant purchases. */
   flag?: "flagged";
   display_currency?: string;
 }
@@ -315,7 +292,6 @@ export type TrendPoint = AnalyticsTrends["series"][number];
 
 export type TrendInterval = AnalyticsTrends["interval"];
 
-/** Query parameters shared by the analytics endpoints. Days are YYYY-MM-DD in the user's time zone. */
 export interface AnalyticsParams {
   from: string;
   to: string;
@@ -335,7 +311,6 @@ export const importRowStatusSchema = z.enum(["imported", "duplicate", "skipped",
 
 export type ImportRowStatus = z.infer<typeof importRowStatusSchema>;
 
-/** An uploaded statement and, once it is done, its result (docs/phase-4-statement-import.md). */
 export const importSchema = z.object({
   id: z.string(),
   wallet_id: z.string(),
@@ -364,7 +339,6 @@ export const importDetailSchema = importSchema.extend({
     z.object({ row_number: z.number().int(), code: z.string(), message: z.string() }),
   ),
   errors_truncated: z.boolean(),
-  /** Rows stored by this import that match another source in amount and time but not in text. */
   possible_duplicates_count: z.number().int().default(0),
   possible_duplicates: z
     .array(
@@ -397,13 +371,11 @@ export const importRowsSchema = z.object({
 
 export type ImportRows = z.infer<typeof importRowsSchema>;
 
-/** The Monobank connection (docs/phase-5-monobank.md). The token is never sent back. */
 export const monobankStatusSchema = z.object({
   available: z.boolean(),
   connected: z.boolean(),
   status: z.enum(["active", "invalid_token"]).nullable(),
   webhook_registered: z.boolean(),
-  /** What the last check of the webhook at the bank found. */
   webhook_state: z.enum(["ok", "repaired", "repair_failed"]).nullable().default(null),
   accounts: z.array(
     z.object({
@@ -424,7 +396,6 @@ export const monobankStatusSchema = z.object({
 
 export type MonobankStatus = z.infer<typeof monobankStatusSchema>;
 
-/** Column mapping of the generic format, as the backend takes it. */
 export interface GenericMappingInput {
   header_row: number;
   date: string | number;

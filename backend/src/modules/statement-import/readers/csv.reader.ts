@@ -1,13 +1,9 @@
 import { StatementFileError, type Cell, type Grid } from "../types.js";
+
 import { MAX_COLUMNS, MAX_ROWS } from "./limits.js";
 
 const DELIMITERS = [",", ";", "\t"] as const;
 
-/**
- * Text of a CSV file. UTF-8 (with or without BOM) and UTF-16 with BOM are
- * recognised; anything else that is not valid UTF-8 is read as Windows-1251,
- * which Ukrainian bank exports often use.
- */
 export function decodeCsv(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe)
     return new TextDecoder("utf-16le").decode(bytes.subarray(2));
@@ -16,6 +12,7 @@ export function decodeCsv(bytes: Uint8Array): string {
     return new TextDecoder("utf-16be").decode(bytes.subarray(2));
 
   const start = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+
   const body = bytes.subarray(start);
 
   try {
@@ -25,14 +22,11 @@ export function decodeCsv(bytes: Uint8Array): string {
   }
 }
 
-/**
- * The delimiter that splits most lines into the same number of fields, looking
- * at the first lines and ignoring delimiters inside quotes.
- */
 export function detectDelimiter(text: string): string {
   const counts = new Map<string, number[]>(DELIMITERS.map((delimiter) => [delimiter, []]));
 
   let line = new Map<string, number>();
+
   let inQuotes = false;
   let lines = 0;
 
@@ -61,7 +55,6 @@ export function detectDelimiter(text: string): string {
 
     for (const count of perLine) frequency.set(count, (frequency.get(count) ?? 0) + 1);
 
-    // How many lines share the most common field count.
     const score = Math.max(0, ...frequency.values());
 
     if (score > bestScore) {
@@ -73,10 +66,6 @@ export function detectDelimiter(text: string): string {
   return best;
 }
 
-/**
- * RFC 4180 CSV: quoted fields, "" for a quote, line breaks inside quotes,
- * CRLF or LF. Empty fields are null. Rows beyond MAX_ROWS make the file fail.
- */
 export function parseCsv(text: string, delimiter = detectDelimiter(text)): Grid {
   const rows: Grid = [];
 
@@ -138,7 +127,6 @@ export function parseCsv(text: string, delimiter = detectDelimiter(text)): Grid 
 
   if (inQuotes) throw new StatementFileError("malformed_csv", "A quoted field is never closed");
 
-  // The last line may have no line break.
   if (field !== "" || row.length > 0 || quoted) endRow();
 
   return rows;

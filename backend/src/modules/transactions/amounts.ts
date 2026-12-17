@@ -26,14 +26,6 @@ function parseAmount(field: string, value: string, currency: string): Decimal {
   return parsed;
 }
 
-/**
- * The amount rules of a manually entered transaction. Amounts are signed
- * (negative = money out).
- *
- * - Same currency as the wallet: the settlement amount is the amount.
- * - Another currency: the caller must say what the wallet was charged. It is
- *   never derived from an exchange rate.
- */
 export function resolveAmounts(input: AmountsInput): Amounts {
   const amount = parseAmount("amount", input.amount, input.currency);
   const serialized = serializeMoney(amount, input.currency);

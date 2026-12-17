@@ -1,11 +1,5 @@
 import { buildXlsx, type TestCell } from "./xlsx-writer.js";
 
-/**
- * Synthetic statements for the import tests. Every name, card number and
- * amount here is invented; the layouts follow the format descriptions in
- * docs/phase-4-statement-import.md.
- */
-
 const PRIVAT_HEADER: TestCell[] = [
   "Дата",
   "Категория",
@@ -26,7 +20,6 @@ const PRIVAT_TITLE: TestCell[][] = [
   ["Период: 01.11.2026 - 30.11.2026"],
 ];
 
-/** Excel serial of a day and time, as a spreadsheet stores a date. */
 export function excelSerial(
   year: number,
   month: number,
@@ -63,7 +56,6 @@ export const privatRow = (
   options.balance ?? null,
 ];
 
-/** A PrivatBank XLSX: title rows, header, the given rows, and two total rows. */
 export function privatXlsx(rows: TestCell[][], options: { totals?: boolean } = {}): Buffer {
   const totals: TestCell[][] =
     options.totals === false
@@ -134,7 +126,6 @@ export const WISE_HEADER = [
   "Transaction Details Type",
 ];
 
-/** One Wise CSV row: only the columns the parser reads are given, the rest are empty. */
 export function wiseLine(fields: Record<string, string>): string {
   return WISE_HEADER.map((name) => {
     const value = fields[name] ?? "";

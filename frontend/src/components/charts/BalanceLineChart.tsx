@@ -1,13 +1,10 @@
 import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts";
 
 export interface BalanceLinePoint {
-  /** Label for assistive technology and tooltips; not drawn, the chart has no axes. */
   date: string;
-  /** Decimal string, as the API returns money. */
   balance: string;
 }
 
-/** The dot at the latest value. Recharts calls `dot` for every point; only the last draws. */
 function EndDot(props: { cx?: number; cy?: number; index?: number; lastIndex: number }) {
   if (props.index !== props.lastIndex || props.cx === undefined || props.cy === undefined) {
     return <g />;
@@ -28,14 +25,8 @@ function EndDot(props: { cx?: number; cy?: number; index?: number; lastIndex: nu
   );
 }
 
-/**
- * Balance over time: one line with a fading fill and a dot at the end, no
- * axes or grid. The values are geometry only (converted to numbers to place
- * points); the exact amounts belong in the text around the chart.
- */
 export function BalanceLineChart(props: {
   series: readonly BalanceLinePoint[];
-  /** Accessible description, for example "Balance over the last 30 days". */
   label: string;
   height?: number;
 }) {
@@ -56,7 +47,6 @@ export function BalanceLineChart(props: {
             </linearGradient>
           </defs>
 
-          {/* Hidden axis only to fit the line to its own range instead of starting at zero. */}
           <YAxis hide domain={["dataMin", "dataMax"]} />
 
           <Area

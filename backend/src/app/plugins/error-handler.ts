@@ -1,12 +1,9 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
+
 import { AppError } from "../../shared/errors/app-error.js";
 import type { ErrorResponse } from "../../shared/errors/error-response.js";
 
-/**
- * One error shape for every response: { error: { code, message, details? } }.
- * 5xx responses never include internal messages, SQL or stack traces.
- */
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler<FastifyError>((err, request, reply) => {
     if (err instanceof AppError) {
@@ -39,7 +36,6 @@ export function registerErrorHandler(app: FastifyInstance): void {
     const status = err.statusCode ?? 500;
 
     if (status >= 400 && status < 500) {
-      // Fastify and its plugins (body parser, rate limit) produce safe 4xx messages.
       const body: ErrorResponse = {
         error: { code: status === 429 ? "rate_limited" : "bad_request", message: err.message },
       };

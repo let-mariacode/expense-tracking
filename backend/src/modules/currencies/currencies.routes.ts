@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { getMinorUnits, SUPPORTED_CURRENCIES } from "../../shared/money/currencies.js";
 
 export const currenciesResponseSchema = z.object({
@@ -15,11 +16,6 @@ const body = {
   currencies: SUPPORTED_CURRENCIES.map((code) => ({ code, minor_units: getMinorUnits(code) })),
 };
 
-/**
- * Public, static list of the currencies the API accepts, so clients (the
- * registration form) do not keep their own copy. Not in the original
- * endpoint list; see docs/phase-0-foundations.md.
- */
 export const currenciesRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/currencies",
@@ -31,7 +27,6 @@ export const currenciesRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (_request, reply) => {
-      // The list only changes with a deploy.
       void reply.header("cache-control", "public, max-age=3600");
 
       return body;

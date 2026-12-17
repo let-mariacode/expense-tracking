@@ -2,11 +2,12 @@ import type { Database } from "../../infrastructure/database/client.js";
 import type { ExchangeRateRow } from "../../infrastructure/database/schema/index.js";
 import { createPacer, forEachPaced } from "../../shared/async/pacer.js";
 import { isSupportedCurrency } from "../../shared/money/currencies.js";
-import type { RateCache } from "./rate-cache.js";
+
 import { convertAmount, MissingRateError } from "./conversion.js";
 import { createExchangeRatesRepository, kyivDate } from "./exchange-rates.repository.js";
-import { findRateJumps } from "./rate-sanity.js";
 import { NUMERIC_TO_ALPHA } from "./providers/iso-numeric.js";
+import type { RateCache } from "./rate-cache.js";
+import { findRateJumps } from "./rate-sanity.js";
 import {
   PIVOT_CURRENCY,
   type CurrentRateProvider,
@@ -18,14 +19,8 @@ import {
   type UnavailableReason,
 } from "./rates.types.js";
 
-/** After a failed Monobank call, nothing asks it again for this long (it limits how often it can be asked). */
 export const MONOBANK_COOLDOWN_MS = 60 * 1000;
 
-/**
- * A card rate older than the 15 minutes of the cache but newer than this is
- * still served, marked stale, when Monobank cannot be reached: a card rate a
- * little old is a better answer than another kind of rate (the NBU's).
- */
 export const MONOBANK_STALE_MAX_MS = 2 * 60 * 60 * 1000;
 
 export interface RatesServiceDeps {
@@ -37,15 +32,12 @@ export interface RatesServiceDeps {
   now?: () => Date;
 }
 
-/** Converted amount of a transaction at the NBU rates of its own day. */
 export type HistoricalConversion =
   | {
       status: "ok";
       amount: string;
       currency: string;
-      /** Units of `currency` per 1 unit of the original; "1" when nothing was converted. */
       rate: string;
-      /** The Kyiv date whose NBU rates were used; null when no conversion was needed. */
       rateDate: string | null;
     }
   | {
@@ -55,16 +47,13 @@ export type HistoricalConversion =
       missingCurrencies: string[];
     };
 
-/** Converted amount at current rates ("worth now"). */
 export type LiveConversion =
   | {
       status: "ok";
       amount: string;
       currency: string;
       rate: string;
-      /** The providers of the rates used (one per leg). */
       providers: string[];
-      /** The fetch time of the older of the rates used. */
       asOf: string | null;
       stale: boolean;
     }
@@ -75,14 +64,13 @@ export type LiveConversion =
       missingCurrencies: string[];
     };
 
-/** Currencies the live source quotes: the "all rates" answer lists these. */
 const LIVE_CURRENCIES = [...NUMERIC_TO_ALPHA.values()].filter(isSupportedCurrency);
 
 const DATE_LOOKUP_CONCURRENCY = 4;
 
-/** Runs the tasks with at most `limit` in flight. */
 async function mapLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>) {
   const results: R[] = Array.from({ length: items.length });
+
   let next = 0;
 
   async function worker(): Promise<void> {
@@ -102,11 +90,9 @@ function worstReason(reasons: UnavailableReason[]): UnavailableReason {
   return reasons.includes("provider_unavailable") ? "provider_unavailable" : "not_published";
 }
 
-/** The currencies that need a rate: each once, without the pivot. */
 const needingRates = (codes: readonly string[]) =>
   [...new Set(codes)].filter((code) => code !== PIVOT_CURRENCY);
 
-/** The answer for each wanted currency of a day, from that day's stored rows. */
 function storedResults(
   date: string,
   wanted: readonly string[],
@@ -127,7 +113,6 @@ function storedResults(
             value: {
               id: row.id,
               currency,
-              // numeric(24, 12) keeps trailing zeros: "41.250000000000".
               rate: stripZeros(row.rate),
               provider: "nbu",
               date,
@@ -144,12 +129,11 @@ function storedResults(
 export function createRatesService(deps: RatesServiceDeps) {
   const { db, historical, current, cache, logger } = deps;
   const now = deps.now ?? (() => new Date());
+
   const repo = createExchangeRatesRepository(db);
 
-  // No new Monobank call before this instant, after a failure.
   let monobankRetryAt = 0;
 
-  // One provider call at a time per key: concurrent requests share the answer.
   const inFlight = new Map<string, Promise<unknown>>();
 
   function once<T>(key: string, run: () => Promise<T>): Promise<T> {
@@ -164,11 +148,6 @@ export function createRatesService(deps: RatesServiceDeps) {
     return promise;
   }
 
-  /**
-   * Makes sure the NBU rates of a day are stored. Returns false when the NBU
-   * publishes nothing for that day (nothing is stored then, so a later call
-   * asks again). Throws RateProviderError when the NBU cannot be reached.
-   */
   async function ensureDay(date: string): Promise<boolean> {
     if ((await repo.findByDate(date)).length > 0) return true;
 
@@ -197,7 +176,6 @@ export function createRatesService(deps: RatesServiceDeps) {
     });
   }
 
-  /** Stored NBU rates of one day, fetching and storing the day when it is not stored yet. */
   async function getHistorical(
     date: string,
     currencies: readonly string[],
@@ -221,15 +199,10 @@ export function createRatesService(deps: RatesServiceDeps) {
     return storedResults(date, wanted, await repo.findByDate(date, wanted), failed);
   }
 
-  /**
-   * Current UAH-per-unit rates. Monobank (cached 15 minutes) first, then the
-   * NBU's rates of today, then the last known cached rate marked stale. Which
-   * provider answered, and when, is part of every rate. Nothing is invented:
-   * a currency nobody has a rate for is reported as unavailable.
-   */
   async function getLive(currencies: readonly string[]) {
     const wanted = [...new Set(currencies)].filter((code) => code !== PIVOT_CURRENCY);
     const found = new Map<string, LiveRate>();
+
     let providerFailed = false;
 
     const missing = () => wanted.filter((code) => !found.has(code));
@@ -243,6 +216,7 @@ export function createRatesService(deps: RatesServiceDeps) {
     } else if (missing().length > 0) {
       try {
         const rates = await once("monobank", () => current.fetchCurrentRates());
+
         const fetchedAt = now().toISOString();
 
         monobankRetryAt = 0;
@@ -267,7 +241,6 @@ export function createRatesService(deps: RatesServiceDeps) {
       }
     }
 
-    // Monobank could not be asked: its own last rate, if recent, before another provider's.
     if (providerFailed && missing().length > 0) {
       for (const [code, rate] of await cache.getLastKnown(missing())) {
         const age = now().getTime() - Date.parse(rate.fetchedAt);
@@ -285,7 +258,9 @@ export function createRatesService(deps: RatesServiceDeps) {
     if (missing().length > 0) {
       try {
         const date = kyivDate(now());
+
         const rates = await once(`nbu-current:${date}`, () => historical.fetchRates(date));
+
         const fetchedAt = now().toISOString();
 
         const live: LiveRate[] = rates.map((rate) => ({
@@ -307,7 +282,6 @@ export function createRatesService(deps: RatesServiceDeps) {
       }
     }
 
-    // Both sources failed or lack the currency: the last known value, flagged stale.
     if (missing().length > 0 && providerFailed) {
       for (const [code, rate] of await cache.getLastKnown(missing())) {
         found.set(code, { ...rate, stale: true });
@@ -327,15 +301,8 @@ export function createRatesService(deps: RatesServiceDeps) {
     getHistorical,
     getLive,
 
-    /** Live rates of every currency the live source quotes. */
     getAllLive: () => getLive(LIVE_CURRENCIES),
 
-    /**
-     * Converts settlement amounts to `target` at the NBU rates of each
-     * transaction's own Kyiv day, both legs from the same day. A transaction
-     * whose day or currency has no rate gets the "rate_unavailable" marker;
-     * no other day's rate is ever used instead.
-     */
     async convertAtTransactionDates(
       items: { id: string; occurredAt: Date; amount: string; currency: string }[],
       target: string,
@@ -343,7 +310,6 @@ export function createRatesService(deps: RatesServiceDeps) {
       const output = new Map<string, HistoricalConversion>();
       const byDate = new Map<string, typeof items>();
 
-      // Both loops over the items pause now and then, so a long range does not hold up other requests.
       const pace = createPacer();
 
       await forEachPaced(
@@ -370,7 +336,6 @@ export function createRatesService(deps: RatesServiceDeps) {
         pace,
       );
 
-      // What is already stored is read for all the days in one query.
       const stored = await repo.findByDates(
         [...byDate.keys()],
         needingRates([target, ...items.map((item) => item.currency)]),
@@ -389,7 +354,6 @@ export function createRatesService(deps: RatesServiceDeps) {
         const wanted = needingRates([target, ...group.map((item) => item.currency)]);
         const rows = (storedByDate.get(date) ?? []).filter((row) => wanted.includes(row.currency));
 
-        // Only a day with none of these rates stored goes the one-day way, which may fetch it.
         const rates =
           rows.length > 0
             ? storedResults(date, wanted, rows, false)
@@ -441,12 +405,12 @@ export function createRatesService(deps: RatesServiceDeps) {
       return output;
     },
 
-    /** Converts amounts at current rates: for "worth now" views such as wallet balances. */
     async convertAtCurrentRates(
       items: { id: string; amount: string; currency: string }[],
       target: string,
     ): Promise<Map<string, LiveConversion>> {
       const live = await getLive([target, ...items.map((item) => item.currency)]);
+
       const rates = new Map(live.rates.map((rate) => [rate.currency, rate]));
       const reasons = new Map(live.unavailable.map((entry) => [entry.currency, entry.reason]));
       const output = new Map<string, LiveConversion>();
@@ -509,7 +473,6 @@ export function createRatesService(deps: RatesServiceDeps) {
 
 export type RatesService = ReturnType<typeof createRatesService>;
 
-/** "41.250000000000" to "41.25", "1.000000000000" to "1". */
 function stripZeros(value: string): string {
   return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
 }

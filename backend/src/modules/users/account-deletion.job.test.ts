@@ -1,11 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { users, wallets } from "../../infrastructure/database/schema/index.js";
 import { createTestDatabase, truncateAll } from "../../test/test-app.js";
+
 import { ACCOUNT_DELETION_GRACE_DAYS, accountPurgeJob } from "./account-deletion.job.js";
 
 const NOW = new Date("2026-12-31T12:00:00Z");
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 let db: Database;

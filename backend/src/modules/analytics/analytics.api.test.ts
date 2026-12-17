@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { exchangeRates, transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
@@ -93,6 +94,7 @@ async function wallet(client: TestClient, currency: string, name = `${currency} 
 
 async function systemCategory(client: TestClient, kind: "expense" | "income", index = 0) {
   const res = await client.get("/categories");
+
   const list = res.json<{ categories: { id: string; kind: string; is_system: boolean }[] }>();
 
   const found = list.categories.filter((category) => category.is_system && category.kind === kind);
@@ -162,7 +164,6 @@ describe("GET /analytics/summary", () => {
       timezone: "Europe/Kyiv",
       display_currency: "UAH",
       exclude_transfers: false,
-      // 100 + 10 USD * 40 + 5 USD * 41
       total_expenses: "705.00",
       total_income: "1000.00",
       net: "295.00",
@@ -190,7 +191,6 @@ describe("GET /analytics/summary", () => {
 
     const result = await summary(alice, "from=2026-12-01&to=2026-12-02&display_currency=USD");
 
-    // 410 UAH / 41 = 10.00 USD, plus 3 USD
     expect(result).toMatchObject({ display_currency: "USD", total_expenses: "13.00" });
   });
 
@@ -212,7 +212,6 @@ describe("GET /analytics/summary", () => {
     const usd = await wallet(alice, "USD");
 
     await add(alice, uah, "-100", "2026-12-01T10:00:00Z");
-    // The NBU publishes nothing for this day.
     await add(alice, usd, "-10", "2026-11-20T10:00:00Z");
 
     const result = await summary(alice, "from=2026-11-01&to=2026-12-31");
@@ -285,7 +284,6 @@ describe("GET /analytics/summary", () => {
   it("puts a transaction on the day of the user's time zone", async () => {
     const uah = await wallet(alice, "UAH");
 
-    // 00:30 on 2 December in Kyiv, still 1 December in UTC.
     await add(alice, uah, "-70", "2026-12-01T22:30:00Z");
 
     expect((await summary(alice, "from=2026-12-02&to=2026-12-02")).total_expenses).toBe("70.00");
@@ -306,7 +304,6 @@ describe("GET /analytics/summary", () => {
   it("includes the whole last day and excludes the day after", async () => {
     const uah = await wallet(alice, "UAH");
 
-    // Kyiv is UTC+2 in December: the day 2026-12-01 runs from 2026-11-30T22:00Z to 2026-12-01T22:00Z.
     await add(alice, uah, "-1", "2026-11-30T21:59:59Z");
     await add(alice, uah, "-2", "2026-11-30T22:00:00Z");
     await add(alice, uah, "-4", "2026-12-01T21:59:59Z");
@@ -322,7 +319,6 @@ describe("GET /analytics/summary", () => {
     await add(alice, mine, "-10", "2026-12-01T10:00:00Z");
     await add(bob, theirs, "-999", "2026-12-01T10:00:00Z");
 
-    // A hidden (soft-deleted) bank transaction is not counted.
     await db.insert(transactions).values({
       userId: alice.userId,
       walletId: mine,
@@ -379,7 +375,6 @@ describe("linked refunds", () => {
 
     const refund = await add(alice, uah, "30", "2026-12-02T10:00:00Z");
 
-    // Before the link the refund is plain income.
     expect(await summary(alice, "from=2026-12-01&to=2026-12-31")).toMatchObject({
       total_expenses: "150.00",
       total_income: "30.00",
@@ -450,7 +445,6 @@ describe("GET /analytics/trends", () => {
     const uah = await wallet(alice, "UAH");
 
     await add(alice, uah, "-10", "2026-10-15T10:00:00Z");
-    // 00:30 on 1 December in Kyiv, still November in UTC.
     await add(alice, uah, "-20", "2026-11-30T22:30:00Z");
     await add(alice, uah, "300", "2026-12-02T10:00:00Z");
 
@@ -519,9 +513,11 @@ describe("GET /analytics/trends", () => {
     expect(
       (await alice.get("/analytics/trends?from=2025-11-30&to=2026-12-01&interval=day")).statusCode,
     ).toBe(400);
+
     expect(
       (await alice.get("/analytics/trends?from=2025-12-01&to=2026-12-01&interval=day")).statusCode,
     ).toBe(200);
+
     expect(
       (await alice.get("/analytics/trends?from=2025-01-01&to=2026-12-01&interval=month"))
         .statusCode,

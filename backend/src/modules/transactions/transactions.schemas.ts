@@ -1,4 +1,5 @@
 import { mccInfo } from "../categorization/mcc-reference.js";
+
 import { looksLikeTransfer } from "./transfer-hint.js";
 
 function toMccInfo(code: string | null) {
@@ -14,7 +15,9 @@ function toMccInfo(code: string | null) {
       }
     : null;
 }
+
 import { z } from "zod";
+
 import {
   CATEGORY_SOURCES,
   TRANSACTION_SOURCES,
@@ -29,7 +32,6 @@ import { currencyCodeSchema } from "../../shared/validation/currency.js";
 import { textSchema } from "../../shared/validation/text.js";
 import { displayCurrencySchema, historicalConversionSchema } from "../currencies/rates.schemas.js";
 
-/** ISO 8601 with "Z" or an offset; stored in UTC. */
 const instantSchema = z.iso
   .datetime({ offset: true })
   .refine((value) => {
@@ -189,7 +191,6 @@ export function toSplitPartResponse(part: TransactionSplitRow, currency: string)
 export function toTransactionResponse(
   row: TransactionRow,
   splits: readonly TransactionSplitRow[] = [],
-  /** Whether the row belongs to a savings jar wallet: every unlinked movement of one is a transfer hint. */
   inJar = false,
 ): TransactionResponse {
   return {

@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { fakeBackend } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -97,6 +99,7 @@ describe("categories screen (desktop)", () => {
 
     expect(rules).toBeInTheDocument();
     expect(screen.getByText("atb")).toBeInTheDocument();
+
     expect(
       screen.getByText("Deleting a rule does not change categories that are already assigned."),
     ).toBeInTheDocument();
@@ -122,11 +125,13 @@ describe("categories screen (desktop)", () => {
     await user.click(add);
 
     expect(await screen.findByText("uber")).toBeInTheDocument();
+
     expect(
       JSON.parse(backend.lastRequest("POST", "/api/v1/merchant-rules")?.body ?? "{}"),
     ).toMatchObject({
       merchant: "Uber trip",
     });
+
     expect(screen.getByLabelText("Merchant name")).toHaveValue("");
   });
 
@@ -141,6 +146,7 @@ describe("categories screen (desktop)", () => {
         "No rules yet. The category is decided by the MCC code or the model.",
       ),
     ).toBeInTheDocument();
+
     expect(screen.queryByText("silpo")).not.toBeInTheDocument();
   });
 
@@ -177,7 +183,6 @@ describe("categories screen (desktop)", () => {
 
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Pets" })).toBeNull());
 
-    // A built-in category has neither.
     await user.click(screen.getByRole("button", { name: /Groceries/ }));
 
     expect(screen.queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
@@ -189,6 +194,7 @@ describe("categories screen (desktop)", () => {
     expect(
       await screen.findByRole("heading", { name: "How a category is chosen" }),
     ).toBeInTheDocument();
+
     expect(screen.getByText("Always use “Groceries” for “Silpo”?")).toBeInTheDocument();
   });
 

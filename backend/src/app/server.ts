@@ -1,20 +1,19 @@
 import { createDatabase } from "../infrastructure/database/client.js";
-import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
 import { bullmqConnection, QUEUES } from "../infrastructure/jobs/jobs.js";
 import { createQueue } from "../infrastructure/jobs/runtime.js";
-import { CATEGORIZE_JOB } from "../modules/categorization/job.js";
-import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
+import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { MONOBANK_SYNC_JOB } from "../modules/bank-integrations/monobank/jobs.js";
+import { CATEGORIZE_JOB } from "../modules/categorization/job.js";
+import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
+
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createLogger } from "./logger.js";
 
 try {
   process.loadEnvFile();
-} catch {
-  // No .env file; rely on the process environment.
-}
+} catch {}
 
 const config = loadConfig();
 const logger = createLogger({ name: "api", level: config.logLevel });
@@ -27,7 +26,6 @@ const redis = config.redisUrl
 
 if (!redis) logger.warn("REDIS_URL is not set: auth rate limits are kept in process memory");
 
-// The API only queues uploaded statements; the worker process parses them.
 const importQueue = config.redisUrl
   ? createQueue(QUEUES.imports, { connection: bullmqConnection(config.redisUrl) })
   : undefined;
@@ -63,7 +61,6 @@ const app = await buildApp(
       : undefined,
     enqueueImport: importQueue
       ? async (importId) => {
-          // The import id as job id: the same import is never queued twice.
           await importQueue.add(PROCESS_IMPORT_JOB, { importId }, { jobId: importId });
         }
       : undefined,
@@ -91,7 +88,6 @@ let shuttingDown = false;
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    // A second signal while closing forces the exit.
     if (shuttingDown) process.exit(1);
 
     shuttingDown = true;

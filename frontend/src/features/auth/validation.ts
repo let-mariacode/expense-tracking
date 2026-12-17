@@ -1,10 +1,7 @@
 import { z } from "zod";
+
 import type { TranslationKey } from "@/i18n/index.ts";
 
-/**
- * Same rules as the backend (docs/auth.md), checked before sending. Messages
- * are translation keys, translated where they are shown.
- */
 const message = (key: TranslationKey) => key;
 
 export const emailSchema = z
@@ -32,7 +29,6 @@ export const registerFormSchema = z.object({
   base_currency: z.string().regex(/^[A-Z]{3}$/, message("validation.currencyRequired")),
 });
 
-/** First message key per top-level field. */
 export function issuesByField(error: z.ZodError): Record<string, TranslationKey> {
   const result: Record<string, TranslationKey> = {};
 

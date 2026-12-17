@@ -2,12 +2,13 @@ import { eq, sql } from "drizzle-orm";
 import { integer, numeric, pgTable } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { TEST_DATABASE_URL } from "../../test/integration/env.js";
+
 import { createDatabase, type DatabaseConnection } from "./client.js";
 
 type Rows = { rows: Record<string, unknown>[] };
 
-/** Created and dropped by this test only; not part of the schema. */
 const numericProbe = pgTable("numeric_probe", {
   id: integer("id").primaryKey(),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
@@ -51,7 +52,6 @@ describe("NUMERIC on the real PostgreSQL (node-postgres)", () => {
   });
 
   it("returns raw NUMERIC as a string and raw NUMERIC[] as text through db.execute", async () => {
-    // Drizzle passes NUMERIC[] through as the array literal; it is never a float.
     const result = (await connection.db.execute(sql`
       SELECT
         0.10::numeric(14, 2) AS amount,
@@ -67,7 +67,6 @@ describe("NUMERIC on the real PostgreSQL (node-postgres)", () => {
   });
 
   it("returns NUMERIC[] as strings from a plain pg pool too", async () => {
-    // Without the registered parser, pg would return [12345678901234567000].
     const pool = new Pool({ connectionString: TEST_DATABASE_URL });
 
     try {

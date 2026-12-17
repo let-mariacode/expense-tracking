@@ -1,15 +1,8 @@
-/**
- * In-memory stand-in for the backend's endpoints,
- * used through the API client's injectable fetch. Mirrors the shapes in
- * docs/auth.md. The refresh "cookie" is modelled as a flag because the
- * browser, not the client code, handles it.
- */
 export interface RecordedRequest {
   method: string;
   path: string;
   headers: Record<string, string>;
   body: string | undefined;
-  /** The fields of a multipart upload; the file is listed by name. */
   form?: Record<string, string>;
   credentials: RequestCredentials | undefined;
 }
@@ -66,7 +59,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 export function fakeBackend() {
   const requests: RecordedRequest[] = [];
+
   const validTokens = new Set<string>();
+
   let issued = 0;
   let user = { ...testUser };
   let registered = false;
@@ -74,7 +69,6 @@ export function fakeBackend() {
   let categories: Row[] = [...testCategories];
   let nextId = 0;
 
-  /** The wallet, category and transaction endpoints; authorization is already checked. */
   function money(method: string, url: URL, payload: Record<string, unknown>): Response {
     const [, , , collection, id] = url.pathname.split("/");
 
@@ -184,7 +178,6 @@ export function fakeBackend() {
         });
       }
 
-      // Each poll moves a pending import one step on: processing, then the configured outcome.
       const polls = (state.importPolls.get(item.id) ?? 0) + 1;
 
       state.importPolls.set(item.id, polls);
@@ -341,6 +334,7 @@ export function fakeBackend() {
 
       if (method === "PUT") {
         const otherId = payload.transfer_transaction_id as string;
+
         const other = state.transactions.find((t) => t.id === otherId);
 
         if (!other) return error(404, "transaction_not_found", "Transaction not found");
@@ -369,6 +363,7 @@ export function fakeBackend() {
     if (collection === "transactions") {
       if (method === "GET") {
         const start = Number(url.searchParams.get("cursor") ?? "0");
+
         const end = start + state.pageSize;
 
         state.transactionQueries.push(url.searchParams);
@@ -447,7 +442,6 @@ export function fakeBackend() {
     wallets: [] as Row[],
     merchantRules: [] as Record<string, unknown>[],
     monobankWebhook: false,
-    /** Replaces the one account of a connected Monobank (tests). */
     monobankAccounts: null as Record<string, unknown>[] | null,
     monobankAvailable: true,
     monobankConnected: false,
@@ -455,7 +449,6 @@ export function fakeBackend() {
     imports: [] as Row[],
     importRows: {} as Record<string, Record<string, unknown>[]>,
     importRowsPageSize: 100,
-    /** What a pending import becomes after it has been polled twice. */
     importOutcome: {
       status: "completed",
       total_rows: 3,
@@ -470,22 +463,17 @@ export function fakeBackend() {
     lastForm: {} as Record<string, string>,
     transactions: [] as Row[],
     pageSize: 50,
-    /** Answers of GET /analytics/summary and /trends; the display currency is echoed from the query. */
     analyticsSummary: null as Record<string, unknown> | null,
     analyticsTrends: null as Record<string, unknown> | null,
     analyticsQueries: [] as URLSearchParams[],
     transactionQueries: [] as URLSearchParams[],
-    /** Builds the `converted` field of a transaction when display_currency is asked for. */
     convertTransaction: null as ((row: Row, currency: string) => unknown) | null,
-    /** The same for a wallet's `converted_balance`. */
     convertWallet: null as ((row: Row, currency: string) => unknown) | null,
     hasRefreshCookie: false,
-    /** An address another account uses: changing the e-mail to it answers 409. */
     takenEmail: "taken@example.com",
     accountDeleted: false,
     down: false,
     malformedMe: false,
-    /** Holds PATCH /users/me until released, to observe the pending state. */
     holdUpdates: null as Promise<void> | null,
 
     get validToken(): string {
@@ -508,12 +496,14 @@ export function fakeBackend() {
 
     fetch: async (input: string, init: RequestInit = {}): Promise<Response> => {
       const method = init.method ?? "GET";
+
       const headers = Object.fromEntries(
         Object.entries((init.headers ?? {}) as Record<string, string>).map(([k, v]) => [
           k.toLowerCase(),
           v,
         ]),
       );
+
       const body = typeof init.body === "string" ? init.body : undefined;
 
       let form: Record<string, string> | undefined;
@@ -576,6 +566,7 @@ export function fakeBackend() {
           }
 
           registered = true;
+
           user = {
             ...testUser,
             email: payload.email,
@@ -683,7 +674,6 @@ export function fakeBackend() {
             return error(403, "invalid_password", "The current password is not correct");
           }
 
-          // Every older access token dies with the other sessions; this device gets a new one.
           validTokens.clear();
 
           return json(200, { tokens: issueTokens() });

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient } from "./client.ts";
+
 import { fakeBackend, testUser } from "../test/fake-backend.ts";
+
+import { ApiError, createApiClient } from "./client.ts";
 
 describe("api client", () => {
   let backend: ReturnType<typeof fakeBackend>;
@@ -194,6 +196,7 @@ describe("api client", () => {
   describe("account", () => {
     it("changes the password and keeps the new access token, so the session goes on", async () => {
       const api = await signedIn();
+
       const before = backend.validToken;
 
       await api.changePassword({
@@ -235,6 +238,7 @@ describe("api client", () => {
       expect(backend.lastRequest("DELETE", "/api/v1/users/me")?.body).toBe(
         JSON.stringify({ current_password: "correct horse" }),
       );
+
       expect(api.isAuthenticated()).toBe(false);
     });
 
@@ -242,10 +246,12 @@ describe("api client", () => {
       const api = await signedIn();
 
       expect(await api.exportData()).toMatchObject({ format_version: 1 });
+
       expect(
         (await api.changeEmail({ email: "x@example.com", current_password: "correct horse" }))
           .email,
       ).toBe("x@example.com");
+
       expect((await api.updateMe({ name: "Nick" })).name).toBe("Nick");
     });
   });

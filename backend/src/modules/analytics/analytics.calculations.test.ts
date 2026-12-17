@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { periodsBetween, summarize, trend, type ConvertedItem } from "./analytics.calculations.js";
 
 const item = (amount: string, categoryId: string | null = null, localDay = "2026-12-01") =>
@@ -34,9 +35,11 @@ describe("summarize", () => {
 
     expect(result.totalExpenses).toBe("100.00");
     expect(result.totalIncome).toBe("30.00");
+
     expect(result.expenseCategories).toEqual([
       { categoryId: "food", total: "100.00", percentage: "100.00", count: 1 },
     ]);
+
     expect(result.incomeCategories).toEqual([
       { categoryId: "food", total: "30.00", percentage: "100.00", count: 1 },
     ]);
@@ -44,6 +47,7 @@ describe("summarize", () => {
 
   it("lets a refund linked to its purchase reduce the expenses of the purchase's category", () => {
     const refund = { ...item("30", "food"), refund: true };
+
     const result = summarize([item("-100", "food"), item("-50", "taxi"), refund], "UAH");
 
     expect(result.totalExpenses).toBe("120.00");
@@ -51,10 +55,12 @@ describe("summarize", () => {
     expect(result.net).toBe("-120.00");
     expect(result.expenseCount).toBe(2);
     expect(result.incomeCount).toBe(0);
+
     expect(result.expenseCategories).toEqual([
       { categoryId: "food", total: "70.00", percentage: "58.33", count: 1 },
       { categoryId: "taxi", total: "50.00", percentage: "41.67", count: 1 },
     ]);
+
     expect(result.incomeCategories).toEqual([]);
   });
 
@@ -95,7 +101,6 @@ describe("summarize", () => {
   });
 
   it("rounds percentages half to even, to 2 places", () => {
-    // 1 of 8 is 12.5 %, 1 of 16 is 6.25 %, 1 of 3 is 33.33 %.
     expect(
       summarize([item("-1", "x"), item("-7", "y")], "UAH").expenseCategories.map(
         (e) => e.percentage,
@@ -114,8 +119,6 @@ describe("summarize", () => {
       ),
     ).toEqual(["66.67", "33.33"]);
 
-    // 1 of 20000 is exactly 0.005 %: a tie, which half-even rounds down to the even 0.00.
-    // 19999 of 20000 is 99.995 %: a tie that rounds up to the even 100.00.
     expect(
       summarize([item("-19999", "y"), item("-1", "x")], "UAH").expenseCategories.map(
         (entry) => entry.percentage,

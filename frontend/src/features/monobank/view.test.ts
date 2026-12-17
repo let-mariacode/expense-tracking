@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { MonobankStatus } from "@/api/schemas.ts";
+
 import { formatAgo, lastSyncedAt, loadingAccounts, secondsLeft } from "./view.ts";
 
 type Account = MonobankStatus["accounts"][number];

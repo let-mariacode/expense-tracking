@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { createTestApp, createTestDatabase } from "../test/test-app.js";
 
 describe("app", () => {
@@ -29,6 +30,7 @@ describe("app", () => {
     const res = await app.inject({ method: "GET", url: "/health/ready" });
 
     expect(res.statusCode).toBe(200);
+
     expect(res.json()).toEqual({
       status: "ok",
       checks: { database: "ok", migrations: "ok", redis: "not_configured" },
@@ -62,6 +64,7 @@ describe("app", () => {
     expect(res.statusCode).toBe(200);
 
     const doc = res.json<{ paths: Record<string, unknown> }>();
+
     expect(Object.keys(doc.paths)).toEqual(
       expect.arrayContaining([
         "/api/v1/auth/register",
@@ -85,6 +88,7 @@ describe("app readiness with a database that is down", () => {
     const res = await app.inject({ method: "GET", url: "/health/ready" });
 
     expect(res.statusCode).toBe(503);
+
     expect(res.json()).toEqual({
       status: "unavailable",
       checks: { database: "unavailable", migrations: "unknown", redis: "not_configured" },

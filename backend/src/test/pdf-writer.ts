@@ -1,8 +1,3 @@
-/**
- * Builds a small text-only PDF for the import tests: every given line is a
- * list of cells placed at an x position (PDF units) on that line. Standard
- * Helvetica, no embedded fonts, so no font data is needed to read it back.
- */
 export interface TestPdfCell {
   text: string;
   x: number;
@@ -12,7 +7,6 @@ export type TestPdfLine = TestPdfCell[];
 
 const escapePdfText = (text: string) => text.replace(/[\\()]/g, (char) => `\\${char}`);
 
-/** Pages of lines, top to bottom; a line is a list of cells. */
 export function buildPdf(pages: TestPdfLine[][]): Buffer {
   const objects: string[] = [];
 
@@ -51,6 +45,7 @@ export function buildPdf(pages: TestPdfLine[][]): Buffer {
     `<< /Type /Pages /Count ${kids.length} /Kids [${kids.map((id) => `${id} 0 R`).join(" ")}] >>`;
 
   let out = "%PDF-1.4\n";
+
   const offsets: number[] = [];
 
   objects.forEach((body, index) => {

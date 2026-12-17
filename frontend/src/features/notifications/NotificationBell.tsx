@@ -1,9 +1,12 @@
+import { useState } from "react";
+
 import { Link } from "@tanstack/react-router";
 import { Popover } from "radix-ui";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { BellIcon } from "@/app/layouts/nav-icons.tsx";
 import { cn } from "@/lib/utils.ts";
+
 import { NotificationList } from "./NotificationList.tsx";
 import { useNotifications } from "./notifications.tsx";
 
@@ -13,7 +16,6 @@ const FOCUS =
 const BUTTON =
   "relative flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground";
 
-/** The dot on the bell while something is unread. */
 function Dot() {
   return (
     <span
@@ -32,7 +34,6 @@ function useLabel() {
     : t("shell.notifications");
 }
 
-/** Desktop and tablet: the bell opens a panel under it. */
 export function NotificationBell() {
   const { t } = useTranslation();
   const { items, unread, markAllRead } = useNotifications();
@@ -87,7 +88,6 @@ export function NotificationBell() {
   );
 }
 
-/** Mobile: the bell goes to the notifications screen. */
 export function NotificationBellLink() {
   const { unread } = useNotifications();
   const label = useLabel();

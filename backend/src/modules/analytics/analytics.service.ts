@@ -4,6 +4,7 @@ import { unauthorized } from "../../shared/errors/app-error.js";
 import type { RatesService } from "../currencies/rates.service.js";
 import type { UnavailableReason } from "../currencies/rates.types.js";
 import { createUsersRepository } from "../users/users.repository.js";
+
 import {
   createSummary,
   createTrend,
@@ -18,11 +19,9 @@ export interface AnalyticsParams {
   from: string;
   to: string;
   excludeTransfers: boolean;
-  /** Defaults to the user's base currency. */
   displayCurrency?: string | undefined;
 }
 
-/** Transactions that could not be converted: they are left out of every total. */
 export interface Unconverted {
   count: number;
   byCurrency: { currency: string; count: number; reason: UnavailableReason }[];
@@ -37,15 +36,10 @@ interface Report {
 
 export function createAnalyticsService(deps: { db: Database; ratesService: RatesService }) {
   const { db, ratesService } = deps;
+
   const users = createUsersRepository(db);
   const repo = createAnalyticsRepository(db);
 
-  /**
-   * Reads the user's transactions of the range and converts every one at the
-   * NBU rate of its own day (Q11) before anything is added up. A transaction
-   * with no rate for its day is counted in `unconverted` and left out: no other
-   * day's rate is substituted. Days are the user's own time zone (Q13).
-   */
   async function load(userId: string, params: AnalyticsParams): Promise<Report> {
     const user = await users.findById(userId);
 
@@ -71,9 +65,9 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
     );
 
     const items: ConvertedItem[] = [];
+
     const missing = new Map<string, { count: number; reason: UnavailableReason }>();
 
-    // A long range is many thousands of rows: other requests get a turn in between.
     await forEachPaced(rows, (row) => {
       const converted = conversions.get(row.id);
 
@@ -119,6 +113,7 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
       SummaryResult & { timezone: string; displayCurrency: string; unconverted: Unconverted }
     > {
       const report = await load(userId, params);
+
       const summary = createSummary(report.displayCurrency);
 
       await forEachPaced(report.items, summary.add);

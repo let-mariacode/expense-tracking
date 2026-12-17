@@ -1,9 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { refreshTokens, users } from "../../infrastructure/database/schema/index.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
+
 import { hashRefreshToken } from "./refresh-token.js";
 
 interface Tokens {
@@ -28,6 +30,7 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   const database = await createTestDatabase();
+
   db = database.db;
   closeDb = database.close;
   app = await createTestApp(db);
@@ -68,13 +71,13 @@ function logout(token?: string) {
   });
 }
 
-/** Refreshes successfully and returns the rotated refresh token from the cookie. */
 async function rotate(token: string): Promise<{ refreshToken: string; tokens: Tokens }> {
   const res = await refresh(token);
 
   expect(res.statusCode).toBe(200);
 
   const refreshToken = refreshCookie(res)?.value;
+
   if (!refreshToken) throw new Error("No refresh cookie set");
 
   return { refreshToken, tokens: res.json<{ tokens: Tokens }>().tokens };
@@ -96,6 +99,7 @@ async function registered(
   expect(res.statusCode).toBe(201);
 
   const refreshToken = refreshCookie(res)?.value;
+
   if (!refreshToken) throw new Error("No refresh cookie set");
 
   return { ...res.json<AuthBody>(), refreshToken };
@@ -104,9 +108,11 @@ async function registered(
 describe("POST /api/v1/auth/register", () => {
   it("creates a user with UAH as the default base currency and returns tokens", async () => {
     const res = await register({ email: "  New.User@Example.COM ", password: PASSWORD });
+
     expect(res.statusCode).toBe(201);
 
     const body = res.json<AuthBody>();
+
     expect(body.user).toMatchObject({ email: "new.user@example.com", base_currency: "UAH" });
     expect(body.tokens.token_type).toBe("Bearer");
     expect(body.tokens.expires_in).toBe(900);
@@ -125,9 +131,11 @@ describe("POST /api/v1/auth/register", () => {
 
   it("sets the refresh token as an HttpOnly, Secure, SameSite=Strict cookie scoped to auth", async () => {
     const res = await register({ email: "c@example.com", password: PASSWORD });
+
     const cookie = refreshCookie(res);
 
     expect(cookie?.value).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
     expect(cookie).toMatchObject({
       httpOnly: true,
       secure: true,
@@ -139,7 +147,6 @@ describe("POST /api/v1/auth/register", () => {
       res.json<AuthBody>().tokens.refresh_token_expires_at,
     );
 
-    // The token must not leak into the JSON body.
     expect(res.body).not.toContain(cookie?.value ?? "missing");
   });
 
@@ -202,9 +209,11 @@ describe("POST /api/v1/auth/register", () => {
     );
 
     const codes = results.map((r) => r.statusCode).toSorted();
+
     expect(codes).toEqual([201, 409, 409, 409, 409]);
 
     const rows = await db.select().from(users);
+
     expect(rows).toHaveLength(1);
   });
 });
@@ -218,6 +227,7 @@ describe("POST /api/v1/auth/login", () => {
     expect(res.statusCode).toBe(200);
 
     const body = res.json<AuthBody>();
+
     expect(body.user.id).toBe(user.id);
 
     expect((await me(body.tokens.access_token)).statusCode).toBe(200);
@@ -249,12 +259,10 @@ describe("GET/PATCH /api/v1/users/me", () => {
 
   it.each([
     ["garbage", "not-a-jwt"],
-    // Signed with a different secret.
     [
       "foreign signature",
       "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
     ],
-    // alg "none" must never be accepted.
     ["unsigned", "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxMjMifQ."],
   ])("rejects a %s token", async (_name, token) => {
     expect((await me(token)).statusCode).toBe(401);
@@ -282,6 +290,7 @@ describe("GET/PATCH /api/v1/users/me", () => {
 
   it("returns the profile of the token owner only", async () => {
     const alice = await registered("alice@example.com");
+
     await registered("bob@example.com");
 
     const res = await me(alice.tokens.access_token);
@@ -368,21 +377,22 @@ describe("refresh token rotation (cookie)", () => {
     const next = await rotate(refreshToken);
 
     const replay = await refresh(refreshToken);
+
     expect(replay.statusCode).toBe(401);
     expect(replay.json()).toMatchObject({ error: { code: "invalid_refresh_token" } });
     expect(refreshCookie(replay)?.value).toBe("");
 
-    // The legitimately rotated token is now revoked as well.
     expect((await refresh(next.refreshToken)).statusCode).toBe(401);
   });
 
   it("does not affect other logins of the same user", async () => {
     const first = await registered();
     const secondLogin = await login({ email: "user@example.com", password: PASSWORD });
+
     const second = refreshCookie(secondLogin)?.value ?? "";
 
     await rotate(first.refreshToken);
-    await refresh(first.refreshToken); // replay: revokes the first family only
+    await refresh(first.refreshToken);
 
     expect((await refresh(second)).statusCode).toBe(200);
   });

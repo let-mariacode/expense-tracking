@@ -1,4 +1,5 @@
 import { ToggleGroup } from "radix-ui";
+
 import { cn } from "@/lib/utils.ts";
 
 export interface SegmentedOption<T extends string> {
@@ -6,14 +7,12 @@ export interface SegmentedOption<T extends string> {
   label: string;
 }
 
-/** Exactly one option is always active. */
 export function Segmented<T extends string>(props: {
   value: T;
   onValueChange(value: T): void;
   options: readonly SegmentedOption<T>[];
   "aria-label": string;
   className?: string;
-  /** Classes of each item, to override its size. */
   itemClassName?: string;
 }) {
   return (
@@ -22,7 +21,6 @@ export function Segmented<T extends string>(props: {
       value={props.value}
       aria-label={props["aria-label"]}
       onValueChange={(next) => {
-        // Radix reports "" when the active item is pressed again; keep the choice.
         if (next) props.onValueChange(next as T);
       }}
       className={cn("flex gap-1 rounded-12 border border-border bg-field p-1", props.className)}

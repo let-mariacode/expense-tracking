@@ -1,12 +1,7 @@
 import { char, index, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+
 import { users } from "./users.js";
 
-/**
- * Opaque refresh tokens. Only the SHA-256 hash of a token is stored.
- * Tokens issued from the same login share a family_id; rotating a token
- * revokes it and issues a new one in the same family. Presenting a revoked
- * token revokes the whole family (reuse detection).
- */
 export const refreshTokens = pgTable(
   "refresh_tokens",
   {

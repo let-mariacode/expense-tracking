@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankRawItems,
@@ -10,16 +11,12 @@ import {
 import { Decimal } from "../../../shared/money/decimal.js";
 import { dedupFingerprint } from "../../statement-import/fingerprint.js";
 import { ingestTransactions } from "../../statement-import/ingest.js";
+
 import { STATEMENT_PAGE_SIZE, type StatementItem } from "./client.js";
 import { toDetails, toTransaction } from "./mapping.js";
 
 type Mutation = Pick<MonobankAccountRow, "walletId" | "userId" | "connectedAt">;
 
-/**
- * Moves the wallet's initial balance by what a change did to movements from
- * before the connection: those are inside the balance the bank reported then,
- * so the ledger balance must not move when they change.
- */
 async function offsetInitialBalance(tx: Database, account: Mutation, delta: Decimal) {
   if (delta.isZero()) return;
 
@@ -32,12 +29,6 @@ async function offsetInitialBalance(tx: Database, account: Mutation, delta: Deci
     .where(and(eq(wallets.id, account.walletId), eq(wallets.userId, account.userId)));
 }
 
-/**
- * A hold the bank has since settled or changed. The stored row is updated in
- * place (the user's category, rules and edits stay), unless it has been split:
- * the parts were sized for the old amount, so only its status changes then.
- * Returns the ids of the items that were handled here and are not new.
- */
 async function settleKnownItems(
   tx: Database,
   account: MonobankAccountRow,
@@ -58,6 +49,7 @@ async function settleKnownItems(
     );
 
   const byId = new Map(known.map((row) => [row.providerTransactionId as string, row]));
+
   let offset = new Decimal(0);
 
   for (const item of items) {
@@ -70,6 +62,7 @@ async function settleKnownItems(
     if (!transaction) continue;
 
     const settled = !item.hold;
+
     const changed =
       !new Decimal(row.settlementAmount).eq(transaction.settlementAmount) ||
       row.currency !== transaction.currency ||
@@ -92,7 +85,6 @@ async function settleKnownItems(
             currency: transaction.currency,
             settlementAmount: transaction.settlementAmount,
             occurredAt: transaction.occurredAt,
-            // The stored rate belonged to the old currency or day.
             rateId: null,
           }
         : {};
@@ -117,13 +109,6 @@ async function settleKnownItems(
   return new Set(known.map((row) => row.providerTransactionId as string));
 }
 
-/**
- * Removes holds that the bank no longer lists: when a hold is settled the bank
- * may replace it with an item of another id, and the old one then disappears
- * from the statement. Only rows inside the part of the window that was really
- * received are judged, so a full page that cut the window short never deletes
- * anything it did not show.
- */
 export async function dropReplacedHolds(
   tx: Database,
   account: MonobankAccountRow,
@@ -132,6 +117,7 @@ export async function dropReplacedHolds(
 ): Promise<number> {
   const oldest =
     items.length >= STATEMENT_PAGE_SIZE ? Math.min(...items.map((i) => i.time)) : undefined;
+
   const from = oldest === undefined ? window.from : new Date((oldest + 1) * 1000);
 
   const gone = await tx
@@ -174,15 +160,6 @@ export async function dropReplacedHolds(
   return gone.length;
 }
 
-/**
- * Stores statement items of one account, from a sync or a webhook. Idempotent
- * through the bank's transaction id. Returns how many were new.
- *
- * A new movement from before the connection is already inside the balance the
- * bank reported then, so the wallet's initial balance is moved back by it: the
- * ledger balance keeps matching the bank while history is added. Pass a
- * database transaction so both happen together or not at all.
- */
 export async function ingestStatementItems(
   tx: Database,
   account: MonobankAccountRow,
@@ -190,6 +167,7 @@ export async function ingestStatementItems(
   items: StatementItem[],
 ): Promise<number> {
   const seen = await settleKnownItems(tx, account, walletCurrency, items);
+
   const unique = [...new Map(items.map((item) => [item.id, item])).values()];
 
   const rows = unique.flatMap((item) => {

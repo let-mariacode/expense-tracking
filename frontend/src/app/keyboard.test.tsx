@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -30,6 +32,7 @@ function renderApp(path: string) {
 describe("keyboard", () => {
   it("opens the notifications panel with Enter, keeps focus inside, and returns it on Escape", async () => {
     const user = renderApp("/wallets");
+
     const bell = await screen.findByRole("button", { name: "Notifications" });
 
     bell.focus();
@@ -47,6 +50,7 @@ describe("keyboard", () => {
 
   it("confirmation dialog: focus goes in, Tab stays inside, Escape closes and focus returns", async () => {
     const user = renderApp("/profile");
+
     const trigger = await screen.findByRole("button", { name: "Sign out everywhere" });
 
     trigger.focus();
@@ -70,6 +74,7 @@ describe("keyboard", () => {
 
   it("the form dialog traps focus and returns it to the button that opened it", async () => {
     const user = renderApp("/profile");
+
     const trigger = await screen.findByRole("button", { name: "Change password" });
 
     trigger.focus();

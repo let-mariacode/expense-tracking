@@ -1,11 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { createDatabase, type DatabaseConnection } from "../../infrastructure/database/client.js";
 import { transactions } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
 import { TEST_DATABASE_URL } from "../../test/integration/env.js";
 import { excelSerial, privatRow, privatXlsx } from "../../test/statement-fixtures.js";
 import { createTestApp, truncateAll } from "../../test/test-app.js";
+
 import { processImport } from "./imports.processor.js";
 
 const silent = { info() {}, warn() {}, error() {} };
@@ -18,11 +20,6 @@ interface Import {
   duplicates_skipped: number;
 }
 
-/**
- * PGlite has a single connection, so concurrent imports only run one after the
- * other there. These tests use a real connection pool, so the imports really
- * race on the unique indexes.
- */
 describe("concurrent statement imports (real PostgreSQL)", () => {
   let connection: DatabaseConnection;
   let app: FastifyInstance;
@@ -91,6 +88,7 @@ describe("concurrent statement imports (real PostgreSQL)", () => {
     expect(results.every((item) => item.status === "completed" && item.total_rows === 60)).toBe(
       true,
     );
+
     expect(results.reduce((sum, item) => sum + item.imported_count, 0)).toBe(60);
     expect(results.reduce((sum, item) => sum + item.duplicates_skipped, 0)).toBe(60 * 5);
 
@@ -100,6 +98,7 @@ describe("concurrent statement imports (real PostgreSQL)", () => {
   it("does not deadlock when overlapping statements list the same rows in opposite orders", async () => {
     const forward = Array.from({ length: 50 }, (_, i) => i);
     const backward = [...forward].reverse();
+
     const middle = [...forward.slice(25), ...forward.slice(0, 25)];
 
     const ids = await Promise.all([

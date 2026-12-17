@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   importRows,
@@ -19,12 +20,10 @@ export interface ImportCounts {
   errors: number;
 }
 
-/** The import record without the uploaded bytes, which only the job reads. */
 const { fileContent: _fileContent, mapping: _mapping, ...publicColumns } = getTableColumns(imports);
 
 const owned = (userId: string, id: string) => and(eq(imports.userId, userId), eq(imports.id, id));
 
-/** A row imported by one import that looks like a row already stored from another source. */
 export interface PossibleDuplicate {
   newId: string;
   newDescription: string;
@@ -35,20 +34,10 @@ export interface PossibleDuplicate {
   currency: string;
 }
 
-/** How many possible duplicates are listed; the count is always complete. */
 export const POSSIBLE_DUPLICATES_LISTED = 50;
 
 export function createImportsRepository(db: Database) {
   return {
-    /**
-     * Rows this import stored that match a live row of the same wallet from
-     * another batch (another import, a bank sync or a manual entry) in amount
-     * and currency, at the same time, within a minute, or on the same day when
-     * either of the two has no time of day (midnight in the user's time zone),
-     * but with another description. The same operation read from a PDF and
-     * from an XLSX looks like this. Nothing is skipped or removed for it: the
-     * deduplication key (v1) is unchanged, so this is only a warning.
-     */
     async findPossibleDuplicates(
       userId: string,
       importId: string,
@@ -130,7 +119,6 @@ export function createImportsRepository(db: Database) {
       return row;
     },
 
-    /** Newest first. */
     list(userId: string, limit: number) {
       return db
         .select(publicColumns)
@@ -140,7 +128,6 @@ export function createImportsRepository(db: Database) {
         .limit(limit);
     },
 
-    /** Rows of one import in file order, strictly after `afterRow`. */
     listRows(
       userId: string,
       importId: string,
@@ -184,10 +171,6 @@ export function createImportsRepository(db: Database) {
         .where(eq(imports.id, id));
     },
 
-    // The methods below are for the background job and the retention job: they
-    // work on an import by id, which came from a job the API created.
-
-    /** Takes the import for processing. Undefined when it is already finished or gone. */
     async claim(id: string) {
       const [row] = await db
         .update(imports)
@@ -198,7 +181,6 @@ export function createImportsRepository(db: Database) {
       return row;
     },
 
-    /** Records a file-level failure and drops the uploaded bytes. */
     async fail(id: string, error: { code: string; message: string }): Promise<void> {
       await db
         .update(imports)
@@ -212,7 +194,6 @@ export function createImportsRepository(db: Database) {
         .where(eq(imports.id, id));
     },
 
-    /** Stores the rows' outcomes. A row already stored (a retried batch) is left as it was. */
     async insertRows(rows: NewImportRowRecord[]): Promise<void> {
       if (rows.length === 0) return;
 
@@ -234,7 +215,6 @@ export function createImportsRepository(db: Database) {
       return row ?? { total: 0, imported: 0, duplicates: 0, skipped: 0, errors: 0 };
     },
 
-    /** Completes the import with its counts and drops the uploaded bytes. */
     async complete(id: string, counts: ImportCounts): Promise<void> {
       await db
         .update(imports)
@@ -251,7 +231,6 @@ export function createImportsRepository(db: Database) {
         .where(eq(imports.id, id));
     },
 
-    /** Retention of raw bank data: clears `raw` of rows older than the cutoff. */
     async clearRawBefore(cutoff: Date): Promise<number> {
       const rows = await db
         .update(importRows)
@@ -262,10 +241,6 @@ export function createImportsRepository(db: Database) {
       return rows.length;
     },
 
-    /**
-     * Imports whose job never finished: fails them and drops their bytes, so
-     * an uploaded file is never kept for more than `cutoff` allows.
-     */
     async expireUnfinished(cutoff: Date): Promise<number> {
       const rows = await db
         .update(imports)
@@ -284,7 +259,6 @@ export function createImportsRepository(db: Database) {
       return rows.length;
     },
 
-    /** Safety net: bytes of an import that is already finished. */
     async dropFinishedFiles(): Promise<number> {
       const rows = await db
         .update(imports)
@@ -297,7 +271,6 @@ export function createImportsRepository(db: Database) {
       return rows.length;
     },
 
-    /** The uploaded bytes, for the job only. */
     async readFile(id: string): Promise<Buffer | null> {
       const [row] = await db
         .select({ content: imports.fileContent })

@@ -1,5 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+
 import {
   summaryQuerySchema,
   summaryResponseSchema,

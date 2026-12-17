@@ -6,6 +6,7 @@ import {
   type RepeatOptions,
 } from "bullmq";
 import type { Logger } from "pino";
+
 import { toJobAlert, type AlertSink } from "./alerts.js";
 import {
   createJobProcessor,
@@ -18,7 +19,6 @@ import {
 
 export interface QueueSettings {
   connection: ConnectionOptions;
-  /** Redis key prefix. Defaults to BullMQ's "bull"; tests use their own. */
   prefix?: string;
 }
 
@@ -36,7 +36,6 @@ export function createWorker(
   settings: QueueSettings & {
     logger: Logger;
     concurrency?: number;
-    /** Told once when a job has failed for good; without it the error log line is the only signal. */
     alert?: AlertSink | undefined;
   },
 ): Worker {
@@ -57,7 +56,6 @@ export function createWorker(
 
     if (!settings.alert || !isFinalFailure(job, err)) return;
 
-    // Fire and forget: a slow or broken alert channel must not hold the worker.
     void settings.alert(
       toJobAlert({
         queue: name,
@@ -72,12 +70,10 @@ export function createWorker(
     );
   });
 
-  // A stalled job lost its worker lock (the process died or hung); BullMQ retries it.
   worker.on("stalled", (jobId) => {
     logger.warn({ queue: name, jobId }, "Job stalled");
   });
 
-  // Connection problems and other worker-level errors (not job failures).
   worker.on("error", (err) => {
     logger.error({ queue: name, err: { message: err.message } }, "Worker error");
   });
@@ -86,7 +82,6 @@ export function createWorker(
 }
 
 export interface RecurringJob {
-  /** Stable id: upserting with the same id replaces the schedule instead of adding one. */
   schedulerId: string;
   queue: QueueName;
   jobName: string;
@@ -94,7 +89,6 @@ export interface RecurringJob {
   repeat: Omit<RepeatOptions, "key">;
 }
 
-/** Creates or updates repeatable jobs. Safe to call on every worker start. */
 export async function upsertRecurringJobs(
   queues: ReadonlyMap<QueueName, Queue>,
   recurring: readonly RecurringJob[],

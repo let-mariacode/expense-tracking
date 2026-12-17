@@ -1,27 +1,18 @@
 import { useTranslation } from "react-i18next";
+
 import type { HistoricalConversion, LiveConversion } from "@/api/schemas.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
-/**
- * An amount converted to the display currency: "≈ $109.09" with the rate as a
- * tooltip, or a clear "rate unavailable" marker. A rate is never guessed: the
- * marker says why there is none. Nothing is shown when the original already is
- * in the display currency.
- *
- * `live` is for "worth now" values (wallet balances): the text then also says
- * when the rate was fetched, and warns when only the last known rate was left.
- */
 export function ConvertedAmount(props: {
   conversion: HistoricalConversion | LiveConversion;
   originalCurrency: string;
   live?: boolean;
-  /** Classes of the amount line, to change its size or colour. */
   className?: string;
-  /** Just "≈ amount": no sign and no age (the stale warning stays). For tight cards. */
   plain?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+
   const { conversion } = props;
 
   if (conversion.currency === props.originalCurrency) return null;

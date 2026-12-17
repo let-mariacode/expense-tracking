@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+
 import { users } from "./users.js";
 import { wallets } from "./wallets.js";
 
@@ -24,21 +25,14 @@ export const IMPORT_ROW_STATUSES = ["imported", "duplicate", "skipped", "error"]
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
 
-/** PostgreSQL bytea as a Buffer (PGlite hands back a Uint8Array). */
 const bytes = customType<{ data: Buffer; driverData: Uint8Array | Buffer }>({
   dataType: () => "bytea",
   toDriver: (value) => value,
   fromDriver: (value) => Buffer.from(value),
 });
 
-/** One cell of a bank statement as read from the file; money stays a string. */
 export type RawCell = string | number | boolean | null;
 
-/**
- * One uploaded statement. The file itself is kept only until it has been
- * parsed (file_content is set to NULL then, whatever the outcome), see
- * docs/phase-4-statement-import.md.
- */
 export const imports = pgTable(
   "imports",
   {
@@ -51,21 +45,16 @@ export const imports = pgTable(
       .references(() => wallets.id),
     format: text("format", { enum: IMPORT_FORMATS }).notNull(),
     fileKind: text("file_kind", { enum: IMPORT_FILE_KINDS }).notNull(),
-    /** Only for the owner's reference; never used to decide anything. */
     originalFilename: text("original_filename").notNull(),
     fileSize: integer("file_size").notNull(),
-    /** Column mapping of the generic format. */
     mapping: jsonb("mapping").$type<Record<string, unknown>>(),
-    /** Uploaded bytes, waiting for the background job. NULL once parsed. */
     fileContent: bytes("file_content"),
     status: text("status", { enum: IMPORT_STATUSES }).notNull().default("pending"),
-    /** File-level failure (unreadable file, wrong format). */
     errorCode: text("error_code"),
     errorMessage: text("error_message"),
     totalRows: integer("total_rows").notNull().default(0),
     importedCount: integer("imported_count").notNull().default(0),
     duplicatesSkipped: integer("duplicates_skipped").notNull().default(0),
-    /** Rows that are not transactions to import (pending or reverted payments, zero amounts). */
     skippedCount: integer("skipped_count").notNull().default(0),
     errorCount: integer("error_count").notNull().default(0),
     createdAt: instant("created_at").notNull().defaultNow(),
@@ -88,18 +77,12 @@ export const imports = pgTable(
   ],
 );
 
-/**
- * The outcome of every data row of an import, with the raw bank data of the
- * row. `raw` is cleared after 90 days (Q16); the status, the row number and
- * the error stay.
- */
 export const importRows = pgTable(
   "import_rows",
   {
     importId: uuid("import_id")
       .notNull()
       .references(() => imports.id, { onDelete: "cascade" }),
-    /** 1-based row number in the file, as a spreadsheet program shows it. */
     rowNumber: integer("row_number").notNull(),
     status: text("status", { enum: IMPORT_ROW_STATUSES }).notNull(),
     errorCode: text("error_code"),

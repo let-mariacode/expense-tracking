@@ -1,8 +1,10 @@
+import { useState } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { ChevronLeft, Plus, Tags } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { AnalyticsSummary } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout } from "@/app/layouts/use-layout.ts";
@@ -20,6 +22,7 @@ import { errorMessageKey } from "@/lib/api-errors.ts";
 import { todayIn } from "@/lib/dates.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { CategoryActions, CategoryAvatar, RulesList } from "./CategoryDetail.tsx";
 import { CategoryDialog } from "./CategoryDialog.tsx";
 import { categoriesQueryOptions, merchantRulesQueryOptions } from "./queries.ts";
@@ -74,8 +77,11 @@ function Categories({ timezone }: { timezone: string }) {
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
   const layout = useLayout();
+
   const mobile = layout === "mobile";
+
   const { currency } = useDisplayCurrency();
+
   const locale = i18n.language;
 
   const today = todayIn(timezone);
@@ -120,11 +126,13 @@ function Categories({ timezone }: { timezone: string }) {
   }
 
   const rows = categoryRows(categories.data, summary.data, rules.data ?? [], t);
+
   const selected = rows.find((row) => row.category.id === selectedId) ?? rows[0];
   const detail = mobile ? rows.find((row) => row.category.id === detailId) : undefined;
 
   const monthName = (() => {
     const key = `analytics.monthsNom.m${monthKey.slice(5, 7)}` as "analytics.monthsNom.m01";
+
     const name = t(key);
 
     return name.charAt(0).toUpperCase() + name.slice(1);
@@ -456,7 +464,6 @@ function Guide(props: {
   );
 }
 
-/** A static example of the question asked after a category change; the real one is in the transaction dialog. */
 function Example({ mobile }: { mobile: boolean }) {
   const { t } = useTranslation();
 
@@ -501,6 +508,7 @@ function MobileDetail(props: {
   onDeleted(): void;
 }) {
   const { t } = useTranslation();
+
   const { row } = props;
   const currency = props.summary?.display_currency ?? "UAH";
 

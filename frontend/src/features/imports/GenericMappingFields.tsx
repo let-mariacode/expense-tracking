@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
+
 import { Field } from "@/components/Field.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
+
 import type { MappingForm } from "./mapping.ts";
 
 const DATE_FORMATS = ["ISO", "DD.MM.YYYY", "DD/MM/YYYY", "MM/DD/YYYY"] as const;
@@ -13,17 +15,16 @@ const DATE_FORMAT_KEY = {
   "MM/DD/YYYY": "slashMonthFirst",
 } as const;
 
-/** Form-field look of a native select (46px, as the inputs). */
 const SELECT = "h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
 const SEPARATORS = ["auto", ".", ","] as const;
 
-/** The column mapping of the generic format: which column holds what. */
 export function GenericMappingFields(props: {
   value: MappingForm;
   onChange: (value: MappingForm) => void;
 }) {
   const { t } = useTranslation();
+
   const { value, onChange } = props;
 
   const set = <K extends keyof MappingForm>(key: K, next: MappingForm[K]) =>

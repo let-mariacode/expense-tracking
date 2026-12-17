@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { ClassifierError, parseAnswer, type CategoryClassifier } from "./classifier.js";
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -21,7 +22,6 @@ const INSTRUCTION =
   "Pick category_slug from the allowed list, or null if you are not reasonably sure. " +
   "Give merchant_name as the merchant's readable name, or null.";
 
-/** Gemini generateContent with JSON output constrained to the allowed slugs. */
 export function createGeminiClassifier(options: {
   apiKey: string;
   model?: string | undefined;
@@ -37,7 +37,6 @@ export function createGeminiClassifier(options: {
       const input = {
         merchant,
         mcc,
-        // What the public code means, never anything about the user.
         ...(mccDescription ? { mcc_description: mccDescription } : {}),
         direction,
         allowed_category_slugs: categorySlugs,
@@ -64,7 +63,6 @@ export function createGeminiClassifier(options: {
       try {
         const response = await send(`${BASE_URL}/${encodeURIComponent(model)}:generateContent`, {
           method: "POST",
-          // The key goes in a header, never in the URL, so it cannot end up in logs.
           headers: { "content-type": "application/json", "x-goog-api-key": options.apiKey },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(TIMEOUT_MS),

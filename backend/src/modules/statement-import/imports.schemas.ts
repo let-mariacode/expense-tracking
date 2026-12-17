@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
   IMPORT_FILE_KINDS,
   IMPORT_FORMATS,
@@ -7,7 +8,6 @@ import {
   type ImportRow,
 } from "../../infrastructure/database/schema/index.js";
 
-/** The form fields of POST /transactions/import, besides the file. */
 export const importFieldsSchema = z.object({
   wallet_id: z.uuid(),
   bank_format: z.enum(IMPORT_FORMATS),

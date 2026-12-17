@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { Transaction } from "@/api/schemas.ts";
+
 import { dayTotalLabel, groupByDay, initials, summarize, totalsByCurrency } from "./view.ts";
 
 const row = (id: string, amount: string, over: Partial<Transaction> = {}): Transaction =>

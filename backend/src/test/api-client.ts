@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { expect } from "vitest";
 
-/** The body of a multipart/form-data request, built by hand so tests do not need a client library. */
 export function multipartBody(
   fields: Record<string, string>,
   file?: { name: string; type: string; content: Buffer; field?: string },
@@ -32,7 +31,6 @@ export function multipartBody(
   return { body: Buffer.concat(parts), contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
-/** A registered user making authenticated requests against a test app. */
 export async function registerClient(app: FastifyInstance, email: string) {
   const res = await app.inject({
     method: "POST",
@@ -43,6 +41,7 @@ export async function registerClient(app: FastifyInstance, email: string) {
   expect(res.statusCode).toBe(201);
 
   const body = res.json<{ user: { id: string }; tokens: { access_token: string } }>();
+
   const headers = { authorization: `Bearer ${body.tokens.access_token}` };
 
   return {
@@ -50,7 +49,6 @@ export async function registerClient(app: FastifyInstance, email: string) {
     get: (url: string) => app.inject({ method: "GET", url: `/api/v1${url}`, headers }),
     post: (url: string, payload: object) =>
       app.inject({ method: "POST", url: `/api/v1${url}`, headers, payload }),
-    /** A multipart/form-data upload: text fields and optionally one file. */
     upload: (
       url: string,
       fields: Record<string, string>,

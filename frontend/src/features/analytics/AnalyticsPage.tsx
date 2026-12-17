@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
+
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChartPie } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { Category } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout, type ShellLayout } from "@/app/layouts/use-layout.ts";
@@ -12,19 +14,20 @@ import { ErrorCard } from "@/components/ui/error-state.tsx";
 import { Segmented } from "@/components/ui/segmented.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
-import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { categoryName } from "@/features/categories/category-names.ts";
+import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
 import { toQuery } from "@/features/transactions/filters.ts";
 import { transactionsQueryOptions } from "@/features/transactions/queries.ts";
 import { useTransactionDialog } from "@/features/transactions/TransactionDialog.tsx";
 import { categoryOf, transactionTitle } from "@/features/transactions/view.ts";
-import { totalIn } from "@/features/wallets/view.ts";
 import { walletsQueryOptions } from "@/features/wallets/queries.ts";
+import { totalIn } from "@/features/wallets/view.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { daysInRange, todayIn } from "@/lib/dates.ts";
 import { divideAmount, formatMoney, formatThousands, percentOf } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { BalanceChart, MonthBars } from "./AnalyticsCharts.tsx";
 import { analyticsSummaryQueryOptions, analyticsTrendsQueryOptions } from "./queries.ts";
 import {
@@ -50,7 +53,6 @@ import {
 
 const CARD = "rounded-24 border border-border bg-card";
 
-/** Pages of transactions to read for the largest expenses of a month. */
 const MAX_PAGES = 20;
 
 export function AnalyticsPage() {
@@ -75,7 +77,6 @@ export function AnalyticsPage() {
 
   if (!me.data) return <Loading layout="desktop" />;
 
-  // Keyed by the zone: changing it in the profile starts the page over with that zone's "today".
   return <Dashboard key={me.data.timezone} timezone={me.data.timezone} />;
 }
 
@@ -110,7 +111,6 @@ function MovementNote(props: {
     return <p className="text-12 font-bold text-muted-foreground">{t("analytics.kpi.same")}</p>;
   }
 
-  // Less spending and more income are good news; the opposite is a warning.
   const good = props.kind === "expenses" ? props.direction === "less" : props.direction === "more";
 
   const key = props.short
@@ -172,6 +172,7 @@ function Dashboard({ timezone }: { timezone: string }) {
   const layout: ShellLayout = useLayout();
   const dialog = useTransactionDialog();
   const { currency } = useDisplayCurrency();
+
   const locale = i18n.language;
 
   const today = todayIn(timezone);
@@ -179,12 +180,13 @@ function Dashboard({ timezone }: { timezone: string }) {
   const [chosen, setChosen] = useState<string>();
 
   const keys = monthKeys(today, PERIOD_MONTHS[period]);
+
   const selected = chosen && keys.includes(chosen) ? chosen : (keys.at(-1) ?? today.slice(0, 7));
+
   const previous = previousMonth(selected);
   const selectedRange = monthRange(selected, today);
   const previousRange = monthRange(previous, today);
 
-  // Transfers between one's own wallets are neither spending nor income.
   const base = currency ? { display_currency: currency, exclude_transfers: true } : null;
   const enabled = base !== null;
   const fallback = { display_currency: "UAH", exclude_transfers: true };
@@ -301,6 +303,7 @@ function Dashboard({ timezone }: { timezone: string }) {
   }
 
   const points = fillMonths(keys, trends.data.series);
+
   const display = trends.data.display_currency;
   const mobile = layout === "mobile";
   const desktop = layout === "desktop";
@@ -371,14 +374,17 @@ function Dashboard({ timezone }: { timezone: string }) {
   const point = points.find((item) => item.key === selected) ?? points[points.length - 1];
   const income = summary.data.total_income;
   const expenses = summary.data.total_expenses;
+
   const saved = savingsRate(income, expenses);
   const days = daysInRange(selectedRange.from, selectedRange.to);
+
   const monthWord = (key: string, form: "monthsNom" | "monthsLoc" | "monthsIns") =>
     t(`analytics.${form}.${monthName(key)}` as "analytics.monthsNom.m01");
 
   const money = (amount: string) => formatMoney(amount, display, { locale, trimWhole: true });
 
   const prev = before.data && before.data.from === previousRange.from ? before.data : undefined;
+
   const expenseMove = movement(expenses, prev?.total_expenses);
   const incomeMove = movement(income, prev?.total_income);
 
@@ -641,6 +647,7 @@ function Dashboard({ timezone }: { timezone: string }) {
   );
 
   const balances = total === null ? null : balanceSeries(total, points);
+
   const change = rangeChange(points);
   const negative = change.startsWith("-");
 

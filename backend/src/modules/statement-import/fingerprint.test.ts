@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { dedupFingerprint, fingerprintStatement } from "./fingerprint.js";
 import type { NormalizedTransaction } from "./types.js";
 
@@ -18,12 +19,11 @@ describe("dedupFingerprint", () => {
     expect(dedupFingerprint(WALLET, tx(), 0)).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  // This pins the v1 contract. If this test has to change, stored keys no longer match
-  // new ones and every statement would be imported again: add a version, do not edit v1.
   it("keeps the v1 canonical form", () => {
     expect(dedupFingerprint(WALLET, tx(), 0)).toBe(
       "e9ca945c453db410a221e1c563ea1e9e7626a579a3e6a081cd0b992c7df0a3d5",
     );
+
     expect(dedupFingerprint(WALLET, tx({ providerTransactionId: "A-1" }), 0)).toBe(
       "eced8dfd97b2b9fde7fe03fd6db0b263339cdfbd8f591a9f90a56c8293e81046",
     );
@@ -33,6 +33,7 @@ describe("dedupFingerprint", () => {
     expect(dedupFingerprint(WALLET, tx({ description: "  ПОКУПКА:   атб\n" }), 0)).toBe(
       dedupFingerprint(WALLET, tx(), 0),
     );
+
     expect(dedupFingerprint(WALLET, tx({ description: "é" }), 0)).toBe(
       dedupFingerprint(WALLET, tx({ description: "é" }), 0),
     );
@@ -51,6 +52,7 @@ describe("dedupFingerprint", () => {
     expect(dedupFingerprint("22222222-2222-4222-8222-222222222222", tx(), 0)).not.toBe(
       dedupFingerprint(WALLET, tx(), 0),
     );
+
     expect(dedupFingerprint(WALLET, tx(), 1)).not.toBe(dedupFingerprint(WALLET, tx(), 0));
   });
 
@@ -62,6 +64,7 @@ describe("dedupFingerprint", () => {
 
   it("uses only the wallet and the bank id when there is one", () => {
     const a = tx({ providerTransactionId: "A-1" });
+
     const b = tx({
       providerTransactionId: "A-1",
       amount: "-1.00",
@@ -70,9 +73,11 @@ describe("dedupFingerprint", () => {
     });
 
     expect(dedupFingerprint(WALLET, a, 0)).toBe(dedupFingerprint(WALLET, b, 3));
+
     expect(dedupFingerprint(WALLET, tx({ providerTransactionId: "A-2" }), 0)).not.toBe(
       dedupFingerprint(WALLET, a, 0),
     );
+
     expect(dedupFingerprint("22222222-2222-4222-8222-222222222222", a, 0)).not.toBe(
       dedupFingerprint(WALLET, a, 0),
     );

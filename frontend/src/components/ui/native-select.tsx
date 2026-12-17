@@ -1,10 +1,10 @@
 import * as React from "react";
+
 import { cn } from "cn";
 import { ChevronDownIcon } from "lucide-react";
 
 type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & {
   size?: "sm" | "default";
-  /** Classes of the select itself (the className goes to the wrapper), for a form-field look. */
   fieldClassName?: string;
 };
 

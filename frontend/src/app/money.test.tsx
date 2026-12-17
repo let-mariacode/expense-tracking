@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -50,9 +52,11 @@ describe("wallets", () => {
     expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Name"), "Cash");
+
     await user.click(
       within(screen.getByRole("group", { name: "Type" })).getByRole("button", { name: "Cash" }),
     );
+
     await user.clear(screen.getByLabelText("Initial balance"));
     await user.type(screen.getByLabelText("Initial balance"), "1 500,50");
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -60,6 +64,7 @@ describe("wallets", () => {
     expect(
       await screen.findByRole("heading", { name: "Cash: recent operations" }),
     ).toBeInTheDocument();
+
     expect(sentBody("POST", "/api/v1/wallets")).toEqual({
       name: "Cash",
       type: "cash",
@@ -69,7 +74,6 @@ describe("wallets", () => {
   });
 });
 
-/** Opens the add dialog from the page header (the empty state repeats the button). */
 async function openAdd(user: ReturnType<typeof userEvent.setup>) {
   await user.click((await screen.findAllByRole("button", { name: "Add" }))[0] as HTMLElement);
 
@@ -81,6 +85,7 @@ const list = async () => within(await screen.findByRole("region", { name: "Trans
 describe("transactions", () => {
   it("asks for a wallet first", async () => {
     const user = renderApp("/transactions");
+
     const dialog = await openAdd(user);
 
     expect(await dialog.findByRole("link", { name: "Go to wallets" })).toBeInTheDocument();
@@ -90,6 +95,7 @@ describe("transactions", () => {
     backend.wallets = [testWallet];
 
     const user = renderApp("/transactions");
+
     const dialog = await openAdd(user);
 
     await user.type(await dialog.findByLabelText("Amount"), "250,5");
@@ -98,6 +104,7 @@ describe("transactions", () => {
     await user.click(dialog.getByRole("button", { name: "Add expense" }));
 
     expect(await (await list()).findByText("Silpo")).toBeInTheDocument();
+
     expect(sentBody("POST", "/api/v1/transactions/quick")).toEqual({
       wallet_id: testWallet.id,
       amount: "-250.5",
@@ -105,6 +112,7 @@ describe("transactions", () => {
       description: "Silpo",
       category_id: "cat-groceries",
     });
+
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -112,6 +120,7 @@ describe("transactions", () => {
     backend.wallets = [testWallet];
 
     const user = renderApp("/transactions");
+
     const dialog = await openAdd(user);
     const currency = await dialog.findByLabelText("Currency");
 
@@ -138,6 +147,7 @@ describe("transactions", () => {
     backend.wallets = [testWallet];
 
     const user = renderApp("/transactions");
+
     const dialog = await openAdd(user);
 
     await user.type(await dialog.findByLabelText("Amount"), "0");
@@ -161,7 +171,6 @@ describe("transactions", () => {
 
     expect(await (await list()).findByText("Second")).toBeInTheDocument();
 
-    // The first row is preselected: change its category in the edit dialog.
     await user.click(await screen.findByRole("button", { name: "Edit" }));
 
     const dialog = within(await screen.findByRole("dialog"));
@@ -177,7 +186,6 @@ describe("transactions", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    // Deleting asks first, and only the confirmation deletes.
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
     const confirm = within(await screen.findByRole("alertdialog"));
@@ -228,7 +236,6 @@ describe("transactions", () => {
     await user.click(await form.findByRole("button", { name: "Groceries" }));
     await user.click(form.getByRole("button", { name: "Save" }));
 
-    // Any other field, even unchanged, is refused by the API for a bank or imported row.
     await waitFor(() =>
       expect(sentBody("PATCH", "/api/v1/transactions/t1")).toEqual({
         category_id: "cat-groceries",
@@ -245,7 +252,7 @@ describe("transactions", () => {
     await user.click(await screen.findByRole("radio", { name: "Income" }));
 
     expect(await screen.findByText("Nothing found")).toBeInTheDocument();
-    // Along with the default period (the current month) the type goes to the API.
+
     expect(
       backend.transactionQueries.filter(
         (params) => params.get("type") === "income" && params.has("from") && params.has("to"),

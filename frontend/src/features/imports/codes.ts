@@ -1,9 +1,5 @@
 import type { TranslationKey } from "../../i18n/index.ts";
 
-/**
- * Why a whole import failed, by the backend's code. The backend's English text
- * is never shown (it may carry file details); the code picks a message.
- */
 const FAILURE: Record<string, TranslationKey> = {
   layout_not_recognized: "imports.failure.layout_not_recognized",
   mapping_column_not_found: "imports.failure.mapping_column_not_found",
@@ -22,7 +18,6 @@ const FAILURE: Record<string, TranslationKey> = {
   expired: "imports.failure.expired",
 };
 
-/** Why a row was not imported (errors and skipped rows). */
 const ROW: Record<string, TranslationKey> = {
   invalid_date: "imports.row.invalid_date",
   invalid_amount: "imports.row.invalid_amount",

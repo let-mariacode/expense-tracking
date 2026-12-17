@@ -1,4 +1,5 @@
 import type { z } from "zod";
+
 import { clientInfoSchema, MonobankError, statementSchema, type MonobankClient } from "./client.js";
 
 export interface HttpMonobankOptions {
@@ -7,10 +8,6 @@ export interface HttpMonobankOptions {
   timeoutMs?: number;
 }
 
-/**
- * The real Personal API. Used only with MONOBANK_MODE=live; it has been tested
- * against mocked responses only, never against the bank.
- */
 export function createHttpMonobankClient(options: HttpMonobankOptions = {}): MonobankClient {
   const baseUrl = options.baseUrl ?? "https://api.monobank.ua";
   const doFetch = options.fetch ?? fetch;

@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import type { Database } from "../infrastructure/database/client.js";
 import { createTestDatabase, testAuthConfig } from "../test/test-app.js";
+
 import { buildApp } from "./app.js";
 import type { DocsConfig } from "./docs.js";
 
@@ -89,6 +91,7 @@ describe("API documentation access", () => {
       expect((await app.inject({ method: "GET", url: "/docs/json", headers })).statusCode).toBe(
         200,
       );
+
       expect((await app.inject({ method: "GET", url: "/docs/", headers })).statusCode).toBe(200);
     });
 

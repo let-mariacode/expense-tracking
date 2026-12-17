@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+
+import en from "./locales/en.json";
+import uk from "./locales/uk.json";
+
 import {
   createI18n,
   detectLanguage,
@@ -6,12 +10,9 @@ import {
   languageFromBrowser,
   resources,
 } from "./index.ts";
-import en from "./locales/en.json";
-import uk from "./locales/uk.json";
 
 type Tree = { [key: string]: string | Tree };
 
-/** Every leaf as "a.b.c" -> value. */
 function leaves(tree: Tree, prefix = ""): Map<string, string> {
   const result = new Map<string, string>();
 
@@ -78,7 +79,6 @@ describe("language detection", () => {
   it("ignores an unknown saved value", () => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "fr");
 
-    // jsdom reports en-US.
     expect(detectLanguage()).toBe("en");
   });
 });

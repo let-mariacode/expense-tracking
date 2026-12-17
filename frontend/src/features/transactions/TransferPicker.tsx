@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import type { Transaction, Wallet } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
@@ -8,24 +10,20 @@ import { Button } from "@/components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
+
 import { invalidateMoney, transactionsQueryKey } from "./queries.ts";
 
-/** How far from the transaction the other side of a transfer is looked for. */
 const WINDOW_DAYS = 7;
 
 const DAY_MS = 86_400_000;
 
-/**
- * Picks the other side of an internal transfer (Q12: marked by hand, nothing is
- * matched automatically). Offers the not-yet-linked transactions of the opposite
- * direction in the other wallets within a week of this one.
- */
 export function TransferPicker(props: {
   transaction: Transaction;
   wallets: readonly Wallet[];
   onDone(): void;
 }) {
   const { transaction } = props;
+
   const api = useApi();
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
@@ -63,7 +61,6 @@ export function TransferPicker(props: {
     candidate.settlement_currency === transaction.settlement_currency &&
     candidate.settlement_amount.replace("-", "") === transaction.settlement_amount.replace("-", "");
 
-  // The same amount in the same currency is the likeliest other side: list it first.
   const options = (candidates.data?.transactions ?? [])
     .filter((candidate) => candidate.wallet_id !== transaction.wallet_id)
     .toSorted((a, b) => Number(sameAmount(b)) - Number(sameAmount(a)));

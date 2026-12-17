@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
   WALLET_KINDS,
   WALLET_SOURCES,
@@ -11,6 +12,7 @@ import { moneyAmountSchema } from "../../shared/money/schemas.js";
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
 import { nameSchema } from "../../shared/validation/text.js";
 import { displayCurrencySchema, liveConversionSchema } from "../currencies/rates.schemas.js";
+
 import type { WalletWithBalance } from "./wallets.repository.js";
 
 export const createWalletBodySchema = z
@@ -22,7 +24,6 @@ export const createWalletBodySchema = z
   })
   .strict();
 
-/** The currency is fixed at creation: changing it would reinterpret every amount. */
 export const updateWalletBodySchema = z
   .object({
     name: nameSchema(100).optional(),
@@ -63,8 +64,6 @@ export function toWalletResponse(wallet: WalletWithBalance): WalletResponse {
     type: wallet.type,
     currency: wallet.currency,
     initial_balance: serializeMoney(new Decimal(wallet.initialBalance), wallet.currency),
-    // A sum can exceed the column range of a single amount, so it is only
-    // padded to the currency's minor units, not range-checked.
     balance: new Decimal(wallet.balance).toFixed(getMinorUnits(wallet.currency)),
     source: wallet.source,
     kind: wallet.kind,

@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
+
 import type { AnalyticsSummary, Category, MerchantRule } from "@/api/schemas.ts";
+
 import { categoryAvatar, categoryInitials, categoryRows } from "./view.ts";
 
 const t = ((key: string) => key.split(".").at(-1)) as unknown as TFunction;

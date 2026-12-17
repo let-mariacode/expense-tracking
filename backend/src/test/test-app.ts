@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import type { FastifyInstance } from "fastify";
+
 import { buildApp, type AppDependencies } from "../app/app.js";
 import type { AuthConfig } from "../app/config/env.js";
 import type { Database } from "../infrastructure/database/client.js";
@@ -18,11 +19,6 @@ export const testAuthConfig: AuthConfig = {
   rateLimit: false,
 };
 
-/**
- * In-process PostgreSQL (PGlite) with the committed migrations applied.
- * It runs the real Postgres engine, so constraints and SQL behave as in
- * production, without needing Docker.
- */
 export async function createTestDatabase(): Promise<{ db: Database; close(): Promise<void> }> {
   const client = new PGlite();
   const db = drizzle(client, { schema });
@@ -33,8 +29,6 @@ export async function createTestDatabase(): Promise<{ db: Database; close(): Pro
 }
 
 export async function truncateAll(db: Database): Promise<void> {
-  // Not TRUNCATE ... CASCADE: that would also empty the seeded system categories.
-  // Deleting users cascades to every row a user owns.
   await db.execute(sql`DELETE FROM users`);
 }
 

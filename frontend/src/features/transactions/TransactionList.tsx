@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
+
 import type { Category, Transaction, Wallet } from "@/api/schemas.ts";
-import { cn } from "@/lib/utils.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { cn } from "@/lib/utils.ts";
+
 import {
   avatarStyle,
   categoryOf,
@@ -13,7 +15,6 @@ import {
   walletOf,
 } from "./view.ts";
 
-/** "Today, 8 December", "Yesterday, 7 December" or "6 December". */
 function dayLabel(
   day: string,
   locale: string,
@@ -32,9 +33,9 @@ function dayLabel(
   return text;
 }
 
-/** Small pills next to a title: why the purchase deserves a look, and that it is divided. */
 export function TransactionBadges(props: { transaction: Transaction }) {
   const { t } = useTranslation();
+
   const { merchant_flag: flag, splits, status, transfer_hint: transferHint } = props.transaction;
 
   if (flag === null && splits.length === 0 && status === "posted" && !transferHint) return null;
@@ -83,7 +84,9 @@ export function TransactionAmount(props: {
   convertedClassName?: string;
 }) {
   const { t, i18n } = useTranslation();
+
   const { transaction } = props;
+
   const money = (amount: string, currency: string) =>
     formatMoney(amount, currency, { locale: i18n.language, signDisplay: "exceptZero" });
 
@@ -122,7 +125,6 @@ export function TransactionAmount(props: {
   );
 }
 
-/** Transactions grouped by day; every row is a button that selects it. */
 export function TransactionList(props: {
   rows: readonly Transaction[];
   wallets: readonly Wallet[];
@@ -132,6 +134,7 @@ export function TransactionList(props: {
   compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+
   const compact = props.compact === true;
 
   return (

@@ -21,11 +21,6 @@ import {
   parseDateTimeCell,
 } from "../values.js";
 
-/**
- * Columns A to J of the PrivatBank card statement, in this order. Only A, D
- * and E to H are read; the category, card, balance and balance currency
- * (B, C, I, J) are not.
- */
 const COLUMN = {
   date: 0,
   category: 1,
@@ -39,19 +34,15 @@ const COLUMN = {
   balanceCurrency: 9,
 } as const;
 
-/** Rows scanned from the top for the header row; the title block above it is 4 to 6 rows. */
 const HEADER_SEARCH_ROWS = 30;
 
-/** PrivatBank is a Ukrainian bank: the times in its statements are Kyiv time. */
 export const PRIVATBANK_TIME_ZONE = "Europe/Kyiv";
 
 function isHeaderRow(row: Cell[]): boolean {
   const first = normalizeText(cellText(row[COLUMN.date]));
 
-  // "Дата" and "Дата и время" (Russian), "Дата" and "Дата і час" (Ukrainian).
   if (!first.startsWith("дата")) return false;
 
-  // The amount column is "Сумма в валюте карты" / "Сума в валюті картки".
   return normalizeText(cellText(row[COLUMN.cardAmount])).startsWith("сум");
 }
 
@@ -64,12 +55,6 @@ function parseRow(row: Cell[], walletCurrency: string) {
     timeZone: PRIVATBANK_TIME_ZONE,
   });
 
-  // E is the real operation on the card, in the card's currency, signed:
-  // negative for money out. G is the magnitude in the transaction currency H.
-  // When H is empty or equals the card currency, E is the amount as it is: G
-  // can differ from it in that case (e.g. a transfer where G is the sender's
-  // amount before a fee) and is not used. Otherwise the amount is |G| in H,
-  // with the sign of E.
   const hasForeign =
     !isEmptyCell(row[COLUMN.transactionCurrency]) &&
     !isEmptyCell(row[COLUMN.transactionAmount]) &&
@@ -80,6 +65,7 @@ function parseRow(row: Cell[], walletCurrency: string) {
 
   if (hasForeign) {
     currency = parseCurrencyCell(row[COLUMN.transactionCurrency]);
+
     amount = parseAmountCell(row[COLUMN.transactionAmount])
       .abs()
       .times(cardAmount.isNegative() ? -1 : 1);
@@ -96,11 +82,6 @@ function parseRow(row: Cell[], walletCurrency: string) {
   });
 }
 
-/**
- * The balance after the operation (column I, its currency in J when present),
- * or undefined when the cell is empty, unreadable or in another currency than
- * the card. Never an error: the balance is only used to work out the opening one.
- */
 function readBalance(row: Cell[], walletCurrency: string): string | undefined {
   try {
     if (isEmptyCell(row[COLUMN.balance])) return undefined;
@@ -120,7 +101,6 @@ function readBalance(row: Cell[], walletCurrency: string): string | undefined {
   }
 }
 
-/** True when column A of the row holds something that reads as a date. */
 function hasDate(row: Cell[]): boolean {
   try {
     parseDateTimeCell(row[COLUMN.date], { format: "DD.MM.YYYY", timeZone: PRIVATBANK_TIME_ZONE });
@@ -131,12 +111,6 @@ function hasDate(row: Cell[]): boolean {
   }
 }
 
-/**
- * PrivatBank card statement (XLSX; the same layout saved as CSV also works):
- * a few title rows, a header row, then one transaction per row in columns
- * A to I. Rows after the last transaction (totals) and blank rows are ignored.
- * See docs/phase-4-statement-import.md for the layout.
- */
 export const privatbankParser: StatementParser = {
   parsePdf: parsePdfLines,
   parse(grid: Grid, context): RowOutcome[] {
@@ -181,42 +155,35 @@ export const privatbankParser: StatementParser = {
   },
 };
 
-/* ------------------------------------------------------------------ PDF */
-
 const DATE_CELL = /^\d{2}\.\d{2}\.\d{4}$/;
 const TIME_CELL = /^\d{2}:\d{2}$/;
 const AMOUNT_CELL = /^[-−+]?\d[\d\s  ]*,\d{2}$/;
 const CURRENCY_CELL = /^[A-Z]{3}$/;
 
-/** Header words of the table; a line made only of these is part of the header. */
 const HEADER_WORD =
   /^(дата|операції|картки|валюті|сума( у)?|комісій|знижок|залишок після|картка\s*\/\s*рахунок|деталі операції)$/i;
 
-/** Description lines of one wrapped cell are this many line heights apart at most. */
 const CONTINUATION_FACTOR = 1.35;
 
 const centreOf = (cell: PdfCell) => (cell.x0 + cell.x1) / 2;
 
-/** Order of the money columns of the table, left to right. */
 const MONEY_COLUMNS = ["operation", "card", "fee", "discount", "balance"] as const;
 
 type MoneyColumn = (typeof MONEY_COLUMNS)[number];
 
 interface PdfLayout {
-  /** Centre of each money column header. */
   centres: number[];
-  /** The description column: from here (inclusive) to `descriptionTo`. */
   descriptionFrom: number;
   descriptionTo: number;
 }
 
-/** The header "Дата | Сума у | Сума у | Сума | Сума | Залишок після" and the lines under it. */
 function findLayout(
   lines: PdfLine[],
   from: number,
 ): { index: number; layout: PdfLayout } | undefined {
   for (let index = from; index < lines.length; index++) {
     const cells = lines[index]?.cells ?? [];
+
     const last = cells.at(-1);
 
     if (cells.length !== 6 || !last || !/^залишок після$/i.test(last.text)) continue;
@@ -240,8 +207,6 @@ function findLayout(
       index,
       layout: {
         centres: cells.slice(1).map(centreOf),
-        // The text of the description column starts a little left of the centre of its
-        // header; the card column's text must stay out of it.
         descriptionFrom: card.x1 + (details.x0 - card.x1) * 0.4,
         descriptionTo: operation.x0,
       },
@@ -251,7 +216,6 @@ function findLayout(
   return undefined;
 }
 
-/** The money column an amount cell sits in: the one whose header centre is nearest. */
 function moneyColumn(cell: PdfCell, centres: number[]): MoneyColumn {
   let best = 0;
 
@@ -267,12 +231,10 @@ function moneyColumn(cell: PdfCell, centres: number[]): MoneyColumn {
 interface PdfRow {
   rowNumber: number;
   page: number;
-  /** Baseline of the date line and distance to the time line under it (the line height). */
   dateY: number;
   lineHeight: number;
   date: string;
   time: string;
-  /** Description pieces with their baseline, as found. */
   pieces: { y: number; x: number; text: string }[];
   money: Partial<Record<MoneyColumn, string>>;
   currency?: string;
@@ -282,30 +244,6 @@ interface PdfRow {
 const lowestY = (row: PdfRow) =>
   Math.min(...row.pieces.map((piece) => piece.y), Number.POSITIVE_INFINITY);
 
-/**
- * PrivatBank card statement as a PDF ("Виписка по картці" from Privat24), one
- * table with the columns Date | Card | Details | Amount in the operation
- * currency | Amount in the card currency | Fees | Discounts | Balance after.
- * (The one page "Довідка" with only the totals of the month has no table and
- * is refused.)
- *
- * A PDF has no table; the lines are put back into rows by position:
- *
- * - A row is a date line (`27.11.2026`, the money below) and the time line
- *   under it (`14:45`, the operation currency). Its text is vertically
- *   centred in the row, the description is top aligned: a description starts
- *   above the date line, may sit on the date and time lines, and may go on
- *   below them.
- * - Description lines between two rows belong to the next row, except those
- *   that go on from the last line of the previous row's description (no more
- *   than {@link CONTINUATION_FACTOR} line heights below it).
- * - Money columns are told apart by the distance to the header's columns.
- * - The amount is the amount in the card currency (the real change of the
- *   balance, the fee is in it already); in another operation currency, that
- *   amount and currency are the original one.
- * - Times are Kyiv time. The statement is in the card's currency
- *   ("Валюта рахунку").
- */
 function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   const first = findLayout(lines, 0);
 
@@ -338,7 +276,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   const inDescription = (cell: PdfCell) =>
     cell.x0 >= layout.descriptionFrom && cell.x1 <= layout.descriptionTo;
 
-  /** The money and the currency of a date or time line. */
   const addMoney = (row: PdfRow, line: PdfLine) => {
     for (const cell of line.cells) {
       if (cell.x0 < layout.descriptionTo - 1) continue;
@@ -363,7 +300,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
 
       const header = findLayout(lines, index);
 
-      // The header repeats on every page; its position may move a little.
       if (header && lines[header.index]?.page === page) {
         layout = header.layout;
       }
@@ -372,8 +308,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
     const cells = line.cells;
     const head = cells[0];
 
-    // The page header and the table header are not content. The table starts after the
-    // header lines; before them there is nothing of the table on a page.
     if (head && /^залишок після$/i.test(cells.at(-1)?.text ?? "") && cells.length === 6) {
       skipHeader = true;
 
@@ -418,7 +352,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
 
     const previous = rows.at(-1);
 
-    // The time line of the row just opened.
     if (
       previous &&
       current === previous &&
@@ -437,7 +370,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
       continue;
     }
 
-    // Anything else: only description text in the description column counts.
     const texts = cells.filter(inDescription);
 
     if (texts.length === 0) continue;
@@ -495,14 +427,12 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
       const operationCurrency = parseCurrencyCell(row.currency ?? accountCurrency);
       const cardCurrency = parseCurrencyCell(accountCurrency);
 
-      // Same rule as the XLSX: the card amount is what the balance really changed by (the
-      // operation amount of an incoming transfer is before the fee); in another currency
-      // the operation amount and currency are the original ones, signed like the card amount.
       let currency = cardCurrency;
       let amount = cardAmount;
 
       if (operationCurrency !== cardCurrency && row.money.operation !== undefined) {
         currency = operationCurrency;
+
         amount = parseAmountCell(row.money.operation, ",")
           .abs()
           .times(cardAmount.isNegative() ? -1 : 1);
@@ -522,9 +452,7 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
     if (outcome.kind === "transaction" && row.money.balance !== undefined) {
       try {
         outcome.balanceAfter = parseAmountCell(row.money.balance, ",").toString();
-      } catch {
-        // The balance is only used to work out the opening one.
-      }
+      } catch {}
     }
 
     outcomes.push(outcome);

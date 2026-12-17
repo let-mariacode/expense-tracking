@@ -1,23 +1,20 @@
 import { z } from "zod";
+
 import type { CategoryKind } from "./apply.js";
 
-/** Everything the model is told: no ids, accounts, amounts, dates or user data. */
 export interface ClassificationRequest {
   merchant: string;
   mcc: string | null;
-  /** What the code means in English ("Grocery, Retail Outlet Services"); null without a code or for an unlisted one. */
   mccDescription?: string | null | undefined;
   direction: CategoryKind;
   categorySlugs: string[];
 }
 
 export interface Classification {
-  /** One of the requested slugs, or null when the model cannot tell. */
   categorySlug: string | null;
   merchantName: string | null;
 }
 
-/** The provider-neutral contract. Adapters throw ClassifierError. */
 export interface CategoryClassifier {
   readonly provider: string;
   classify(request: ClassificationRequest): Promise<Classification>;
@@ -25,7 +22,6 @@ export interface CategoryClassifier {
 
 export class ClassifierError extends Error {
   constructor(
-    /** unavailable: try later. invalid_response: this merchant got no usable answer. */
     readonly code: "unavailable" | "invalid_response",
     message: string,
   ) {
@@ -40,7 +36,6 @@ const answerSchema = z.object({
   merchant_name: z.string().nullable(),
 });
 
-/** Model output is untrusted: shape, known slug and a bounded one-line name. */
 export function parseAnswer(text: string, categorySlugs: string[]): Classification {
   let json: unknown;
 
@@ -77,7 +72,6 @@ const FAKE_WORDS: [RegExp, string][] = [
   [/salary|зарплат/u, "salary"],
 ];
 
-/** Keyword guesses for development and tests. Calls nothing. */
 export function createFakeClassifier(): CategoryClassifier {
   return {
     provider: "fake",

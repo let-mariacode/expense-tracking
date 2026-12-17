@@ -1,9 +1,11 @@
 import { pino } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { exchangeRates } from "../../infrastructure/database/schema/index.js";
 import { fakeMonobank, fakeNbu, memoryRateStore, rate } from "../../test/rates.js";
 import { createTestDatabase } from "../../test/test-app.js";
+
 import { createRateCache } from "./rate-cache.js";
 import { createRatesService } from "./rates.service.js";
 
@@ -30,6 +32,7 @@ function setup(
   const nbu = fakeNbu(options.nbu);
   const mono = fakeMonobank(options.mono);
   const memory = memoryRateStore();
+
   let now = new Date("2026-12-02T10:00:00Z");
 
   const service = createRatesService({
@@ -55,7 +58,6 @@ describe("historical rates", () => {
       value: { rate: "41.25", provider: "nbu", date: DAY },
     });
 
-    // EUR came with the same day's answer: no second call.
     const second = await service.getHistorical(DAY, ["USD", "EUR"]);
 
     expect(second.get("EUR")).toMatchObject({ ok: true, value: { rate: "45" } });
@@ -86,7 +88,6 @@ describe("historical rates", () => {
       reason: "not_published",
     });
 
-    // Asked again later, it asks the NBU again.
     await service.getHistorical("2030-01-01", ["USD"]);
 
     expect(nbu.fetchRates).toHaveBeenCalledTimes(2);
@@ -131,6 +132,7 @@ const tx = (id: string, iso: string, amount: string, currency: string) => ({
 describe("sharp rate moves", () => {
   it("stores the rate and logs a warning when it jumps against a stored day", async () => {
     const warnings: { fields: Record<string, unknown>; message: string }[] = [];
+
     const nbu = fakeNbu({
       "2026-11-29": [rate("USD", "41", "2026-11-29")],
       "2026-11-30": [rate("USD", "60", "2026-11-30")],
@@ -151,7 +153,6 @@ describe("sharp rate moves", () => {
       { message: "NBU rate moved sharply against a stored day", fields: { date: "2026-11-30" } },
     ]);
 
-    // Refusing a true rate would leave the day without one: it is stored.
     const stored = await service.getHistorical("2026-11-30", ["USD"]);
 
     expect(stored.get("USD")).toMatchObject({ ok: true, value: { rate: "60" } });
@@ -184,12 +185,15 @@ describe("conversion at transaction dates", () => {
       rate: "1.090909090909",
       rateDate: DAY,
     });
+
     expect(result.get("b")).toMatchObject({
       status: "ok",
       amount: "120.00",
       rateDate: "2026-12-01",
     });
+
     expect(result.get("c")).toMatchObject({ status: "ok", amount: "2.42" });
+
     expect(result.get("d")).toEqual({
       status: "ok",
       amount: "10.00",
@@ -204,7 +208,6 @@ describe("conversion at transaction dates", () => {
       nbu: { [DAY]: [rate("USD", "41")], "2026-12-01": [rate("USD", "50")] },
     });
 
-    // 23:30 UTC on 30 Nov is 01:30 on 1 Dec in Kyiv (UTC+2).
     const result = await service.convertAtTransactionDates(
       [tx("a", "2026-11-30T23:30:00Z", "1.00", "USD")],
       "UAH",
@@ -230,6 +233,7 @@ describe("conversion at transaction dates", () => {
       reason: "not_published",
       missingCurrencies: ["PLN"],
     });
+
     expect(result.get("b")).toMatchObject({
       status: "rate_unavailable",
       missingCurrencies: ["USD"],
@@ -252,6 +256,7 @@ describe("conversion at transaction dates", () => {
 describe("converting a range of days", () => {
   it("reads the stored days with one query, however many there are", async () => {
     const days = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", DAY];
+
     const { service, nbu } = setup({
       nbu: Object.fromEntries(days.map((day) => [day, [rate("USD", "40", day)]])),
     });
@@ -289,7 +294,6 @@ describe("converting a range of days", () => {
     const result = await service.convertAtTransactionDates(
       [
         tx("stored", "2026-11-29T12:00:00Z", "1.00", "USD"),
-        // The day is stored, but without this currency: no rate, and no new fetch.
         tx("absent", "2026-11-29T12:00:00Z", "1.00", "PLN"),
         tx("fetched", "2026-11-30T12:00:00Z", "1.00", "USD"),
       ],
@@ -297,10 +301,12 @@ describe("converting a range of days", () => {
     );
 
     expect(result.get("stored")).toMatchObject({ amount: "40.00" });
+
     expect(result.get("absent")).toMatchObject({
       status: "rate_unavailable",
       reason: "not_published",
     });
+
     expect(result.get("fetched")).toMatchObject({ amount: "41.00", rateDate: DAY });
     expect(nbu.fetchRates.mock.calls).toEqual([[DAY]]);
   });
@@ -341,7 +347,6 @@ describe("live rates", () => {
 
     await service.getLive(["USD"]);
 
-    // The fresh entries expire after 15 minutes; the last known one stays.
     for (const key of memory.data.keys()) if (key.includes(":fresh:")) memory.data.delete(key);
 
     mono.state.down = true;
@@ -380,6 +385,7 @@ describe("live rates", () => {
       stale: true,
       fetchedAt: "2026-12-02T10:00:00.000Z",
     });
+
     expect(nbu.fetchRates).not.toHaveBeenCalled();
   });
 
@@ -434,7 +440,6 @@ describe("live rates", () => {
 
     mono.state.down = false;
     nbu.state.down = false;
-    // Past the minute Monobank is left alone after a failure.
     setNow(new Date("2026-12-02T10:02:00Z"));
 
     expect((await service.getLive(["USD"])).unavailable).toEqual([

@@ -1,10 +1,7 @@
 import type { TranslationKey } from "@/i18n/index.ts";
+
 import { ApiError } from "../api/client.ts";
 
-/**
- * Backend error codes with their own message. The backend's English text is
- * never shown; the code picks a translated message instead.
- */
 const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   network_error: "errors.network_error",
   rate_limited: "errors.rate_limited",
@@ -35,7 +32,6 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   transaction_is_split: "errors.transaction_is_split",
 };
 
-/** Translation key of a user-facing message for any thrown value. */
 export function errorMessageKey(error: unknown): TranslationKey {
   if (!(error instanceof ApiError)) return "errors.unknown";
 
@@ -48,7 +44,6 @@ export function errorMessageKey(error: unknown): TranslationKey {
   return "errors.unknown";
 }
 
-/** Server-side validation messages per field, as translation keys. */
 const FIELD_MESSAGE: Record<string, TranslationKey> = {
   email: "validation.emailInvalid",
   password: "validation.passwordInvalid",
@@ -63,11 +58,6 @@ const FIELD_MESSAGE: Record<string, TranslationKey> = {
   timezone: "validation.timezoneInvalid",
 };
 
-/**
- * Field errors from a backend validation error, keyed by body field name
- * ("body.email" -> "email"), as translation keys. Fields without a known
- * message are left out; the form shows the general message for them.
- */
 export function fieldErrorKeys(error: unknown): Record<string, TranslationKey> {
   if (!(error instanceof ApiError) || error.code !== "validation_error") return {};
 
@@ -75,6 +65,7 @@ export function fieldErrorKeys(error: unknown): Record<string, TranslationKey> {
 
   for (const detail of error.details) {
     const field = detail.path.replace(/^body\./, "");
+
     const key = FIELD_MESSAGE[field];
 
     if (key) result[field] ??= key;

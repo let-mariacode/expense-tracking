@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
+
 import { loadConfig } from "../../../app/config/env.js";
 import { SUPPORTED_CURRENCIES } from "../../../shared/money/currencies.js";
+
 import type { StatementItem } from "./client.js";
 import { CURRENCY_BY_NUMBER } from "./currency-codes.js";
 import { createHttpMonobankClient } from "./http-client.js";
@@ -43,9 +46,11 @@ describe("token cipher", () => {
     changed[0] = (changed[0] ?? 0) ^ 1;
 
     expect(() => cipher.decrypt(encrypted, "user-2")).toThrow(/authenticate/);
+
     expect(() =>
       cipher.decrypt({ ...encrypted, ciphertext: changed.toString("base64") }, "user-1"),
     ).toThrow(/authenticate/);
+
     expect(() => cipher.decrypt({ ...encrypted, keyVersion: 9 }, "user-1")).toThrow(/version 9/);
   });
 
@@ -91,6 +96,7 @@ describe("configuration", () => {
     expect(loadConfig({ ...env, PUBLIC_BASE_URL: "https://a.test/" }).monobank.publicBaseUrl).toBe(
       "https://a.test",
     );
+
     expect(() => loadConfig({ ...env, PUBLIC_BASE_URL: "http://a.test" })).toThrow(
       /PUBLIC_BASE_URL/,
     );
@@ -105,6 +111,7 @@ describe("statement item mapping", () => {
       currency: "UAH",
       providerTransactionId: "tx-1",
     });
+
     expect(
       toTransaction(item({ amount: -500, operationAmount: -500, currencyCode: 392 }), "JPY"),
     ).toMatchObject({ amount: "-500", currency: "JPY" });

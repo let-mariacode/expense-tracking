@@ -1,7 +1,9 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
 import { useApi } from "@/app/api-context.ts";
 import { BrandRow } from "@/components/BrandRow.tsx";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
@@ -16,6 +18,7 @@ import type { TranslationKey } from "@/i18n/index.ts";
 import { parseAmountInput } from "@/lib/amount-input.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { finishOnboarding, ONBOARDING_METHODS, type OnboardingMethod } from "./onboarding-flag.ts";
 
 type Step = 1 | 2 | 3;
@@ -67,7 +70,6 @@ function Labelled(props: { id: string; label: string; error?: string; children: 
   );
 }
 
-/** First sign-in flow: create a wallet, pick how to add transactions, done. */
 export function OnboardingPage() {
   const api = useApi();
   const router = useRouter();
@@ -101,7 +103,6 @@ export function OnboardingPage() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    // Going back to this step must not create a second wallet.
     if (createdName) {
       setStep(2);
 
@@ -117,6 +118,7 @@ export function OnboardingPage() {
     }
 
     const minorUnits = currencies.data?.find((c) => c.code === currency)?.minor_units ?? 2;
+
     const initial = parseAmountInput(balance, { minorUnits, allowNegative: true, allowZero: true });
 
     if (initial === null) {

@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import { walletTypeSchema, type Wallet, type WalletType } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
@@ -16,37 +18,28 @@ import type { TranslationKey } from "@/i18n/index.ts";
 import { parseAmountInput } from "@/lib/amount-input.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { walletsQueryKey } from "./queries.ts";
 
-/** Where the data comes from. Creating always makes a manual wallet; the others only change the hint. */
 type Source = "manual" | "monobank" | "import";
 
 const SOURCES: readonly Source[] = ["manual", "monobank", "import"];
 
-/** A chip of the panel: the picked one has the filled look of the design. */
 const chip = (selected: boolean) =>
   cn("px-3.5 py-2", selected && "border-transparent bg-segment-active text-selected-foreground");
 
 const FIELD_LABEL = "text-13 font-semibold text-muted-foreground";
 
-/** Form-field look for the native currency select. */
 const SELECT_FIELD = "rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
-/**
- * Creates a wallet, or edits `wallet`. The currency is fixed after creation.
- *
- * `panel` is the inline panel of the desktop page (type and source as chips, 46px fields);
- * `dialog` is the content of the dialog and the sheet (segmented controls, 48px fields).
- */
 export function WalletForm(props: {
   wallet?: Wallet;
   variant: "panel" | "dialog";
-  /** Called after saving, and by the Cancel button (which is shown when this is set). */
   onDone?: () => void;
-  /** Called with the new wallet after creating one. */
   onCreated?: (wallet: Wallet) => void;
 }) {
   const { wallet, variant } = props;
+
   const api = useApi();
   const queryClient = useQueryClient();
   const { t } = useTranslation();

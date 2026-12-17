@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import en from "./locales/en.json";
 import uk from "./locales/uk.json";
 
@@ -60,7 +61,6 @@ describe("locales", () => {
   });
 
   it("keep Ukrainian text out of en.json", () => {
-    // The language names are shown in their own language on purpose.
     const ownName = new Set(["language.uk"]);
 
     const cyrillic = Object.entries(enFlat)

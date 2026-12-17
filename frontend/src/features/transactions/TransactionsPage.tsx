@@ -1,18 +1,20 @@
+import { useEffect, useState } from "react";
+
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ListFilter, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { Transaction } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout, type ShellLayout } from "@/app/layouts/use-layout.ts";
 import { Button } from "@/components/ui/button.tsx";
+import { Chip } from "@/components/ui/chip.tsx";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.tsx";
 import { OVERLAY_CLASS } from "@/components/ui/dialog.tsx";
 import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { ErrorCard } from "@/components/ui/error-state.tsx";
-import { Chip } from "@/components/ui/chip.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
 import { SkeletonRow } from "@/components/ui/skeleton.tsx";
 import { analyticsSummaryQueryOptions } from "@/features/analytics/queries.ts";
@@ -22,20 +24,20 @@ import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { defaultFilters, isFiltered, toQuery, type FilterValues } from "./filters.ts";
+import { periodTitle } from "./PeriodFilter.tsx";
 import { invalidateMoney, transactionsQueryOptions } from "./queries.ts";
+import { SplitDialog } from "./SplitDialog.tsx";
 import { TransactionDetail } from "./TransactionDetail.tsx";
 import { useTransactionDialog } from "./TransactionDialog.tsx";
 import { TransactionFilterBar } from "./TransactionFilterBar.tsx";
 import { TransactionFiltersSheet } from "./TransactionFiltersSheet.tsx";
-import { SplitDialog } from "./SplitDialog.tsx";
 import { TransactionList } from "./TransactionList.tsx";
-import { periodTitle } from "./PeriodFilter.tsx";
 import { summarize, transactionTitle, walletOf } from "./view.ts";
 
 const SEARCH_DELAY_MS = 300;
 
-/** The value, once it has stopped changing. */
 function useDebounced(value: string, delayMs: number): string {
   const [settled, setSettled] = useState(value);
 
@@ -167,15 +169,14 @@ export function TransactionsPage() {
 
   const wallets = useQuery(walletsQueryOptions(api));
   const categories = useQuery(categoriesQueryOptions(api));
+
   const transactions = useInfiniteQuery({
     ...transactionsQueryOptions(api, query),
-    // The display currency (from the profile) is part of the request: wait for it.
     enabled: displayCurrency !== undefined,
   });
 
   const rows = transactions.data?.pages.flatMap((page) => page.transactions) ?? [];
 
-  // Exact totals for a plain period; anything narrower is summed from the loaded rows.
   const exactPeriod =
     displayCurrency !== undefined &&
     filters.from !== "" &&
@@ -233,8 +234,10 @@ export function TransactionsPage() {
   const compact = layout === "mobile";
   const walletList = wallets.data ?? [];
   const categoryList = categories.data ?? [];
+
   const selected =
     rows.find((row) => row.id === selectedId) ?? (layout === "desktop" ? rows[0] : undefined);
+
   const filtered = isFiltered(filters, defaults);
 
   const totals =
@@ -402,7 +405,9 @@ export function TransactionsPage() {
   );
 
   const count = `${rows.length}${transactions.hasNextPage ? "+" : ""}`;
+
   const countLabel = t("transactions.subtitle.count", { count: rows.length, shown: count });
+
   const subtitle = `${subtitlePeriod} · ${countLabel} · ${t("transactions.subtitle.sources")}`;
 
   if (layout === "mobile") {

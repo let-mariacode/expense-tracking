@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+
 import type { ApiClient } from "../../api/client.ts";
 import type { AnalyticsParams, TrendInterval } from "../../api/schemas.ts";
 

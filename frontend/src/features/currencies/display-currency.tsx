@@ -1,10 +1,11 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+
 import { useTranslation } from "react-i18next";
+
 import { CurrencySelect } from "./CurrencySelect.tsx";
 
 const STORAGE_KEY = "display-currency";
 
-/** A saved choice, or null. A harmless preference: the code is validated, nothing else is kept. */
 function readChoice(): string | null {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
@@ -16,7 +17,6 @@ function readChoice(): string | null {
 }
 
 interface DisplayCurrencyState {
-  /** The currency amounts are also shown in; undefined until the profile has loaded. */
   currency: string | undefined;
   choose(code: string): void;
 }
@@ -26,12 +26,12 @@ const DisplayCurrencyContext = createContext<DisplayCurrencyState>({
   choose: () => undefined,
 });
 
-/** The display currency defaults to the user's base currency until they pick another. */
 export function DisplayCurrencyProvider(props: {
   baseCurrency: string | undefined;
   children: ReactNode;
 }) {
   const [choice, setChoice] = useState(readChoice);
+
   const currency = choice ?? props.baseCurrency;
 
   const value = useMemo<DisplayCurrencyState>(
@@ -42,9 +42,7 @@ export function DisplayCurrencyProvider(props: {
 
         try {
           localStorage.setItem(STORAGE_KEY, code);
-        } catch {
-          // Private mode: the choice then lasts until the page is closed.
-        }
+        } catch {}
       },
     }),
     [currency],
@@ -57,7 +55,6 @@ export function useDisplayCurrency(): DisplayCurrencyState {
   return useContext(DisplayCurrencyContext);
 }
 
-/** Header control that switches the display currency for every view. */
 export function DisplayCurrencySwitcher() {
   const { t } = useTranslation();
   const { currency, choose } = useDisplayCurrency();

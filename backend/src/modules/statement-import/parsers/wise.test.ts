@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+
 import { buildPdf, type TestPdfLine } from "../../../test/pdf-writer.js";
 import { wiseCsv, wiseLine } from "../../../test/statement-fixtures.js";
+import { WISE_HEADER } from "../../../test/statement-fixtures.js";
 import { buildXlsx } from "../../../test/xlsx-writer.js";
 import { readCsv } from "../readers/csv.reader.js";
 import { readPdf } from "../readers/pdf.reader.js";
 import { readXlsx } from "../readers/xlsx.reader.js";
 import { StatementFileError, type RowOutcome } from "../types.js";
-import { WISE_HEADER } from "../../../test/statement-fixtures.js";
+
 import { wiseParser } from "./wise.parser.js";
 
 const transactions = (outcomes: RowOutcome[]) =>
@@ -107,7 +109,6 @@ describe("Wise CSV / Excel parser", () => {
     );
 
     expect(row).toMatchObject({ amount: "-100.00", currency: "EUR" });
-    // The day only: the start of that day.
     expect(row?.occurredAt.toISOString()).toBe("2026-11-24T00:00:00.000Z");
   });
 
@@ -173,13 +174,12 @@ describe("Wise CSV / Excel parser", () => {
 function wiseRow(fields: Record<string, string | number>) {
   return WISE_HEADER.map((name) => {
     if (name === "Currency") return "EUR";
+
     if (name === "Description") return "Tea";
 
     return fields[name] ?? null;
   });
 }
-
-/* ------------------------------------------------------------------ PDF */
 
 const HEADER: TestPdfLine = [
   { text: "Description", x: 40 },
@@ -211,6 +211,7 @@ describe("PDF reader", () => {
       ["Hello", "World"],
       ["Next"],
     ]);
+
     expect(lines[0]?.cells[1]?.x0).toBeCloseTo(300);
   });
 

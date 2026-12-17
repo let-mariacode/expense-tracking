@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend, testUser, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -51,6 +53,7 @@ describe("onboarding", () => {
     await user.click(monobank);
 
     expect(monobank).toHaveAttribute("aria-pressed", "true");
+
     expect(screen.getByRole("button", { name: /Manually/ })).toHaveAttribute(
       "aria-pressed",
       "false",
@@ -66,6 +69,7 @@ describe("onboarding", () => {
     expect(await screen.findByRole("heading", { name: "Transactions" })).toBeVisible();
     expect(router.state.location.pathname).toBe("/transactions");
     expect(localStorage.getItem(`expense-tracking.onboarding.done.${testUser.id}`)).toBe("1");
+
     expect(localStorage.getItem(`expense-tracking.onboarding.methods.${testUser.id}`)).toBe(
       "monobank",
     );
@@ -83,6 +87,7 @@ describe("onboarding", () => {
     expect(
       await screen.findByRole("heading", { name: "How will you add transactions?" }),
     ).toBeVisible();
+
     expect(backend.count("POST", "/api/v1/wallets")).toBe(1);
   });
 
@@ -162,6 +167,7 @@ describe("password reset", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "If this address is registered, we have sent a password reset link to it.",
     );
+
     expect(backend.requests.some((r) => /reset|forgot/i.test(r.path))).toBe(false);
   });
 

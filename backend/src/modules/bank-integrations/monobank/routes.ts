@@ -1,7 +1,9 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { AppError, notFound } from "../../../shared/errors/app-error.js";
 import { errorResponseSchema } from "../../../shared/errors/error-response.js";
+
 import { statementItemSchema } from "./client.js";
 import { MAX_HISTORY_MONTHS, type MonobankService } from "./service.js";
 
@@ -56,7 +58,6 @@ const connectBodySchema = z
       .trim()
       .min(1)
       .max(200)
-      // Printable ASCII: it is sent as a header value.
       .regex(/^[\x21-\x7e]+$/),
     history_months: historyMonths,
   })
@@ -73,6 +74,7 @@ export const monobankRoutes: FastifyPluginAsyncZod<{
 
   const common = { tags: ["integrations"], security: [{ bearerAuth: [] }] };
   const config = rateLimited ? { rateLimit: { max: 5, timeWindow: 60_000 } } : {};
+
   const errors = {
     400: errorResponseSchema,
     401: errorResponseSchema,
@@ -179,15 +181,11 @@ const statementEventSchema = z.object({
   statementItem: statementItemSchema,
 });
 
-/**
- * Called by Monobank, which signs nothing: the unguessable secret in the URL is
- * the authentication. `logLevel: "warn"` keeps the request line, and so the
- * secret, out of the logs.
- */
 export const monobankWebhookRoutes: FastifyPluginAsyncZod<{
   service: MonobankService | undefined;
 }> = async (app, { service }) => {
   const params = z.object({ secret: z.string().min(1).max(100) });
+
   const options = { logLevel: "warn" as const };
 
   const find = async (secret: string) => {

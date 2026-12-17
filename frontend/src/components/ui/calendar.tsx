@@ -1,9 +1,11 @@
 import { useState } from "react";
+
+import { addDays, isSameDay, startOfMonth, startOfYear, subMonths } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { enUS, uk } from "react-day-picker/locale";
-import { addDays, isSameDay, startOfMonth, startOfYear, subMonths } from "date-fns";
 import { useTranslation } from "react-i18next";
+
 import { Button } from "./button.tsx";
 import { Chip } from "./chip.tsx";
 
@@ -14,11 +16,6 @@ interface FullRange {
 
 type PresetKey = "thisMonth" | "lastMonth" | "threeMonths" | "year";
 
-/**
- * Preset ranges. The mockup names them but not their exact bounds, so:
- * "3 months" is the current month and the two before it, "year" is 1 January
- * to today. Both end today. To be confirmed with the product owner.
- */
 export function presetRange(key: PresetKey, today: Date): FullRange {
   switch (key) {
     case "thisMonth":
@@ -47,16 +44,15 @@ function NavChevron({ orientation }: { orientation?: "up" | "down" | "left" | "r
   return <Icon aria-hidden className="size-4" />;
 }
 
-/** Date range picker, Monday first, with preset chips and Reset / Apply. */
 export function DateRangePicker(props: {
   value?: DateRange | undefined;
   onApply(range: DateRange): void;
   onReset?(): void;
-  /** Today, injectable for tests. */
   today?: Date;
 }) {
   const { t, i18n } = useTranslation();
   const [today] = useState(() => props.today ?? new Date());
+
   const locale = i18n.language === "uk" ? uk : enUS;
 
   const [range, setRange] = useState<DateRange | undefined>(props.value);

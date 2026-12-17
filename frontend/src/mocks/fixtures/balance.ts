@@ -1,4 +1,3 @@
-/** Total balance per day. Amounts are decimal strings, like the API returns money. */
 export interface BalancePoint {
   date: string;
   balance: string;

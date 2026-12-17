@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
+
 import { createI18n, type Language } from "@/i18n/index.ts";
+
 import { currencyLabel, currencyName } from "./currency-names.ts";
 
-/**
- * The list GET /api/v1/currencies returns (backend SUPPORTED_CURRENCIES,
- * 2026-11-30). Update it when the backend table changes.
- */
 const SUPPORTED_CURRENCIES = [
   "AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BIF BMD BND BOB BRL BSD BTN",
   "BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB",

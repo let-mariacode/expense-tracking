@@ -1,22 +1,20 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { createDatabase, type DatabaseConnection } from "../../infrastructure/database/client.js";
 import { refreshTokens } from "../../infrastructure/database/schema/index.js";
 import { TEST_DATABASE_URL } from "../../test/integration/env.js";
 import { testAuthConfig, truncateAll } from "../../test/test-app.js";
+
 import { createAuthService, type AuthService } from "./auth.service.js";
 
-/**
- * PGlite has a single connection, so the `SELECT ... FOR UPDATE` path in
- * AuthService.refresh only runs serially there. These tests use a real pool
- * so concurrent refreshes really race for the row lock.
- */
 describe("refresh-token rotation under concurrency (real PostgreSQL)", () => {
   let connection: DatabaseConnection;
   let auth: AuthService;
 
   beforeAll(() => {
     connection = createDatabase(TEST_DATABASE_URL);
+
     auth = createAuthService({
       db: connection.db,
       config: testAuthConfig,
@@ -53,9 +51,6 @@ describe("refresh-token rotation under concurrency (real PostgreSQL)", () => {
       expect(failure.reason).toMatchObject({ statusCode: 401, code: "invalid_refresh_token" });
     }
 
-    // The losers presented a token that was revoked by then, which counts as
-    // reuse: the whole family, including the winner's new token, is revoked.
-    // This is the documented trade-off in docs/auth.md.
     const rows = await familyRows(user.id);
 
     expect(rows).toHaveLength(2);
@@ -73,6 +68,7 @@ describe("refresh-token rotation under concurrency (real PostgreSQL)", () => {
     const second = await auth.refresh(first.refreshToken);
 
     const rows = await familyRows(user.id);
+
     const active = rows.filter((row) => row.revokedAt === null);
 
     expect(second.refreshToken).not.toBe(first.refreshToken);

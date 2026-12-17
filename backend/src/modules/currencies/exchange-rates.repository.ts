@@ -1,13 +1,12 @@
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { exchangeRates, type ExchangeRateRow } from "../../infrastructure/database/schema/index.js";
+
 import type { ProviderRate } from "./rates.types.js";
 
-/** Rates are stored by the Kyiv calendar date, the NBU's own. */
 export const RATE_TIME_ZONE = "Europe/Kyiv";
 
-// Built once: creating a formatter costs far more than using it, and reports
-// ask for the day of every transaction. The en-CA locale formats as YYYY-MM-DD.
 const kyivDayFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: RATE_TIME_ZONE,
   year: "numeric",
@@ -15,7 +14,6 @@ const kyivDayFormat = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-/** YYYY-MM-DD of an instant in Kyiv. */
 export function kyivDate(instant: Date): string {
   return kyivDayFormat.format(instant);
 }
@@ -35,7 +33,6 @@ export function createExchangeRatesRepository(db: Database) {
         );
     },
 
-    /** The stored rates of many days at once, so a whole range is converted with one query. */
     async findByDates(
       dates: readonly string[],
       currencies: readonly string[],
@@ -54,10 +51,6 @@ export function createExchangeRatesRepository(db: Database) {
         );
     },
 
-    /**
-     * For each currency, the stored rate of the nearest other day: the closest
-     * earlier one, or the closest later one when nothing earlier is stored.
-     */
     async neighbours(
       date: string,
       currencies: readonly string[],
@@ -89,15 +82,12 @@ export function createExchangeRatesRepository(db: Database) {
           );
 
       for (const row of await query("after")) found.set(row.currency, row);
+
       for (const row of await query("before")) found.set(row.currency, row);
 
       return found;
     },
 
-    /**
-     * Stores a day's NBU rates. A stored rate is never replaced (transactions
-     * refer to it), so a second fetch of the same day changes nothing.
-     */
     async insertDay(date: string, rates: readonly ProviderRate[]): Promise<void> {
       if (rates.length === 0) return;
 
@@ -115,7 +105,6 @@ export function createExchangeRatesRepository(db: Database) {
         .onConflictDoNothing();
     },
 
-    /** Kyiv dates of past transactions in a foreign currency for which no NBU rate of that day is stored at all. */
     async datesMissingRates(limit: number): Promise<string[]> {
       const result = (await db.execute(sql`
         SELECT DISTINCT d FROM (
@@ -135,7 +124,6 @@ export function createExchangeRatesRepository(db: Database) {
       return result.rows.map((row) => row.d);
     },
 
-    /** Points every unlinked transaction at the stored rate of its currency and day. Returns how many. */
     async linkTransactions(): Promise<number> {
       const result = (await db.execute(sql`
         UPDATE transactions t

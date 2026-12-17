@@ -1,6 +1,11 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import { toHistoricalConversionResponse } from "../currencies/rates.schemas.js";
+import type { RatesService } from "../currencies/rates.service.js";
+
+import type { SplitsService } from "./splits.service.js";
 import {
   listTransactionsQuerySchema,
   markTransferBodySchema,
@@ -10,9 +15,6 @@ import {
   transferResponseSchema,
   updateTransactionBodySchema,
 } from "./transactions.schemas.js";
-import { toHistoricalConversionResponse } from "../currencies/rates.schemas.js";
-import type { RatesService } from "../currencies/rates.service.js";
-import type { SplitsService } from "./splits.service.js";
 import type { TransactionsService } from "./transactions.service.js";
 
 const toDate = (value: string | undefined) => (value === undefined ? undefined : new Date(value));
@@ -79,7 +81,6 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
 
       const displayCurrency = query.display_currency;
 
-      // Each row is converted at the NBU rates of its own day, never at today's.
       const conversions = displayCurrency
         ? await ratesService.convertAtTransactionDates(
             rows.map((row) => ({

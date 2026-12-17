@@ -1,33 +1,22 @@
 import type { Logger } from "pino";
+
 import { safeErrorText } from "../../shared/logging/errors.js";
 
-/**
- * A job that will not be retried again. It carries no job data (which may be
- * personal) and an error message cleaned of query parameters.
- */
 export interface JobAlert {
   queue: string;
   job: string;
   jobId: string | undefined;
   attemptsMade: number;
   maxAttempts: number;
-  /** True when the error is one a retry cannot fix. */
   permanent: boolean;
   error: string;
   at: string;
 }
 
-/** Delivers an alert somewhere a person looks. It must never throw into the worker. */
 export type AlertSink = (alert: JobAlert) => Promise<void>;
 
 const WEBHOOK_TIMEOUT_MS = 5000;
 
-/**
- * Posts the alert as JSON to a webhook (Slack, Discord, ntfy, a small relay).
- * `text` is a ready-to-read line for services that show only that field. The
- * URL is a secret of its own and is never logged. A failed delivery is logged
- * as a warning and does not affect the job.
- */
 export function createWebhookAlertSink(
   url: string,
   logger: Pick<Logger, "warn">,

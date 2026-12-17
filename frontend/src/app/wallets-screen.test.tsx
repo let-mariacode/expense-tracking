@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -22,7 +24,6 @@ const wallets = [
   },
 ];
 
-/** Fixed conversions to the hryvnia, as decimal strings. */
 const inHryvnia: Record<string, string> = { "w-usd": "49600.00", "w-eur": "38700.00" };
 
 const row = (id: string, walletId: string, description: string) => ({
@@ -56,7 +57,6 @@ beforeEach(() => {
   backend.hasRefreshCookie = true;
   backend.wallets = wallets;
 
-  // To the hryvnia, at fixed rates: 1 240 USD = 49 600, 860 EUR = 38 700.
   backend.convertWallet = (wallet, currency) => ({
     status: "ok",
     amount: inHryvnia[wallet.id] ?? wallet.balance,
@@ -99,7 +99,6 @@ describe("wallets screen", () => {
 
     expect(await screen.findByText(/4 wallets in 3 currencies · total/)).toBeInTheDocument();
 
-    // Per currency: the sum of the balances in that currency.
     expect(screen.getByText("In dollars")).toBeInTheDocument();
     expect(screen.getByText("$1,240.00", { selector: "div > span" })).toBeInTheDocument();
     expect(screen.getByText("€860.00", { selector: "div > span" })).toBeInTheDocument();
@@ -132,9 +131,11 @@ describe("wallets screen", () => {
 
   it("creates a manual wallet in the inline panel and selects it", async () => {
     const user = renderApp();
+
     const panel = within(await screen.findByRole("region", { name: "New wallet" }));
 
     await user.type(panel.getByLabelText("Name"), "Savings");
+
     await user.click(
       within(panel.getByRole("group", { name: "Data source" })).getByRole("button", {
         name: "Monobank",
@@ -149,7 +150,6 @@ describe("wallets screen", () => {
       await screen.findByRole("region", { name: "Savings: recent operations" }),
     ).toBeInTheDocument();
 
-    // The source is only a hint: the wallet is a manual one.
     const body = backend.requests.find((r) => r.method === "POST" && r.path === "/api/v1/wallets");
 
     expect(JSON.parse(String(body?.body))).toEqual({
@@ -162,11 +162,13 @@ describe("wallets screen", () => {
 
   it("validates the name before sending", async () => {
     const user = renderApp();
+
     const panel = within(await screen.findByRole("region", { name: "New wallet" }));
 
     await user.click(panel.getByRole("button", { name: "Create" }));
 
     expect(await panel.findByRole("alert")).toBeInTheDocument();
+
     expect(backend.requests.some((r) => r.method === "POST" && r.path === "/api/v1/wallets")).toBe(
       false,
     );
@@ -187,6 +189,7 @@ describe("wallets screen", () => {
     expect(await screen.findByRole("button", { name: /Wallet cash/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
+
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Archive" }),
     );
@@ -205,6 +208,7 @@ describe("wallets screen", () => {
     renderApp();
 
     expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
+
     expect(screen.getByRole("link", { name: "Connect Monobank" })).toHaveAttribute(
       "href",
       "/monobank",
@@ -235,6 +239,7 @@ describe("wallets screen", () => {
     expect(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Create wallet" }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole("region", { name: "New wallet" })).not.toBeInTheDocument();
   });
 });

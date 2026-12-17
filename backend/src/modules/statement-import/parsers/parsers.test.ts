@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildXlsx } from "../../../test/xlsx-writer.js";
+
 import {
   excelSerial,
   privatRow,
@@ -7,11 +7,13 @@ import {
   revolutCsv,
   revolutLine,
 } from "../../../test/statement-fixtures.js";
+import { buildXlsx } from "../../../test/xlsx-writer.js";
 import { readCsv } from "../readers/csv.reader.js";
 import { readXlsx } from "../readers/xlsx.reader.js";
 import { StatementFileError, type RowOutcome } from "../types.js";
-import { createGenericParser } from "./generic.parser.js";
+
 import { genericMappingSchema, type GenericMapping } from "./generic.mapping.js";
+import { createGenericParser } from "./generic.parser.js";
 import { privatbankParser } from "./privatbank.parser.js";
 import { revolutParser } from "./revolut.parser.js";
 
@@ -489,6 +491,7 @@ describe("generic parser", () => {
     );
 
     expect(transactions(outcomes).map((row) => row.amount)).toEqual(["-10.00", "20.00"]);
+
     expect(
       outcomes.slice(2).map((outcome) => (outcome.kind === "error" ? outcome.code : outcome.kind)),
     ).toEqual(["invalid_amount", "invalid_amount"]);
@@ -532,6 +535,7 @@ describe("generic parser", () => {
     expect(
       outcomes.map((outcome) => (outcome.kind === "error" ? outcome.code : outcome.kind)),
     ).toEqual(["transaction", "settlement_required", "transaction"]);
+
     expect(transactions(outcomes)[0]).toMatchObject({
       amount: "-10.00",
       currency: "USD",
@@ -551,30 +555,39 @@ describe("generic parser", () => {
     const base = { date: "Date", date_format: "ISO" };
 
     expect(genericMappingSchema.safeParse({ ...base }).success).toBe(false);
+
     expect(
       genericMappingSchema.safeParse({ ...base, amount: "A", debit: "D", credit: "C" }).success,
     ).toBe(false);
+
     expect(genericMappingSchema.safeParse({ ...base, debit: "D" }).success).toBe(false);
+
     expect(
       genericMappingSchema.safeParse({ ...base, amount: "A", invert_sign: true }).success,
     ).toBe(true);
+
     expect(
       genericMappingSchema.safeParse({ ...base, debit: "D", credit: "C", invert_sign: true })
         .success,
     ).toBe(false);
+
     expect(genericMappingSchema.safeParse({ ...base, amount: "A", header_row: 0 }).success).toBe(
       false,
     );
+
     expect(
       genericMappingSchema.safeParse({ date: 1, date_format: "ISO", amount: 2, header_row: 0 })
         .success,
     ).toBe(true);
+
     expect(
       genericMappingSchema.safeParse({ ...base, amount: "A", time_zone: "+03:00" }).success,
     ).toBe(false);
+
     expect(genericMappingSchema.safeParse({ ...base, amount: "A", unknown: 1 }).success).toBe(
       false,
     );
+
     expect(
       genericMappingSchema.safeParse({ ...base, amount: "A", date_format: "dd-mm" }).success,
     ).toBe(false);

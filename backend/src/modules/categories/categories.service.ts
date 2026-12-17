@@ -3,6 +3,7 @@ import type { CategoryRow } from "../../infrastructure/database/schema/index.js"
 import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { normalizeText } from "../../shared/text/normalize.js";
 import { createTransactionsRepository } from "../transactions/transactions.repository.js";
+
 import { createCategoriesRepository } from "./categories.repository.js";
 
 export const categoryNotFound = () => notFound("category_not_found", "Category not found");
@@ -19,7 +20,6 @@ async function rejectDuplicate<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-/** Throws unless the category exists for this user and the user may change it. */
 async function assertEditable(
   db: Database,
   userId: string,
@@ -61,7 +61,6 @@ export function createCategoriesService(deps: { db: Database }) {
       return updated;
     },
 
-    /** Transactions in the category become uncategorized; each change is audited. */
     async delete(userId: string, id: string): Promise<void> {
       await deps.db.transaction(async (tx) => {
         await assertEditable(tx, userId, id, "update");

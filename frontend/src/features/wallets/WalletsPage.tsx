@@ -1,8 +1,10 @@
+import { useState } from "react";
+
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus, Wallet as WalletIcon } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import type { Wallet } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout, type ShellLayout } from "@/app/layouts/use-layout.ts";
@@ -12,8 +14,8 @@ import { ErrorCard } from "@/components/ui/error-state.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
-import { TransactionAmount } from "@/features/transactions/TransactionList.tsx";
 import { transactionsQueryOptions } from "@/features/transactions/queries.ts";
+import { TransactionAmount } from "@/features/transactions/TransactionList.tsx";
 import {
   avatarStyle,
   categoryOf,
@@ -23,17 +25,17 @@ import {
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
+import { walletsQueryOptions } from "./queries.ts";
+import { totalIn, totalsByCurrency } from "./view.ts";
 import { AddWalletTile, WalletCard, WalletRow } from "./WalletCards.tsx";
 import { WalletDialog } from "./WalletDialog.tsx";
 import { WalletForm } from "./WalletForm.tsx";
-import { walletsQueryOptions } from "./queries.ts";
-import { totalIn, totalsByCurrency } from "./view.ts";
 
 const PANEL_NAME_ID = "new-wallet-panel-name";
 
 const SECTION = "rounded-24 border border-border bg-card";
 
-/** The last three operations of the selected wallet. */
 function Operations(props: { wallet: Wallet; onEdit(): void }) {
   const api = useApi();
   const { t } = useTranslation();
@@ -125,7 +127,6 @@ function Operations(props: { wallet: Wallet; onEdit(): void }) {
   );
 }
 
-/** The desktop panel for a new wallet. */
 function NewWalletPanel({ onCreated }: { onCreated?: (wallet: Wallet) => void }) {
   const { t } = useTranslation();
   const [version, setVersion] = useState(0);
@@ -138,7 +139,6 @@ function NewWalletPanel({ onCreated }: { onCreated?: (wallet: Wallet) => void })
       <h2 className="text-18 font-extrabold">{t("wallets.newWallet")}</h2>
 
       <WalletForm
-        // "Cancel" resets the form: a new key is a new, empty form.
         key={version}
         variant="panel"
         {...(onCreated ? { onCreated } : {})}
@@ -233,8 +233,10 @@ export function WalletsPage() {
 
   const mobile = layout === "mobile";
   const desktop = layout === "desktop";
+
   const visible = wallets.data.filter((wallet) => showArchived || !wallet.archived);
   const active = wallets.data.filter((wallet) => !wallet.archived);
+
   const selected = visible.find((wallet) => wallet.id === selectedId) ?? visible[0];
 
   const openNew = () => {
@@ -286,6 +288,7 @@ export function WalletsPage() {
   }
 
   const total = displayCurrency ? totalIn(active, displayCurrency) : null;
+
   const money = (amount: string) =>
     displayCurrency ? formatMoney(amount, displayCurrency, { locale: i18n.language }) : "—";
 

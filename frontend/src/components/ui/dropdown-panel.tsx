@@ -1,22 +1,20 @@
 import { Check, ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
+
 import { cn } from "@/lib/utils.ts";
 
 export interface DropdownOption {
   value: string;
   label: string;
-  /** Muted value on the right, for example a count. */
   hint?: string;
 }
 
-/** Multi-select: a trigger button and a panel of checkbox items that stays open while choosing. */
 export function MultiSelectDropdown(props: {
   label: string;
   options: readonly DropdownOption[];
   values: readonly string[];
   onValuesChange(values: string[]): void;
   disabled?: boolean;
-  /** A leading item that clears the choice, for example "All wallets". */
   allLabel?: string;
 }) {
   const { options, values } = props;
@@ -71,7 +69,6 @@ export function MultiSelectDropdown(props: {
               key={option.value}
               checked={values.includes(option.value)}
               onCheckedChange={(checked) => toggle(option.value, checked === true)}
-              // Keep the panel open so several items can be chosen.
               onSelect={(event) => event.preventDefault()}
               className="group/item flex cursor-pointer items-center gap-3 rounded-10 px-3 py-2.5 text-14 outline-hidden focus-visible:bg-row-hover data-highlighted:bg-row-hover data-[state=checked]:bg-row-selected data-[state=checked]:font-bold"
             >

@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils.ts";
 
-/** A pulsing placeholder; the pulse stops under prefers-reduced-motion. */
 export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -11,7 +10,6 @@ export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-/** Avatar, two text lines and a trailing value, as in a transaction list. */
 export function SkeletonRow() {
   return (
     <div className="flex items-center gap-3 p-3">
@@ -27,7 +25,6 @@ export function SkeletonRow() {
   );
 }
 
-/** A large block, for example a balance. */
 export function SkeletonHero({ className }: { className?: string }) {
   return <Skeleton className={cn("h-17.5 rounded-16", className)} />;
 }

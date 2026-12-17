@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+
 import type { RateStore } from "../modules/currencies/rate-cache.js";
 import {
   RateProviderError,
@@ -27,7 +28,6 @@ export const rate = (currency: string, value: string, day = "2026-11-30"): Provi
   effectiveAt: new Date(`${day}T00:00:00Z`),
 });
 
-/** NBU fake: answers per date from a table; a missing date is "nothing published". */
 export function fakeNbu(table: Record<string, ProviderRate[]> = {}) {
   const state = { down: false, table };
 

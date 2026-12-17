@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { parseAmountInput } from "./amount-input.ts";
 
 describe("parseAmountInput", () => {

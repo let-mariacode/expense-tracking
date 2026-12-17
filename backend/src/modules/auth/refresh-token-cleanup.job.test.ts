@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
+
 import type { Logger } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { refreshTokens, users } from "../../infrastructure/database/schema/index.js";
 import { createTestDatabase, truncateAll } from "../../test/test-app.js";
+
 import {
   REFRESH_TOKEN_CLEANUP_JOB,
   REFRESH_TOKEN_RETENTION_DAYS,
@@ -82,33 +85,31 @@ describe("refresh-token cleanup job", () => {
       jobName: REFRESH_TOKEN_CLEANUP_JOB,
       repeat: { pattern: "15 3 * * *", tz: "UTC" },
     });
+
     expect(REFRESH_TOKEN_RETENTION_DAYS).toBe(7);
   });
 
   it("deletes only tokens that can no longer matter", async () => {
-    // Live family: the current token plus an older rotated (revoked) one.
-    // The revoked one must stay for reuse detection.
     const live = randomUUID();
+
     await insertToken("a1", live, 20);
     await insertToken("a2", live, 19, 10);
 
-    // Logged out 10 days ago: whole family revoked, past retention.
     const loggedOutLongAgo = randomUUID();
+
     await insertToken("b1", loggedOutLongAgo, 15, 10);
     await insertToken("b2", loggedOutLongAgo, 14, 12);
 
-    // Logged out 2 days ago: dead, but still inside retention.
     const loggedOutRecently = randomUUID();
+
     await insertToken("c1", loggedOutRecently, 25, 2);
 
-    // Expired 8 days ago, never revoked: past retention.
     await insertToken("d1", randomUUID(), -8);
 
-    // Expired 3 days ago: inside retention.
     await insertToken("e1", randomUUID(), -3);
 
-    // Expired 9 days ago but in a family that still has a live token.
     const mixed = randomUUID();
+
     await insertToken("f1", mixed, -9, 30);
     await insertToken("f2", mixed, 5);
 

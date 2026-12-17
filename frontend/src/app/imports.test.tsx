@@ -3,8 +3,10 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { importPolling } from "../features/imports/queries.ts";
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -29,7 +31,6 @@ function renderImports() {
 
   render(<App instance={instance} />);
 
-  // The accept filter of the file input is the browser's job; the page checks the file itself.
   return userEvent.setup({ applyAccept: false });
 }
 
@@ -83,6 +84,7 @@ describe("import page", () => {
     expect(
       await screen.findByText(/Excel file \(XLSX\) with the table in columns A to I/),
     ).toBeInTheDocument();
+
     expect(screen.queryByText("Columns of the file")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Revolut" }));
@@ -151,7 +153,6 @@ describe("import page", () => {
       file: "file:november.xlsx",
     });
 
-    // The file is the last field, and the browser sets the content type with the boundary.
     expect(Object.keys(upload?.form ?? {}).at(-1)).toBe("file");
     expect(upload?.headers["content-type"]).toBeUndefined();
 
@@ -200,6 +201,7 @@ describe("import page", () => {
     await user.click(screen.getByRole("button", { name: "Upload and import" }));
 
     const heading = await screen.findByRole("heading", { name: "Rows that could not be imported" });
+
     const table = within(heading.closest("section") as HTMLElement).getByRole("table");
 
     const rows = within(table)
@@ -212,7 +214,6 @@ describe("import page", () => {
       "10The row is in a different currency than the wallet.Error",
     ]);
 
-    // The server's own wording is never shown.
     expect(screen.queryByText("english text from the server")).not.toBeInTheDocument();
   });
 
@@ -375,7 +376,6 @@ describe("import page", () => {
 
     await chooseFile(user, new File(["a,b"], "bank.csv", { type: "text/csv" }));
 
-    // Nothing is sent while the mapping is incomplete.
     await user.click(screen.getByRole("button", { name: "Upload and import" }));
 
     expect(await screen.findByText("Name the date column.")).toBeInTheDocument();
@@ -448,6 +448,7 @@ describe("import page", () => {
     await chooseFile(user, xlsx("november.xlsx", 84 * 1024));
 
     expect(screen.getByText("november.xlsx")).toBeInTheDocument();
+
     expect(
       screen.getByText("84 KB · the file is not kept after it has been read"),
     ).toBeInTheDocument();
@@ -456,6 +457,7 @@ describe("import page", () => {
     await screen.findByText("The import is finished.");
 
     expect(screen.queryByRole("button", { name: "Upload and import" })).not.toBeInTheDocument();
+
     expect(screen.getByRole("link", { name: "To transactions" })).toHaveAttribute(
       "href",
       "/transactions",
@@ -487,7 +489,6 @@ describe("import page", () => {
   });
 });
 
-/** The number shown under a label of the result. */
 function count(label: string): string | null | undefined {
   return screen.getByText(label).closest("div")?.querySelector("dd")?.textContent;
 }

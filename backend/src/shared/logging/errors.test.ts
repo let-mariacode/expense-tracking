@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import { safeErrorText, serializeError } from "./errors.js";
 
-/** The shape of a Drizzle query failure: the SQL and its parameters are in the message. */
 function queryFailure() {
   const cause = Object.assign(new Error("duplicate key value violates unique constraint"), {
     code: "23505",

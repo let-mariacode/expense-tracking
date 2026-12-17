@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
+
 import type { Category, Transaction, Wallet } from "@/api/schemas.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { categoryName } from "@/features/categories/category-names.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { RefundLink } from "./RefundLink.tsx";
 import { TransactionAmount } from "./TransactionList.tsx";
 import { avatarStyle, initials, transactionNote, transactionTitle, walletOf } from "./view.ts";
@@ -19,11 +21,6 @@ function Row(props: { label: string; value: string }) {
   );
 }
 
-/**
- * Everything about one transaction, in the three places it appears: the
- * desktop aside (with a note field), the tablet drawer and the mobile sheet
- * (with a note row and, for automatic categories, the rule box).
- */
 export function TransactionDetail(props: {
   transaction: Transaction;
   wallets: readonly Wallet[];
@@ -31,22 +28,25 @@ export function TransactionDetail(props: {
   variant: "aside" | "drawer" | "sheet";
   onEdit(): void;
   onDelete(): void;
-  /** Opens the split editor; absent where splitting is not offered. */
   onSplit?(): void;
 }) {
   const { t, i18n } = useTranslation();
+
   const { transaction, variant } = props;
 
   const title = transactionTitle(transaction, t);
   const note = transactionNote(transaction);
   const wallet = walletOf(transaction, props.wallets);
   const category = props.categories.find((candidate) => candidate.id === transaction.category_id);
+
   const categoryLabel = category ? categoryName(category, t) : t("categories.none");
+
   const date = new Date(transaction.occurred_at).toLocaleDateString(i18n.language, {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+
   const converted =
     transaction.converted?.status === "ok" &&
     transaction.converted.currency !== transaction.settlement_currency
@@ -55,10 +55,12 @@ export function TransactionDetail(props: {
           signDisplay: "exceptZero",
         })
       : null;
+
   const automatic =
     transaction.category_id !== null &&
     transaction.category_source !== null &&
     transaction.category_source !== "manual";
+
   const big = variant === "aside" ? "h-11 rounded-12" : "h-12 rounded-14";
 
   return (

@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import type {
   Category,
   CategoryKind,
@@ -25,31 +27,23 @@ import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { fromLocalInput, toLocalInput } from "@/lib/dates.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { invalidateMoney } from "./queries.ts";
 import { TransferPicker } from "./TransferPicker.tsx";
 
 type Mode = "expense" | "income" | "transfer";
 
 interface TransactionFormProps {
-  /** Wallets that can be chosen. */
   wallets: readonly Wallet[];
   categories: readonly Category[];
-  /** The transaction being edited; absent when adding a new one. */
   transaction?: Transaction;
   onDone(): void;
 }
 
 const LABEL = "text-13 font-semibold text-muted-foreground";
 
-/** The body of an edit of a bank or imported transaction. */
 type CategoryOnlyInput = Pick<TransactionInput, "category_id">;
 
-/**
- * Add or edit a transaction. The person enters positive amounts and picks
- * expense, income or transfer; the API's signed amount is built here, on the
- * strings. Only a manual transaction can be changed in full; for a bank or
- * imported one just the category can be, as before.
- */
 export function TransactionForm({
   wallets,
   categories,
@@ -68,38 +62,43 @@ export function TransactionForm({
   const [mode, setMode] = useState<Mode>(
     transaction && !transaction.amount.startsWith("-") ? "income" : "expense",
   );
+
   const [amount, setAmount] = useState(transaction ? withoutSign(transaction.amount) : "");
   const [walletId, setWalletId] = useState(transaction?.wallet_id ?? "");
   const [toWalletId, setToWalletId] = useState("");
-  /** A transfer between wallets of different currencies: what the other wallet receives. */
   const [received, setReceived] = useState("");
   const [chosenCurrency, setCurrency] = useState(transaction?.currency);
+
   const [charged, setCharged] = useState(
     transaction && transaction.currency !== transaction.settlement_currency
       ? withoutSign(transaction.settlement_amount)
       : "",
   );
+
   const [categoryId, setCategoryId] = useState(transaction?.category_id ?? "");
   const [date, setDate] = useState(initialDate);
   const [description, setDescription] = useState(transaction?.description ?? "");
   const [invalid, setInvalid] = useState<TranslationKey>();
   const [pickingTransfer, setPickingTransfer] = useState(false);
 
-  /** The category just chosen by hand, while asking whether to make it a rule. */
   const [offered, setOffered] = useState<Category>();
 
   const wallet = wallets.find((candidate) => candidate.id === walletId) ?? wallets[0];
+
   const toWallet = wallets.find((candidate) => candidate.id === toWalletId);
+
   const currency =
     mode === "transfer"
       ? (wallet?.currency ?? "UAH")
       : (chosenCurrency ?? wallet?.currency ?? "UAH");
+
   const crossCurrency =
     mode === "transfer" &&
     !editing &&
     wallet !== undefined &&
     toWallet !== undefined &&
     toWallet.currency !== wallet.currency;
+
   const foreign = mode !== "transfer" && wallet !== undefined && currency !== wallet.currency;
   const isTransfer = transaction ? transaction.transfer_transaction_id !== null : false;
   const kind: CategoryKind = mode === "income" ? "income" : "expense";
@@ -113,16 +112,12 @@ export function TransactionForm({
     ): Promise<Transaction | undefined> => {
       if (transaction) return api.updateTransaction(transaction.id, input);
 
-      // Only a locked (bank or imported) row sends the category alone, and it is never new.
       if (!("wallet_id" in input)) return undefined;
 
       if (mode !== "transfer") return api.createTransaction(input);
 
-      // A transfer is two transactions, one out and one in, linked afterwards.
-      // If any step fails the ones already made are removed again.
       const created: string[] = [];
 
-      // Between wallets of different currencies the credited amount is typed in, never derived.
       const receivedAmount =
         toWallet && wallet && toWallet.currency !== wallet.currency
           ? (parseAmountInput(received, { minorUnits: minorUnits(toWallet.currency) }) ?? undefined)
@@ -157,7 +152,6 @@ export function TransactionForm({
 
       const category = categories.find((c) => c.id === input.category_id && c.kind === kind);
 
-      // A rule is only ever created when the user says so.
       if (transaction && category && updated?.merchant_key) {
         setOffered(category);
 
@@ -201,10 +195,7 @@ export function TransactionForm({
     },
   });
 
-  /** The request body, or the key of the first problem. */
   function buildInput(): TransactionInput | CategoryOnlyInput | TranslationKey {
-    // Bank and imported rows: only the category can change. Any other field in the
-    // request, even an unchanged one, is refused by the API (`source_data_immutable`).
     if (locked) {
       return categoryId !== (transaction.category_id ?? "")
         ? { category_id: categoryId || null }
@@ -224,6 +215,7 @@ export function TransactionForm({
     }
 
     const sign = mode === "income" ? "" : "-";
+
     const parsed = parseAmountInput(amount, { minorUnits: minorUnits(currency) });
 
     if (parsed === null) return "validation.amountInvalid";
@@ -243,12 +235,10 @@ export function TransactionForm({
       input.settlement_amount = `${sign}${settlement}`;
     }
 
-    // Sent only when changed: an unchanged category must not count as a manual choice.
     if (mode !== "transfer" && categoryId !== (transaction?.category_id ?? "")) {
       input.category_id = categoryId || null;
     }
 
-    // Sent only when changed: the input has no seconds, so resending would drop them.
     if (date !== initialDate) {
       const instant = fromLocalInput(date);
 
@@ -277,9 +267,11 @@ export function TransactionForm({
   }
 
   const failure = save.error ?? makeRule.error ?? reclassify.error ?? unmark.error;
+
   const serverError = failure
     ? (Object.values(fieldErrorKeys(failure))[0] ?? errorMessageKey(failure))
     : undefined;
+
   const error = invalid ?? serverError;
 
   const submitLabel = save.isPending
@@ -402,7 +394,6 @@ export function TransactionForm({
           onChange={(event) => {
             setWalletId(event.target.value);
 
-            // A new transaction follows the wallet's currency.
             if (!transaction) setCurrency(undefined);
           }}
         >

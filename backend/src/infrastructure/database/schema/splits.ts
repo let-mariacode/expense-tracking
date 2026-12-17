@@ -10,18 +10,11 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
 import { categories } from "./categories.js";
 import { transactions } from "./transactions.js";
 import { users } from "./users.js";
 
-/**
- * The parts of one purchase (Phase 7). The source transaction stays untouched;
- * its parts are listed here, in the wallet currency, with the same sign as the
- * source. Together they cover the whole settlement amount: the service checks
- * the sum while it holds a lock on the source row.
- *
- * Analytics count these rows instead of the source transaction.
- */
 export const transactionSplits = pgTable(
   "transaction_splits",
   {
@@ -32,9 +25,7 @@ export const transactionSplits = pgTable(
     transactionId: uuid("transaction_id")
       .notNull()
       .references(() => transactions.id, { onDelete: "cascade" }),
-    /** Order shown to the user, 0-based. */
     position: integer("position").notNull(),
-    /** Settlement currency of the source, signed like the source. */
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
     note: text("note").notNull().default(""),

@@ -1,23 +1,23 @@
 import { useTranslation } from "react-i18next";
+
 import type { Category, Transaction } from "@/api/schemas.ts";
 import type { ShellLayout } from "@/app/layouts/use-layout.ts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
+
 import { SplitEditor } from "./SplitEditor.tsx";
 
-/** The split editor in a dialog, or a bottom sheet on mobile. */
 export function SplitDialog(props: {
-  /** The purchase being divided; the dialog is closed while it is undefined. */
   transaction: Transaction | undefined;
   categories: readonly Category[];
   layout: ShellLayout;
   onClose(): void;
 }) {
   const { t } = useTranslation();
+
   const { transaction } = props;
 
   const editor = transaction ? (
-    // A fresh editor for every purchase and every saved version of its parts.
     <SplitEditor
       key={`${transaction.id}:${transaction.splits.map((part) => part.id).join(",")}`}
       transaction={transaction}

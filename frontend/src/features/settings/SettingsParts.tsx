@@ -1,15 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+
 import { useTranslation } from "react-i18next";
+
+import { useLayout } from "@/app/layouts/use-layout.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog.tsx";
 import { ErrorLine } from "@/components/ui/error-state.tsx";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
 import { AuthField } from "@/features/auth/AuthCard.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
-import { useLayout } from "@/app/layouts/use-layout.ts";
 import { cn } from "@/lib/utils.ts";
 
-/** A card with a heading; its rows are SettingRow. */
 export function SettingsSection(props: { title: string; children: ReactNode }) {
   const mobile = useLayout() === "mobile";
 
@@ -27,12 +28,10 @@ export function SettingsSection(props: { title: string; children: ReactNode }) {
   );
 }
 
-/** Name and description on the left, the control on the right; wraps on narrow screens. */
 export function SettingRow(props: {
   title: string;
   description: ReactNode;
   children: ReactNode;
-  /** Shown under the row, for a message about the control. */
   note?: ReactNode;
 }) {
   return (
@@ -53,7 +52,6 @@ export function SettingRow(props: {
 export const ACTION_BUTTON = "h-10 rounded-14 px-4 text-14";
 
 export interface FormField {
-  /** Also the key of the field in the values given to `onSubmit` and in `fieldErrors`. */
   name: string;
   label: string;
   type?: string;
@@ -66,12 +64,6 @@ export interface FormField {
 
 type Values = Record<string, string>;
 
-/**
- * A dialog (a bottom sheet on mobile) with a small form. It keeps what is
- * typed, checks it with `validate` before sending, and shows the server's
- * answer: a message per field, or one for the whole form. The form is built
- * again each time the dialog opens, so nothing typed survives a close.
- */
 export function FormDialog(props: {
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -79,17 +71,12 @@ export function FormDialog(props: {
   description: string;
   submitLabel: string;
   pendingLabel: string;
-  /** "danger" for an action that cannot be undone. */
   tone?: "default" | "danger";
   fields: FormField[];
   pending: boolean;
-  /** The server's message for the whole form. */
   error?: TranslationKey | undefined;
-  /** The server's messages per field. */
   fieldErrors?: Record<string, TranslationKey | undefined>;
-  /** Messages per field name; the form is not sent while there are any. */
   validate?(values: Values): Record<string, TranslationKey>;
-  /** The submit button stays disabled while this is false. */
   canSubmit?(values: Values): boolean;
   onSubmit(values: Values): void;
 }) {
@@ -132,6 +119,7 @@ function DialogForm(props: Parameters<typeof FormDialog>[0]) {
   const [values, setValues] = useState<Values>(() =>
     Object.fromEntries(props.fields.map((field) => [field.name, field.initial ?? ""])),
   );
+
   const [localErrors, setLocalErrors] = useState<Record<string, TranslationKey>>({});
 
   const danger = props.tone === "danger";

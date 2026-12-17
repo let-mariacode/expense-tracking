@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { users, wallets } from "../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
@@ -133,6 +134,7 @@ describe("change e-mail", () => {
 describe("change password", () => {
   it("needs the current password and leaves sessions alone when it is wrong", async () => {
     const first = await login("alice@example.com", PASSWORD);
+
     const token = refreshCookieOf(first)?.value ?? "";
 
     const res = await alice.post("/auth/change-password", {
@@ -155,6 +157,7 @@ describe("change password", () => {
 
   it("ends every other session, keeps this device signed in and switches the password", async () => {
     const other = await login("alice@example.com", PASSWORD);
+
     const otherToken = refreshCookieOf(other)?.value ?? "";
 
     const res = await alice.post("/auth/change-password", {
@@ -170,7 +173,6 @@ describe("change password", () => {
     expect(res.json<{ tokens: { access_token: string } }>().tokens.access_token).toBeTruthy();
     expect(res.body).not.toContain(cookie?.value ?? "missing");
 
-    // The other device is signed out; the one that changed the password is not.
     expect((await refresh(otherToken)).statusCode).toBe(401);
     expect((await refresh(cookie?.value ?? "")).statusCode).toBe(200);
 
@@ -225,9 +227,11 @@ describe("data export", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("application/json");
+
     expect(res.headers["content-disposition"]).toMatch(
       /^attachment; filename="expense-tracking-export-\d{4}-\d{2}-\d{2}\.json"$/,
     );
+
     expect(res.headers["cache-control"]).toBe("no-store");
 
     const body = res.json<{
@@ -243,7 +247,6 @@ describe("data export", () => {
     expect(body.transactions).toHaveLength(1);
     expect(body.transactions[0]).toMatchObject({ settlement_amount: "-12.50" });
 
-    // Secrets stay out, in every spelling.
     expect(res.body).not.toMatch(/password|token_hash|argon2/i);
     expect(Object.keys(body.user)).not.toContain("password_hash");
   });
@@ -277,6 +280,7 @@ describe("account deletion", () => {
     const res = await alice.delete("/users/me", { current_password: "wrong password" });
 
     expect(res.statusCode).toBe(403);
+
     expect(await db.select().from(users).where(eq(users.email, "alice@example.com"))).toHaveLength(
       1,
     );
@@ -298,7 +302,6 @@ describe("account deletion", () => {
     expect(row?.deletedAt).toBeInstanceOf(Date);
     expect(await db.select().from(wallets).where(eq(wallets.userId, alice.userId))).toHaveLength(1);
 
-    // Already issued access tokens stop working for the profile, refresh tokens are dead.
     expect((await alice.get("/users/me")).statusCode).toBe(401);
     expect((await refresh(other)).statusCode).toBe(401);
 

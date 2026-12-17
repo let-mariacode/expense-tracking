@@ -1,28 +1,25 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorBlock } from "@/components/ui/error-state.tsx";
-import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+
 import type { ImportDetail, ImportRowStatus } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { ErrorBlock } from "@/components/ui/error-state.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { useWalletName } from "@/features/imports/use-wallet-name.ts";
 import { invalidateMoney } from "@/features/transactions/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { failureKey, rowKey } from "./codes.ts";
 import { importQueryOptions, importRowsQueryOptions, importsQueryKey } from "./queries.ts";
 
-/** The state of one import: waiting, failed as a whole, or its counts and problem rows. */
-export function ImportResult(props: {
-  importId: string;
-  /** Mobile: shorter titles, four tiles and a stacked button pair. */
-  compact: boolean;
-  onAnother(): void;
-}) {
+export function ImportResult(props: { importId: string; compact: boolean; onAnother(): void }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -31,11 +28,9 @@ export function ImportResult(props: {
 
   const status = result.data?.status;
 
-  // New transactions change the lists, the balances and the analytics.
   useEffect(() => {
     if (status === "completed") void invalidateMoney(queryClient);
 
-    // The "Recent imports" list keeps the status it had when the import was queued.
     if (status === "completed" || status === "failed") {
       void queryClient.invalidateQueries({ queryKey: importsQueryKey, exact: true });
     }
@@ -143,7 +138,6 @@ function Counts({ data, compact }: { data: ImportDetail; compact: boolean }) {
     ["errors", data.error_count, "text-danger-foreground"],
   ] as const;
 
-  // The mobile design has no "Skipped" tile.
   const shown = compact ? items.filter(([key]) => key !== "skipped") : items;
 
   return (
@@ -177,7 +171,6 @@ function Counts({ data, compact }: { data: ImportDetail; compact: boolean }) {
   );
 }
 
-/** Row errors first (already in the result), then lists of skipped rows and duplicates on request. */
 function Problems({ data, compact }: { data: ImportDetail; compact: boolean }) {
   const { t } = useTranslation();
 
@@ -224,10 +217,6 @@ function Problems({ data, compact }: { data: ImportDetail; compact: boolean }) {
   );
 }
 
-/**
- * A warning, not a skip: the same operation read from another file (a PDF and an
- * XLSX word it differently) may now be stored twice. The user decides.
- */
 function PossibleDuplicates({ data, compact }: { data: ImportDetail; compact: boolean }) {
   const { t, i18n } = useTranslation();
 
@@ -362,7 +351,6 @@ function RowTable({ rows, compact }: { rows: TableRow[]; compact: boolean }) {
   );
 }
 
-/** A collapsed list that loads its rows only when opened. */
 function RowSection(props: {
   importId: string;
   status: "skipped" | "duplicate";
@@ -389,7 +377,6 @@ function RowSection(props: {
   );
 }
 
-/** Rows beyond the ones the result already lists. */
 function MoreRows(props: {
   importId: string;
   status: ImportRowStatus;

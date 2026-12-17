@@ -1,7 +1,7 @@
 import { z } from "zod";
+
 import { AppError } from "../../shared/errors/app-error.js";
 
-/** Position of the last row of a page in the (occurred_at, id) ordering. */
 export interface Cursor {
   occurredAt: string;
   id: string;

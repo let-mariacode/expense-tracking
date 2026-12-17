@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
 import { check, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+
 import { categories, CATEGORY_KINDS } from "./categories.js";
 import { users } from "./users.js";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 
-/** "This merchant is always this category", created only when the user asks for it. */
 export const merchantRules = pgTable(
   "merchant_rules",
   {
@@ -14,7 +14,6 @@ export const merchantRules = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     merchantKey: text("merchant_key").notNull(),
-    /** Money in and money out of one merchant have separate rules. */
     kind: text("kind", { enum: CATEGORY_KINDS }).notNull(),
     categoryId: uuid("category_id")
       .notNull()
@@ -28,11 +27,6 @@ export const merchantRules = pgTable(
   ],
 );
 
-/**
- * Answers of the language model, one per user and merchant, so a merchant is
- * asked about once. A null category means "no answer": it is not asked again
- * until the user requests reclassification.
- */
 export const merchantCache = pgTable(
   "merchant_cache",
   {

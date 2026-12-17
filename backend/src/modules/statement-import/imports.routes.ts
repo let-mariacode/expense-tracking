@@ -1,8 +1,10 @@
 import multipart from "@fastify/multipart";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { AppError } from "../../shared/errors/app-error.js";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+
 import {
   importDetailResponseSchema,
   importFieldsSchema,
@@ -15,7 +17,6 @@ import {
 import type { ImportsService } from "./imports.service.js";
 import { MAX_UPLOAD_BYTES } from "./readers/limits.js";
 
-/** Errors of the multipart parser, as client errors with codes of our own. */
 function uploadError(err: unknown): AppError | undefined {
   const code = (err as { code?: string }).code;
 
@@ -28,7 +29,6 @@ function uploadError(err: unknown): AppError | undefined {
   return undefined;
 }
 
-/** How many rows with errors the import detail lists; the rows endpoint has all of them. */
 const DETAIL_ERRORS = 100;
 
 export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsService }> = async (
@@ -42,6 +42,7 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
   app.addHook("onRequest", app.authenticate);
 
   const common = { tags: ["imports"], security: [{ bearerAuth: [] }] };
+
   const params = z.object({ id: z.uuid() });
 
   app.post(

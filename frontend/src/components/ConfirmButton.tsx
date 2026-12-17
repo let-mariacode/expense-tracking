@@ -1,13 +1,13 @@
 import { useState } from "react";
+
 import { useTranslation } from "react-i18next";
+
 import { Button } from "@/components/ui/button.tsx";
 
-/** A destructive action that asks once, in place, before it runs. */
 export function ConfirmButton(props: {
   label: string;
   question: string;
   disabled?: boolean;
-  /** The confirming button; "Delete" when left out. */
   confirmLabel?: string;
   onConfirm(): void;
 }) {

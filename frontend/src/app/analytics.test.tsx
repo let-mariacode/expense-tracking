@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { fakeBackend } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -63,7 +65,6 @@ const expense = (id: string, amount: string, description: string) => ({
 beforeEach(() => {
   localStorage.clear();
 
-  // 15 December 2026, 12:00 in Kyiv. Only the clock is fake, so promises and timers still run.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-15T10:00:00Z"));
 
@@ -105,7 +106,6 @@ function setWidth(layout: "mobile" | "tablet") {
   }));
 }
 
-/** Every query of a kind so far (the page asks for the month and for the one before it). */
 const asked = (kind: "summary" | "trends") =>
   backend.requests
     .filter((request) => request.path.startsWith(`/api/v1/analytics/${kind}`))
@@ -116,6 +116,7 @@ describe("analytics page", () => {
     renderApp();
 
     expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+
     expect(
       await screen.findByText("All wallets · amounts converted to hryvnia at the NBU rate"),
     ).toBeInTheDocument();
@@ -128,7 +129,6 @@ describe("analytics page", () => {
       interval: "month",
     });
 
-    // The latest month is selected: its range ends today.
     expect(asked("summary")).toContainEqual({
       from: "2026-12-01",
       to: "2026-12-15",
@@ -136,7 +136,6 @@ describe("analytics page", () => {
       exclude_transfers: "true",
     });
 
-    // And the month before, to compare with.
     expect(asked("summary")).toContainEqual(
       expect.objectContaining({ from: "2026-11-01", to: "2026-11-30" }),
     );
@@ -149,7 +148,6 @@ describe("analytics page", () => {
     expect(screen.getByText("₴705", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText("₴1,000", { selector: "span" })).toBeInTheDocument();
 
-    // (1000 - 705) / 1000, and 705 over the 15 days elapsed.
     expect(screen.getByText("30%")).toBeInTheDocument();
     expect(screen.getByText("₴47")).toBeInTheDocument();
     expect(screen.getByText("on average over 15 days")).toBeInTheDocument();
@@ -263,6 +261,7 @@ describe("analytics page", () => {
     renderApp();
 
     expect(await screen.findByText("No data for analytics yet")).toBeInTheDocument();
+
     expect(screen.getByRole("link", { name: "Import statement" })).toHaveAttribute(
       "href",
       "/imports",

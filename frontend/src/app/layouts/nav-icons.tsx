@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode } from "react";
 
 type IconProps = ComponentProps<"svg">;
 
-/** Stroke icon on a 24px grid; size comes from the className. */
 function Icon({ children, ...props }: IconProps & { children: ReactNode }) {
   return (
     <svg
@@ -84,7 +83,6 @@ export const PlusIcon = (props: IconProps) => (
   </Icon>
 );
 
-/** The brand mark: a rising line. */
 export const LogoMark = (props: IconProps) => (
   <Icon {...props}>
     <path d="M4 17l5-6 4 3 7-9" />

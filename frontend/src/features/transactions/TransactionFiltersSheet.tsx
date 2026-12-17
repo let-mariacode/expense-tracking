@@ -1,6 +1,8 @@
-import { format } from "date-fns";
 import { useState, type ReactNode } from "react";
+
+import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
+
 import {
   categoryKindSchema,
   type Category,
@@ -12,6 +14,7 @@ import { DateRangePicker, presetRange } from "@/components/ui/calendar.tsx";
 import { Chip } from "@/components/ui/chip.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
 import { categoryName } from "@/features/categories/category-names.ts";
+
 import { type FilterValues } from "./filters.ts";
 
 type PresetKey = "thisMonth" | "lastMonth" | "threeMonths";
@@ -30,17 +33,14 @@ function Section(props: { label: string; children: ReactNode }) {
   );
 }
 
-/** Mobile filters: chips for type, wallet, category and period, applied with one button. */
 export function TransactionFiltersSheet(props: {
   open: boolean;
   onOpenChange(open: boolean): void;
   values: FilterValues;
-  /** What "Reset" returns to. */
   defaults: FilterValues;
   onApply(values: FilterValues): void;
   wallets: readonly Wallet[];
   categories: readonly Category[];
-  /** How many transactions are loaded now, for the button label. */
   count: number;
 }) {
   const { t } = useTranslation();
@@ -66,7 +66,6 @@ export function TransactionFiltersSheet(props: {
     <Sheet
       open={props.open}
       onOpenChange={(open) => {
-        // Open with the applied filters, not an abandoned draft.
         if (open) setDraft(props.values);
 
         props.onOpenChange(open);

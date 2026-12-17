@@ -3,8 +3,10 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_STORAGE_KEY } from "../theme/theme.ts";
+
 import { fakeBackend } from "../test/fake-backend.ts";
+import { THEME_STORAGE_KEY } from "../theme/theme.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -109,7 +111,7 @@ describe("settings page", () => {
     expect(JSON.parse(backend.lastRequest("PATCH", "/api/v1/users/me")?.body ?? "{}")).toEqual({
       name: "Nick N.",
     });
-    // The row and the sidebar both show it.
+
     expect((await screen.findAllByText("Nick N.")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Name saved.")).toBeInTheDocument();
 
@@ -126,6 +128,7 @@ describe("settings page", () => {
 
   it("changes the e-mail with the current password", async () => {
     const user = renderApp();
+
     const dialog = await openEmailDialog(user);
 
     await user.type(within(dialog).getByLabelText("Email"), "New@Example.com");
@@ -140,12 +143,14 @@ describe("settings page", () => {
         current_password: "correct horse",
       },
     );
+
     expect(await screen.findByText("new@example.com")).toBeInTheDocument();
     expect(screen.getByText(/Sign in with new@example.com/)).toBeInTheDocument();
   });
 
   it("explains a wrong password and a taken address on their fields, and keeps the dialog open", async () => {
     const user = renderApp();
+
     const dialog = await openEmailDialog(user);
 
     await user.type(within(dialog).getByLabelText("Email"), "other@example.com");
@@ -167,6 +172,7 @@ describe("settings page", () => {
 
   it("checks the e-mail and the password before sending", async () => {
     const user = renderApp();
+
     const dialog = await openEmailDialog(user);
 
     await user.type(within(dialog).getByLabelText("Email"), "not-an-email");
@@ -186,10 +192,12 @@ describe("settings page", () => {
 
     await user.type(within(dialog).getByLabelText("Current password"), "correct horse");
     await user.type(within(dialog).getByLabelText("New password"), "another horse staple");
+
     await user.type(
       within(dialog).getByLabelText("Repeat the new password"),
       "another horse staple",
     );
+
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -197,9 +205,9 @@ describe("settings page", () => {
     expect(
       JSON.parse(backend.lastRequest("POST", "/api/v1/auth/change-password")?.body ?? "{}"),
     ).toEqual({ current_password: "correct horse", new_password: "another horse staple" });
+
     expect(await screen.findByText(/All other devices were signed out/)).toBeInTheDocument();
 
-    // The new access token works: the page can still load the profile.
     await user.click(screen.getByRole("radio", { name: "$ USD" }));
     expect(screen.getByLabelText("Show in")).toHaveValue("USD");
   });
@@ -230,10 +238,12 @@ describe("settings page", () => {
 
     await user.type(within(dialog).getByLabelText("Current password"), "wrong");
     await user.type(within(dialog).getByLabelText("New password"), "another horse staple");
+
     await user.type(
       within(dialog).getByLabelText("Repeat the new password"),
       "another horse staple",
     );
+
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await within(dialog).findByText("The password is not correct.")).toBeInTheDocument();
@@ -243,6 +253,7 @@ describe("settings page", () => {
     const user = renderApp();
 
     await user.click(await screen.findByRole("button", { name: "Sign out everywhere" }));
+
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Sign out everywhere",
@@ -256,6 +267,7 @@ describe("settings page", () => {
 
   it("saves all data as a JSON file", async () => {
     const created: Blob[] = [];
+
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => undefined);
@@ -277,6 +289,7 @@ describe("settings page", () => {
     expect(
       await screen.findByText(/Saved as expense-tracking-export-\d{4}-\d{2}-\d{2}\.json/),
     ).toBeInTheDocument();
+
     expect(backend.count("GET", "/api/v1/users/me/export")).toBe(1);
     expect(click).toHaveBeenCalledOnce();
     expect(created).toHaveLength(1);
@@ -291,6 +304,7 @@ describe("settings page", () => {
     await user.click(await screen.findByRole("button", { name: "Delete account" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Delete account?" });
+
     const confirm = within(dialog).getByRole("button", { name: "Delete account" });
 
     expect(confirm).toBeDisabled();
@@ -306,9 +320,11 @@ describe("settings page", () => {
     await user.click(confirm);
 
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+
     expect(JSON.parse(backend.lastRequest("DELETE", "/api/v1/users/me")?.body ?? "{}")).toEqual({
       current_password: "correct horse",
     });
+
     expect(backend.accountDeleted).toBe(true);
   });
 

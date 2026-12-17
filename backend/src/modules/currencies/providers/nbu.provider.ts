@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { isSupportedCurrency } from "../../../shared/money/currencies.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import {
@@ -13,10 +14,7 @@ export const NBU_EXCHANGE_URL = "https://bank.gov.ua/NBUStatService/v1/statdirec
 const responseSchema = z.array(
   z.object({
     cc: z.string(),
-    // A JSON number: the shortest decimal that round-trips has at most 15
-    // significant digits, which covers the NBU's rates exactly.
     rate: z.number(),
-    // dd.MM.yyyy
     exchangedate: z.string().regex(/^\d{2}\.\d{2}\.\d{4}$/),
   }),
 );
@@ -27,19 +25,11 @@ export interface NbuProviderOptions {
   timeoutMs?: number;
 }
 
-/** "YYYY-MM-DD" to the NBU's "YYYYMMDD". */
 const compact = (date: string) => date.replaceAll("-", "");
 
-/** The NBU's "dd.MM.yyyy" to "YYYY-MM-DD". */
 const isoDate = (value: string) =>
   `${value.slice(6, 10)}-${value.slice(3, 5)}-${value.slice(0, 2)}`;
 
-/**
- * Adapter for the National Bank of Ukraine's date-specific exchange endpoint.
- * It returns only domain values (UAH per 1 unit); the NBU's format stays here.
- * Any failure to get a usable answer is a RateProviderError; an empty answer
- * (nothing published for that date) is an empty list.
- */
 export function createNbuProvider(options: NbuProviderOptions = {}): HistoricalRateProvider {
   const baseUrl = options.baseUrl ?? NBU_EXCHANGE_URL;
   const doFetch = options.fetch ?? fetch;

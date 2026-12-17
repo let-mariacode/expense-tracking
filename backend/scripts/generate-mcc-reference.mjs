@@ -1,9 +1,3 @@
-// Builds src/modules/categorization/mcc-reference.data.ts from the MCC dataset
-// "With groups" of https://github.com/Oleksios/Merchant-Category-Codes (MIT).
-//
-//   node scripts/generate-mcc-reference.mjs path/to/mcc-uk.json path/to/mcc-en.json
-//
-// Short descriptions only; the licence is kept in THIRD_PARTY_LICENSES/.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const [ukPath, enPath] = process.argv.slice(2);

@@ -1,13 +1,15 @@
 import * as React from "react";
+
 import { Drawer } from "vaul";
+
 import { cn } from "@/lib/utils.ts";
+
 import { useReturnFocus } from "./return-focus.ts";
 
 const Sheet = Drawer.Root;
 const SheetTrigger = Drawer.Trigger;
 const SheetClose = Drawer.Close;
 
-/** Bottom sheet for mobile (vaul): drag handle, 28 top radius, 16 gap between blocks. */
 function SheetContent({
   className,
   children,
@@ -27,7 +29,6 @@ function SheetContent({
         {...returnFocus}
         {...props}
       >
-        {/* Not Drawer.Handle: vaul injects its own handle size and colour. The whole sheet drags. */}
         <div aria-hidden className="mx-auto h-1.25 w-11 rounded-pill bg-border-strong" />
 
         {children}

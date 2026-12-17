@@ -1,7 +1,6 @@
 import type { GenericMappingInput } from "../../api/schemas.ts";
 import type { TranslationKey } from "../../i18n/index.ts";
 
-/** The text fields of the generic mapping form. */
 export interface MappingForm {
   headerRow: string;
   date: string;
@@ -38,7 +37,6 @@ export const emptyMappingForm: MappingForm = {
   decimalSeparator: "auto",
 };
 
-/** A column given as a number is its position (A is 1); anything else is the text of its header. */
 export function columnRef(text: string): string | number | undefined {
   const trimmed = text.trim();
 
@@ -51,7 +49,6 @@ export type MappingResult =
   | { ok: true; mapping: GenericMappingInput }
   | { ok: false; error: TranslationKey };
 
-/** The mapping the backend takes, or the first thing that is wrong with the form. */
 export function buildMapping(form: MappingForm): MappingResult {
   const headerRow = /^\d{1,3}$/.test(form.headerRow.trim()) ? Number(form.headerRow.trim()) : -1;
 
@@ -102,9 +99,13 @@ export function buildMapping(form: MappingForm): MappingResult {
   };
 
   if (refs.time !== undefined) mapping.time = refs.time;
+
   if (refs.description !== undefined) mapping.description = refs.description;
+
   if (refs.currency !== undefined) mapping.currency = refs.currency;
+
   if (refs.settlement_amount !== undefined) mapping.settlement_amount = refs.settlement_amount;
+
   if (refs.external_id !== undefined) mapping.external_id = refs.external_id;
 
   if (form.amountMode === "single") {

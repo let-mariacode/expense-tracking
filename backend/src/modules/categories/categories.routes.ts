@@ -1,6 +1,8 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+
 import {
   categoryResponseSchema,
   createCategoryBodySchema,

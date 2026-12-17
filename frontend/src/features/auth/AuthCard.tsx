@@ -1,6 +1,8 @@
-import { Link } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
+
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+
 import { BrandRow } from "@/components/BrandRow.tsx";
 import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -10,16 +12,11 @@ import { ThemeSwitcher } from "@/theme/ThemeSwitcher.tsx";
 
 const LINK = "font-extrabold text-accent-text";
 
-/**
- * Page frame of the login, registration and reset screens: a brand panel on
- * the left from 1024px, a single column below it with the logo row on top.
- */
 export function AuthLayout(props: { children: ReactNode }) {
   const { t } = useTranslation();
 
   return (
     <div className="min-h-svh bg-background text-foreground lg:flex">
-      {/* The panel is dark in both themes, so it carries its own theme scope. */}
       <section
         data-theme="dark"
         className="hidden shrink grow basis-105 flex-col justify-between gap-10 border-r border-border bg-gradient-promo p-12 text-foreground lg:flex"
@@ -62,7 +59,6 @@ export function AuthLayout(props: { children: ReactNode }) {
   );
 }
 
-/** Title and subtitle on top of the form. */
 export function AuthHeader(props: { title: string; description: string }) {
   return (
     <div className="grid gap-1.5">
@@ -73,7 +69,6 @@ export function AuthHeader(props: { title: string; description: string }) {
   );
 }
 
-/** "Already have an account? Log in" row under the form. */
 export function AuthSwitch(props: { text: string; to: "/login" | "/register"; label: string }) {
   return (
     <p className="flex justify-center gap-1.5 text-14 text-muted-foreground">
@@ -86,7 +81,6 @@ export function AuthSwitch(props: { text: string; to: "/login" | "/register"; la
   );
 }
 
-/** Teal text link inside a form, such as "Forgot password?". */
 export function AuthLink(props: { to: "/forgot-password"; children: ReactNode }) {
   return (
     <Link to={props.to} className="text-13 font-bold text-accent-text">
@@ -95,7 +89,6 @@ export function AuthLink(props: { to: "/forgot-password"; children: ReactNode })
   );
 }
 
-/** Label (with an optional link on its right), input, hint and error line. */
 export function AuthField({
   id,
   label,
@@ -141,7 +134,6 @@ export function AuthField({
   );
 }
 
-/** A field's error, given as a translation key. */
 export function FieldError(props: { id: string; messageKey: TranslationKey | undefined }) {
   const { t } = useTranslation();
 

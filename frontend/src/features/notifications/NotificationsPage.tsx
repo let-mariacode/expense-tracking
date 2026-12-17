@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next";
+
 import { cn } from "@/lib/utils.ts";
+
 import { NotificationList } from "./NotificationList.tsx";
 import { useNotifications } from "./notifications.tsx";
 
-/** The notifications as a screen of their own: where the mobile bell leads. */
 export function NotificationsPage() {
   const { t } = useTranslation();
   const { unread, markAllRead } = useNotifications();

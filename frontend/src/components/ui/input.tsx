@@ -1,5 +1,7 @@
 import * as React from "react";
+
 import { cn } from "@/lib/utils.ts";
+
 import { ErrorLine } from "./error-state.tsx";
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
@@ -16,7 +18,6 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   );
 }
 
-/** Label above the field (6px gap), the field, and an error line under it. */
 function TextField({
   label,
   error,
@@ -27,6 +28,7 @@ function TextField({
   error?: string | undefined;
 }) {
   const generated = React.useId();
+
   const fieldId = id ?? generated;
   const errorId = `${fieldId}-error`;
 

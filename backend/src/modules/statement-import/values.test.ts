@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+
+import { excelSerial } from "../../test/statement-fixtures.js";
+
+import { zonedTimeToUtc } from "./time-zone.js";
 import { RowError } from "./types.js";
 import { parseAmountCell, parseCurrencyCell, parseDateTimeCell, parseTimeOfDay } from "./values.js";
-import { zonedTimeToUtc } from "./time-zone.js";
-import { excelSerial } from "../../test/statement-fixtures.js";
 
 const amount = (
   cell: Parameters<typeof parseAmountCell>[0],
@@ -25,7 +27,6 @@ describe("parseAmountCell", () => {
   });
 
   it("does not turn a lone separator with three digits into thousands", () => {
-    // 1.234 stays 1.234 (and fails the minor-units check later) instead of silently becoming 1234.
     expect(amount("1,234")).toBe("1.234");
     expect(amount("1.234")).toBe("1.234");
   });
@@ -72,7 +73,6 @@ describe("parseCurrencyCell", () => {
     expect(parseCurrencyCell(" uah ")).toBe("UAH");
     expect(() => parseCurrencyCell("грн")).toThrowError(RowError);
     expect(() => parseCurrencyCell("ZZZ")).toThrowError(RowError);
-    // Three minor digits do not fit the money columns.
     expect(() => parseCurrencyCell("KWD")).toThrowError(/not supported/);
   });
 });
@@ -144,23 +144,24 @@ describe("zonedTimeToUtc around clock changes", () => {
   });
 
   it("reads a time that happens twice as its first occurrence", () => {
-    // Kyiv clocks go back on 2026-10-25 at 04:00 (summer, +03:00) to 03:00 (winter, +02:00).
     expect(zonedTimeToUtc(local(10, 25, 3, 30), "Europe/Kyiv").toISOString()).toBe(
       "2026-10-25T00:30:00.000Z",
     );
+
     expect(zonedTimeToUtc(local(10, 25, 4, 0), "Europe/Kyiv").toISOString()).toBe(
       "2026-10-25T02:00:00.000Z",
     );
   });
 
   it("puts a time that never happens just after the gap", () => {
-    // Clocks go forward on 2026-03-29 at 03:00 to 04:00: 03:30 does not exist.
     expect(zonedTimeToUtc(local(3, 29, 3, 30), "Europe/Kyiv").toISOString()).toBe(
       "2026-03-29T01:30:00.000Z",
     );
+
     expect(zonedTimeToUtc(local(3, 29, 2, 59), "Europe/Kyiv").toISOString()).toBe(
       "2026-03-29T00:59:00.000Z",
     );
+
     expect(zonedTimeToUtc(local(3, 29, 4, 0), "Europe/Kyiv").toISOString()).toBe(
       "2026-03-29T01:00:00.000Z",
     );

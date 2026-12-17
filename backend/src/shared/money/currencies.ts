@@ -1,15 +1,3 @@
-/**
- * ISO 4217 minor units (the "exponent": digits after the decimal point) for
- * current circulating currencies. Snapshot of ISO 4217 List One, reviewed
- * 2026-11-30. Fund codes (BOV, CHE, CLF, MXV, USN, UYI, UYW, ...), precious
- * metals, SDR and test codes are left out because no wallet is denominated
- * in them. Withdrawn codes are left out, except BGN (replaced by EUR on
- * 2026-01-01), which can still appear in older statements.
- *
- * The runtime's Intl data is not used for this: CLDR "digits" differ from
- * ISO 4217 for several currencies (for example HUF, IDR and COP are 2 in ISO
- * but 0 in CLDR).
- */
 const ZERO_DIGIT_CURRENCIES = [
   "BIF",
   "CLP",
@@ -173,13 +161,8 @@ const MINOR_UNITS: ReadonlyMap<string, number> = new Map([
   ...THREE_DIGIT_CURRENCIES.map((code) => [code, 3] as const),
 ]);
 
-/**
- * Money columns are DECIMAL(14, 2) (decided 2026-11-30), so only currencies
- * whose minor units fit in two decimal places are supported.
- */
 export const MAX_SUPPORTED_MINOR_UNITS = 2;
 
-/** Minor units of a known ISO 4217 code, or undefined for an unknown code. */
 export function getIsoMinorUnits(code: string): number | undefined {
   return MINOR_UNITS.get(code);
 }
@@ -194,7 +177,6 @@ export function isSupportedCurrency(code: string): boolean {
   return digits !== undefined && digits <= MAX_SUPPORTED_MINOR_UNITS;
 }
 
-/** Sorted list of supported currency codes. */
 export const SUPPORTED_CURRENCIES: readonly string[] = [...MINOR_UNITS.keys()]
   .filter(isSupportedCurrency)
   .toSorted();
@@ -207,7 +189,6 @@ export class UnsupportedCurrencyError extends Error {
   }
 }
 
-/** Minor units of a supported currency. Throws for unknown or unsupported codes. */
 export function getMinorUnits(code: string): number {
   const digits = MINOR_UNITS.get(code);
 

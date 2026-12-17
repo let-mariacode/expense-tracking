@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { refreshTokens, type RefreshTokenRow } from "../../infrastructure/database/schema/index.js";
 
@@ -13,7 +14,6 @@ export function createRefreshTokensRepository(db: Database) {
       await db.insert(refreshTokens).values(values);
     },
 
-    /** Locks the row so concurrent refreshes of the same token run one after another. */
     async findByHashForUpdate(tokenHash: string): Promise<RefreshTokenRow | undefined> {
       const [row] = await db
         .select()
@@ -42,7 +42,6 @@ export function createRefreshTokensRepository(db: Database) {
         .where(and(eq(refreshTokens.id, id), isNull(refreshTokens.revokedAt)));
     },
 
-    /** Ends every session of a user (password change, "sign out everywhere"). */
     async revokeAllForUser(userId: string): Promise<void> {
       await db
         .update(refreshTokens)
@@ -57,15 +56,6 @@ export function createRefreshTokensRepository(db: Database) {
         .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
     },
 
-    /**
-     * Deletes refresh tokens that can no longer matter and returns how many
-     * rows went. A row is deleted when either:
-     * - it expired before `cutoff`, or
-     * - its whole family is dead (every token revoked or expired at `now`) and
-     *   the latest revocation or expiry in the family is before `cutoff`.
-     * Revoked tokens of a live family are kept: presenting one must still
-     * trigger reuse detection, which revokes the family.
-     */
     async deleteStale(params: { now: Date; cutoff: Date }): Promise<number> {
       const now = sql`${params.now.toISOString()}::timestamptz`;
       const cutoff = sql`${params.cutoff.toISOString()}::timestamptz`;

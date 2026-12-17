@@ -18,19 +18,8 @@ import {
   parseDateTimeCell,
 } from "../values.js";
 
-/**
- * UNVERIFIED ASSUMPTION: Wise documents no time zone for the time of day of a
- * transaction. It is read as UTC (a Wise statement is an export of the
- * account's records, which Wise keeps in UTC). Change it here if a real
- * statement shows otherwise.
- */
 export const WISE_TIME_ZONE = "UTC";
 
-/**
- * The columns of the Wise CSV / Excel statement that are used. Wise has added
- * columns over the years (`Date Time`, `Exchange To Amount`, `Transaction
- * Type`, ...), so the columns are found by their names, never by position.
- */
 const COLUMNS = {
   id: ["transferwise id", "wise id", "id"],
   date: ["date"],
@@ -63,6 +52,7 @@ function findColumns(grid: Grid): {
 } {
   for (let index = 0; index < Math.min(grid.length, HEADER_SEARCH_ROWS); index++) {
     const names = (grid[index] ?? []).map(normalizeHeader);
+
     const columns: Partial<Record<ColumnKey, number>> = {};
 
     for (const key of Object.keys(COLUMNS) as ColumnKey[]) {
@@ -82,7 +72,6 @@ function findColumns(grid: Grid): {
   );
 }
 
-/** "22-11-2026 10:20:36.994" (Wise) to the ISO order the shared date reader knows. */
 function wiseDateToIso(cell: Cell | undefined): Cell | undefined {
   if (typeof cell !== "string") return cell;
 
@@ -91,28 +80,9 @@ function wiseDateToIso(cell: Cell | undefined): Cell | undefined {
   return match ? `${match[3]}-${match[2]}-${match[1]}${match[4]}` : cell;
 }
 
-/**
- * Wise statement, one of: CSV or Excel (columns by name), or PDF (`parsePdf`).
- *
- * CSV / Excel, per the columns Wise documents and public samples of real
- * files (not yet checked against a statement of the owner):
- *
- * - One currency account per file; `Currency` must be the wallet's currency.
- * - `Amount` is signed (negative is money out) and is the total the account
- *   moved, fee included. `Total fees` is information only and is not
- *   subtracted again.
- * - The date is `Date Time` (DD-MM-YYYY HH:MM:SS.mmm) when the file has it,
- *   otherwise `Date` (DD-MM-YYYY, read as the start of that day), in UTC.
- * - A card payment in another currency has `Exchange To` (the currency of
- *   the purchase) and `Exchange To Amount`: the purchase amount is that, the
- *   wallet charge is `Amount`. Other conversions between balances are
- *   imported as they are, in the account currency.
- * - `TransferWise ID` is the bank's transaction id and is the deduplication
- *   key, except an id that repeats in the file (then each row is keyed by its
- *   content, so no row is dropped as a duplicate of its sibling).
- */
 function parseTable(grid: Grid, context: ParseContext): RowOutcome[] {
   const { headerIndex, columns } = findColumns(grid);
+
   const outcomes: RowOutcome[] = [];
 
   const at = (row: Cell[], key: ColumnKey): Cell | undefined => {
@@ -152,6 +122,7 @@ function parseTable(grid: Grid, context: ParseContext): RowOutcome[] {
         const exchangeTo = cellText(at(row, "exchangeTo")).toUpperCase();
         const exchangeFrom = cellText(at(row, "exchangeFrom")).toUpperCase();
         const exchangeAmount = at(row, "exchangeToAmount");
+
         const isCard =
           /^card/i.test(cellText(at(row, "id"))) || /card/i.test(cellText(at(row, "detailsType")));
 
@@ -193,8 +164,6 @@ function parseTable(grid: Grid, context: ParseContext): RowOutcome[] {
 
   return outcomes;
 }
-
-/* ------------------------------------------------------------------ PDF */
 
 const MONTHS: Record<string, number> = {
   january: 1,
@@ -245,19 +214,18 @@ const joinCells = (line: PdfLine) =>
     .join(" ")
     .trim();
 
-/** The calendar day of a statement date line ("9 December 2025"), or undefined. */
 function parseDateLine(text: string): Date | undefined {
   const match = DATE_LINE.exec(text);
 
   if (!match) return undefined;
 
   const month = MONTHS[(match[2] ?? "").toLowerCase()];
+
   const day = Number(match[1]);
   const year = Number(match[3]);
 
   if (!month || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return undefined;
 
-  // Only the day is printed: noon UTC is the same calendar day in every time zone the app supports.
   return new Date(Date.UTC(year, month - 1, day, 12));
 }
 
@@ -269,7 +237,6 @@ interface AmountColumns {
 
 const centre = (cell: { x0: number; x1: number }) => (cell.x0 + cell.x1) / 2;
 
-/** The header row "Description | Incoming | Outgoing | Amount": the x of each money column. */
 function findHeader(lines: PdfLine[]): { index: number; columns: AmountColumns } | undefined {
   for (const [index, line] of lines.entries()) {
     const [description, incoming, outgoing, balance] = line.cells;
@@ -307,23 +274,6 @@ interface Block {
   date?: Date;
 }
 
-/**
- * Wise PDF statement. UNVERIFIED against a real file: written from public
- * descriptions of the layout (the header row `Description | Incoming |
- * Outgoing | Amount`, the money columns by position, the date printed on the
- * line after its transaction, descriptions wrapped over several lines, a
- * `Transaction: <id>` line). Wise changes this layout from time to time;
- * when it does, the file fails with `layout_not_recognized` rather than
- * importing wrong rows.
- *
- * - One transaction is the lines from the one that holds an Incoming or an
- *   Outgoing amount to the date line that closes it. A transaction without
- *   a closing date is an error row, never a guess.
- * - The running balance (`Amount` column) is kept in the raw row only.
- * - The currency is read from a "XXX statement" line, or from the amounts;
- *   if neither tells, the wallet's currency is assumed.
- * - The PDF has the day only: the time is noon UTC.
- */
 function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   const header = findHeader(lines);
 
@@ -361,13 +311,17 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
         }
 
         const flow = done.incoming ?? done.outgoing ?? "";
+
         const currency = parseCurrencyCell(
           done.currency ?? statementCurrency ?? context.walletCurrency,
         );
+
         const magnitude = parseAmountCell(flow, ".").abs();
+
         const amount = done.incoming !== undefined ? magnitude : magnitude.negated();
 
         const idText = done.text.join(" ");
+
         const id = /Transaction:\s*([A-Za-z0-9_-]+)/.exec(idText)?.[1];
 
         const description = done.text
@@ -393,7 +347,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   for (const line of lines.slice(header.index + 1)) {
     const text = joinCells(line);
 
-    // A repeated header row, a page number or an empty line is not content.
     if (text === "" || findHeader([line]) || /^(page|стор\w*)\s+\d+/i.test(text)) continue;
 
     const date = parseDateLine(text);
@@ -440,10 +393,10 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
     const flows = money.filter((entry) => entry.column !== "balance");
 
     if (flows.length === 1) {
-      // A new transaction while the previous one never got its date.
       if (block) emit(block, false);
 
       const flow = flows[0] as (typeof money)[number];
+
       const balance = money.find((entry) => entry.column === "balance");
 
       block = {

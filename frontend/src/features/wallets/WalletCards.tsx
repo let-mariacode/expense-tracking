@@ -1,15 +1,16 @@
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
 import type { Wallet } from "@/api/schemas.ts";
 import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
 import { currencySymbol, walletColor, walletKind } from "./view.ts";
 
 const FOCUS =
   "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** "Monobank" chip, or "Manual" for everything else. */
 function SourceChip({ wallet }: { wallet: Wallet }) {
   const { t } = useTranslation();
 
@@ -29,7 +30,6 @@ function SourceChip({ wallet }: { wallet: Wallet }) {
   );
 }
 
-/** The balance converted to the display currency, nothing when it is already in it. */
 function Converted({ wallet, className }: { wallet: Wallet; className: string }) {
   return wallet.converted_balance ? (
     <ConvertedAmount
@@ -42,9 +42,9 @@ function Converted({ wallet, className }: { wallet: Wallet; className: string })
   ) : null;
 }
 
-/** A wallet of the desktop and tablet grid: a button that selects the wallet. */
 export function WalletCard(props: { wallet: Wallet; selected: boolean; onSelect(): void }) {
   const { t, i18n } = useTranslation();
+
   const { wallet } = props;
 
   return (
@@ -95,7 +95,6 @@ export function WalletCard(props: { wallet: Wallet; selected: boolean; onSelect(
   );
 }
 
-/** The dashed "Add wallet" tile, in the grid and (shorter) at the end of the mobile list. */
 export function AddWalletTile(props: { onClick(): void; compact?: boolean }) {
   const { t } = useTranslation();
 
@@ -116,9 +115,9 @@ export function AddWalletTile(props: { onClick(): void; compact?: boolean }) {
   );
 }
 
-/** A wallet of the mobile list: a row card; tapping it opens the edit sheet. */
 export function WalletRow(props: { wallet: Wallet; onOpen(): void }) {
   const { t, i18n } = useTranslation();
+
   const { wallet } = props;
 
   return (

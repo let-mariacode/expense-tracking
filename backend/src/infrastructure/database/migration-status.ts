@@ -1,16 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { sql } from "drizzle-orm";
+
 import type { Database } from "./client.js";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.js";
 
 export type MigrationStatus = "ok" | "pending" | "unknown";
 
-/**
- * Timestamp of the newest committed migration, from drizzle-kit's journal.
- * Undefined when the journal is not shipped next to the code (the `tsc`
- * build does not copy the migrations folder into dist/).
- */
 export function latestCommittedMigrationMillis(
   folder: string = MIGRATIONS_FOLDER,
 ): number | undefined {
@@ -29,12 +26,6 @@ export function latestCommittedMigrationMillis(
   }
 }
 
-/**
- * Compares the newest applied migration with the newest committed one, the
- * same rule drizzle's migrator uses to decide what to apply. "pending" when
- * the database is behind (or was never migrated), "unknown" when the journal
- * is not available. Throws only if the database itself cannot be queried.
- */
 export async function getMigrationStatus(
   db: Database,
   latestCommitted: number | undefined,

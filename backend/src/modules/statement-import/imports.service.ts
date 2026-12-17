@@ -3,28 +3,25 @@ import type { IMPORT_FORMATS, ImportRow } from "../../infrastructure/database/sc
 import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
-import { genericMappingSchema } from "./parsers/generic.mapping.js";
+
 import { createImportsRepository, type ImportsRepository } from "./imports.repository.js";
+import { genericMappingSchema } from "./parsers/generic.mapping.js";
 import { MAX_UPLOAD_BYTES } from "./readers/limits.js";
 import { detectFile } from "./readers/sniff.js";
 
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
-/** Called once the import is stored: hands it to the background job. */
 export type EnqueueImport = (importId: string) => Promise<void>;
 
 export interface UploadedStatement {
   walletId: string;
   format: ImportFormat;
   filename: string;
-  /** The type the client claims. Only checked for plausibility. */
   mimeType: string;
   content: Buffer;
-  /** The raw `mapping` field of the generic format (a JSON text). */
   mapping?: string | undefined;
 }
 
-/** Client-claimed types accepted for each extension; the content decides what a file is. */
 const ACCEPTED_MIME_TYPES = {
   csv: [
     "text/csv",
@@ -42,7 +39,6 @@ const ACCEPTED_MIME_TYPES = {
   ],
 } as const;
 
-/** The formats whose statement can be read from a PDF. */
 const PDF_FORMATS: readonly ImportFormat[] = ["wise", "privatbank", "revolut"];
 
 const unsupported = (code: string, message: string) => new AppError(415, code, message);
@@ -51,19 +47,15 @@ const invalidUpload = (code: string, message: string) => new AppError(400, code,
 
 export const importNotFound = () => notFound("import_not_found", "Import not found");
 
-/** The extension that counts: the last one, lowercase. */
 function extensionOf(filename: string): string {
   const dot = filename.lastIndexOf(".");
 
   return dot < 0 ? "" : filename.slice(dot + 1).toLowerCase();
 }
 
-/**
- * The name shown back to the user: the last path segment, without control
- * characters, at most 255 characters. It is never used as a path.
- */
 export function cleanFilename(filename: string): string {
   const base = filename.split(/[\\/]/).pop() ?? "";
+
   const cleaned = Array.from(base)
     .filter((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127)
     .join("")
@@ -74,13 +66,10 @@ export function cleanFilename(filename: string): string {
 
 export function createImportsService(deps: { db: Database; enqueue: EnqueueImport }) {
   const { db, enqueue } = deps;
+
   const repo: ImportsRepository = createImportsRepository(db);
 
   return {
-    /**
-     * Checks the upload (extension, claimed type, the real content, size, wallet,
-     * mapping), stores it and queues the background job. Nothing is parsed here.
-     */
     async create(
       userId: string,
       upload: UploadedStatement,
@@ -142,7 +131,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
       if (wallet.archivedAt) throw new AppError(409, "wallet_archived", "The wallet is archived");
 
-      // A file's rows carry no bank ids, so they would repeat synced movements.
       if (wallet.source === "monobank") {
         throw new AppError(
           409,
@@ -189,7 +177,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
     list: (userId: string, limit: number) => repo.list(userId, limit),
 
-    /** Rows of a finished import that look like rows stored from another source (a warning only). */
     async possibleDuplicates(userId: string, id: string) {
       const found = await this.get(userId, id);
 
@@ -198,7 +185,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
       return repo.findPossibleDuplicates(userId, id);
     },
 
-    /** One page of row outcomes in file order; `after` is the last row number of the previous page. */
     async rows(
       userId: string,
       id: string,

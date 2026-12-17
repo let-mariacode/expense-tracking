@@ -1,10 +1,5 @@
 import { createCn } from "cn/config";
 
-/**
- * Class merging that knows the mockup's size names from src/index.css
- * (text-14, rounded-12, shadow-dialog, ...). Without this it reads an unknown
- * `text-14` as a colour and drops it when a real text colour follows.
- */
 export const cn = createCn({
   extend: {
     classGroups: {

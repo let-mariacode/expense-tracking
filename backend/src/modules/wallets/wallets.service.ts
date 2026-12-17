@@ -3,6 +3,7 @@ import type { WalletRow } from "../../infrastructure/database/schema/index.js";
 import { invalidField, notFound } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { hasValidMinorUnits } from "../../shared/money/money.js";
+
 import { createWalletsRepository, type WalletWithBalance } from "./wallets.repository.js";
 
 export const walletNotFound = () => notFound("wallet_not_found", "Wallet not found");
@@ -61,10 +62,11 @@ export function createWalletsService(deps: { db: Database }) {
       const values: Parameters<typeof repo.update>[2] = {};
 
       if (name !== undefined) values.name = name;
+
       if (type !== undefined) values.type = type;
+
       if (initialBalance !== undefined) values.initialBalance = initialBalance;
 
-      // Archiving an archived wallet keeps the original time.
       if (archived !== undefined) {
         values.archivedAt = archived ? (wallet.archivedAt ?? new Date()) : null;
       }

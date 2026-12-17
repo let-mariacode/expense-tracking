@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";

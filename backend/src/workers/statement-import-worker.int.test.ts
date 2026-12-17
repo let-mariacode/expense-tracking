@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { pino } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { createDatabase, type DatabaseConnection } from "../infrastructure/database/client.js";
 import { imports, transactions } from "../infrastructure/database/schema/index.js";
 import { bullmqConnection, DEFAULT_JOB_OPTIONS, QUEUES } from "../infrastructure/jobs/jobs.js";
@@ -14,11 +15,11 @@ import { TEST_DATABASE_URL, TEST_REDIS_URL } from "../test/integration/env.js";
 import { fakeMonobank, fakeNbu, memoryRateStore } from "../test/rates.js";
 import { excelSerial, privatRow, privatXlsx } from "../test/statement-fixtures.js";
 import { createTestApp, truncateAll } from "../test/test-app.js";
+
 import { startWorkerApp, type WorkerApp } from "./worker-app.js";
 
 const PREFIX = "test-statement-import";
 
-/** The whole path: upload, queue in Redis, the worker process, the stored result. */
 describe("statement import through BullMQ (real PostgreSQL and Redis)", () => {
   let connection: DatabaseConnection;
   let app: FastifyInstance;
@@ -73,6 +74,7 @@ describe("statement import through BullMQ (real PostgreSQL and Redis)", () => {
 
   it("imports an uploaded statement in the worker", async () => {
     const client = await registerClient(app, "queue@example.com");
+
     const wallet = (
       await client.post("/wallets", { name: "Card", type: "bank_card", currency: "UAH" })
     ).json<{ id: string }>();

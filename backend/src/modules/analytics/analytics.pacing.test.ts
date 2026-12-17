@@ -1,15 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
 import type { Database } from "../../infrastructure/database/client.js";
 import type * as Pacer from "../../shared/async/pacer.js";
 import { registerClient, type TestClient } from "../../test/api-client.js";
 import { fakeNbu, rate } from "../../test/rates.js";
 import { createTestApp, createTestDatabase } from "../../test/test-app.js";
+
 import { createAnalyticsRepository } from "./analytics.repository.js";
 
 const pacing = vi.hoisted(() => ({ pauses: 0 }));
 
-// A zero time slice: every loop gives up the event loop after every single item.
 vi.mock("../../shared/async/pacer.js", async (importOriginal) => {
   const actual = await importOriginal<typeof Pacer>();
 
@@ -58,6 +59,7 @@ beforeAll(async () => {
   client = await registerClient(app, "paced@example.com");
 
   const created = await client.post("/wallets", { name: "USD", type: "cash", currency: "USD" });
+
   const walletId = created.json<{ id: string }>().id;
 
   for (const [amount, day] of [
@@ -65,7 +67,6 @@ beforeAll(async () => {
     ["-1", "01"],
     ["-3", "02"],
     ["2", "02"],
-    // No rate is published for this day.
     ["-9", "03"],
   ]) {
     const res = await client.post("/transactions/quick", {
@@ -100,7 +101,6 @@ describe("reading a range in pages", () => {
       query,
     );
 
-    // Two of the rows share one instant, so a page can end between them.
     expect(rows.map((row) => row.amount).toSorted()).toEqual([
       "-1.00",
       "-1.00",
@@ -108,6 +108,7 @@ describe("reading a range in pages", () => {
       "-9.00",
       "2.00",
     ]);
+
     expect(new Set(rows.map((row) => row.id)).size).toBe(5);
   });
 });
@@ -118,7 +119,6 @@ describe("analytics that pauses between items", () => {
 
     const res = await client.get(`/analytics/summary?${range}`);
 
-    // Half-even per transaction: 40.005 -> 40.00 (twice), 123.045 -> 123.04, 82.03.
     expect(res.json()).toMatchObject({
       total_expenses: "203.04",
       total_income: "82.03",

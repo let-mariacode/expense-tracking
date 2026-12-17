@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+
 import type { Transaction } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -8,21 +10,17 @@ import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
+
 import { invalidateMoney, transactionsQueryKey } from "./queries.ts";
 import { transactionTitle } from "./view.ts";
 
-/** How far before the refund its purchase is looked for. */
 const WINDOW_DAYS = 90;
 
 const DAY_MS = 86_400_000;
 
-/**
- * The optional link of a refund to the purchase it gives money back for (Q22).
- * Only a link: neither amount changes, and the refund still counts as income.
- * Shown for money coming in that is not a transfer.
- */
 export function RefundLink(props: { transaction: Transaction }) {
   const { transaction } = props;
+
   const api = useApi();
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
@@ -30,6 +28,7 @@ export function RefundLink(props: { transaction: Transaction }) {
   const [choice, setChoice] = useState("");
 
   const linked = transaction.refund_of_transaction_id;
+
   const occurred = new Date(transaction.occurred_at).getTime();
 
   const candidates = useQuery({

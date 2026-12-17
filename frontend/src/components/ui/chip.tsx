@@ -1,5 +1,7 @@
 import * as React from "react";
+
 import { cva, type VariantProps } from "class-variance-authority";
+
 import { cn } from "@/lib/utils.ts";
 
 const chipVariants = cva(
@@ -16,7 +18,6 @@ const chipVariants = cva(
   },
 );
 
-/** A pill used as a filter or tag. A button, so it is focusable and can be disabled. */
 function Chip({
   className,
   variant,

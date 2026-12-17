@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
+
 import { ApiError } from "../api/client.ts";
 
-/** Client errors (4xx) are not retried; network and server errors twice. */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

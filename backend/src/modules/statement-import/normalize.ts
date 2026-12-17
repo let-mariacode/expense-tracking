@@ -1,14 +1,13 @@
 import type { RawCell } from "../../infrastructure/database/schema/index.js";
 import type { Decimal } from "../../shared/money/decimal.js";
+
 import { RowError, RowSkip, type NormalizedTransaction, type RowOutcome } from "./types.js";
 import { checkedMoney } from "./values.js";
 
 export interface TransactionFields {
   occurredAt: Date;
-  /** Signed amount in the transaction currency. */
   amount: Decimal;
   currency: string;
-  /** Signed amount charged to the wallet; it must be in the wallet currency. */
   settlementAmount: Decimal;
   settlementCurrency: string;
   walletCurrency: string;
@@ -16,16 +15,6 @@ export interface TransactionFields {
   providerTransactionId?: string | undefined;
 }
 
-/**
- * The rules every parser shares, applied last: the common form of a
- * transaction, or a RowError / RowSkip saying why the row is not one.
- *
- * - The statement must be in the wallet's currency: the wallet's balance is a
- *   plain sum of settlement amounts.
- * - A zero amount moves no money: skipped, not an error.
- * - The amount and the settlement amount have the same sign; in the same
- *   currency they are equal. These are also database constraints.
- */
 export function toNormalizedTransaction(fields: TransactionFields): NormalizedTransaction {
   if (fields.settlementCurrency !== fields.walletCurrency) {
     throw new RowError(
@@ -65,7 +54,6 @@ export function toNormalizedTransaction(fields: TransactionFields): NormalizedTr
   };
 }
 
-/** Runs a row parser and turns its failures into the outcome of that row. */
 export function rowOutcome(
   rowNumber: number,
   raw: RawCell[],

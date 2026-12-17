@@ -1,6 +1,7 @@
 import { z } from "zod";
-import type { DocsConfig } from "../docs.js";
+
 import { parseTokenKeys } from "../../modules/bank-integrations/monobank/token-cipher.js";
+import type { DocsConfig } from "../docs.js";
 
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
@@ -19,8 +20,6 @@ const envSchema = z
     HOST: z.string().min(1).default("127.0.0.1"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    // Optional in development and tests (the auth rate limit then uses process
-    // memory); required in production and by the worker. See docs/phase-0-foundations.md.
     REDIS_URL: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.url({ protocol: /^rediss?$/ }).optional(),
@@ -28,31 +27,22 @@ const envSchema = z
     JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
-    // Set to false only for local HTTP in browsers that reject Secure cookies on localhost.
     REFRESH_COOKIE_SECURE: z.stringbool().default(true),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
-    // See docs/phase-5-monobank.md. "fake" never calls the bank.
     MONOBANK_MODE: optional(z.enum(["disabled", "fake", "live"])),
-    // "1:<base64 of 32 bytes>[,2:...]". Without it the integration is off.
     MONOBANK_TOKEN_KEYS: optional(
       z.string().refine(isTokenKeys, "Expected version:base64 pairs with 32-byte keys"),
     ),
-    // See docs/phase-6-categorization.md. Without a key the model layer is off.
     LLM_MODE: optional(z.enum(["disabled", "fake", "gemini"])),
     GEMINI_API_KEY: optional(z.string().min(1)),
     GEMINI_MODEL: optional(z.string().regex(/^[a-z0-9.-]+$/)),
-    // Public HTTPS address of this API, for webhooks.
     PUBLIC_BASE_URL: optional(z.url({ protocol: /^https$/ })),
-    // See docs/phase-8-hardening.md. Production default: the documentation is off.
     DOCS_MODE: optional(z.enum(["off", "protected", "open"])),
     DOCS_USERNAME: optional(z.string().min(3).max(64)),
     DOCS_PASSWORD: optional(z.string().min(16, "DOCS_PASSWORD must be at least 16 characters")),
-    // True behind a reverse proxy (nginx in the frontend image): the client address, which the
-    // rate limits key on, is then read from X-Forwarded-For instead of the proxy's own.
     TRUST_PROXY: optional(z.stringbool()),
     LOG_LEVEL: optional(z.enum(["fatal", "error", "warn", "info", "debug", "trace"])),
-    // A URL that receives a JSON POST when a background job has failed for good.
     ALERT_WEBHOOK_URL: optional(z.url({ protocol: /^https?$/ })),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.MONOBANK_MODE !== "fake", {
@@ -132,10 +122,6 @@ function resolveDocs(env: Env): DocsConfig {
   return { mode: mode === "protected" ? "off" : mode };
 }
 
-/**
- * Parses and validates environment variables. Throws with a list of the
- * invalid variable names (never their values, which may be secrets).
- */
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
   const result = envSchema.safeParse(source);
 
@@ -143,6 +129,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     const problems = result.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ");
+
     throw new Error(`Invalid environment configuration: ${problems}`);
   }
 

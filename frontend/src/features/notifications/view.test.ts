@@ -1,9 +1,12 @@
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
+
 import { formatWhen } from "./view.ts";
 
 const t = ((key: string) => key) as unknown as TFunction;
+
 const now = new Date(2026, 11, 10, 12, 0).getTime();
+
 const at = (hour: number, minute: number, day = 10) =>
   new Date(2026, 11, day, hour, minute).toISOString();
 

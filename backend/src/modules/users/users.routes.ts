@@ -1,8 +1,10 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import type { AuthConfig } from "../../app/config/env.js";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
 import { clearRefreshCookie } from "../auth/refresh-cookie.js";
+
 import {
   changeEmailBodySchema,
   deleteAccountBodySchema,
@@ -18,7 +20,6 @@ export const usersRoutes: FastifyPluginAsyncZod<{
 }> = async (app, { usersService, config }) => {
   app.addHook("onRequest", app.authenticate);
 
-  // Routes that check the password, or read everything, are throttled like the auth endpoints.
   const sensitive = config.rateLimit
     ? {
         config: {
@@ -110,6 +111,7 @@ export const usersRoutes: FastifyPluginAsyncZod<{
     },
     async (request, reply) => {
       const data = await usersService.exportData(request.userId);
+
       const day = data.exported_at.slice(0, 10);
 
       return reply

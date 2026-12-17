@@ -3,7 +3,9 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { fakeBackend, testWallet } from "../test/fake-backend.ts";
+
 import { App, createAppInstance } from "./App.tsx";
 
 let backend: ReturnType<typeof fakeBackend>;
@@ -50,10 +52,8 @@ const tx = (id: string, description: string) => ({
   category_id: null,
 });
 
-/** The transaction list; the detail panel repeats the selected row, so queries stay inside it. */
 const list = async () => within(await screen.findByRole("region", { name: "Transaction list" }));
 
-/** The query string of a recorded request path as an object. */
 const query = (path: string | undefined) =>
   Object.fromEntries(new URL(path ?? "", "http://test").searchParams);
 
@@ -80,7 +80,7 @@ describe("display currency", () => {
     if (!row) throw new Error("No row");
 
     expect(await within(row).findByText(/≈.*450\.00/)).toBeInTheDocument();
-    // The list asks for the current month (the default period) in the display currency.
+
     const listRequests = requests("/api/v1/transactions");
 
     expect(listRequests).toHaveLength(1);
@@ -100,21 +100,21 @@ describe("display currency", () => {
       rate_date: "2026-11-30",
     });
 
-    // The display currency is chosen on the profile page, then applies to the list.
     const user = renderApp("/profile");
 
     const select = await screen.findByLabelText("Show in");
 
-    // The option list arrives with GET /currencies.
     await screen.findByRole("option", { name: "USD" });
 
     await user.selectOptions(select, "USD");
     await user.click(screen.getByRole("link", { name: "Transactions" }));
 
     expect(await (await list()).findByText(/≈.*11\.00/)).toBeInTheDocument();
+
     expect(query(requests("/api/v1/transactions").at(-1))).toMatchObject({
       display_currency: "USD",
     });
+
     expect(localStorage.getItem("display-currency")).toBe("USD");
   });
 
@@ -139,6 +139,7 @@ describe("display currency", () => {
 
   it("shows nothing extra when the transaction is already in the display currency", async () => {
     backend.wallets = [testWallet];
+
     backend.transactions = [
       { ...tx("t1", "Tea"), wallet_id: testWallet.id, currency: "UAH", settlement_currency: "UAH" },
     ];

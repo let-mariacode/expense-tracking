@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { Wallet } from "@/api/schemas.ts";
+
 import { balanceIn, currencySymbol, totalIn, totalsByCurrency, walletColor } from "./view.ts";
 
 const wallet = (over: Partial<Wallet>): Wallet => ({
@@ -52,6 +54,7 @@ describe("wallet view helpers", () => {
 
   it("converts to the display currency and refuses a total when a rate is missing", () => {
     const usd = wallet({ currency: "USD", balance: "10", converted_balance: ok("400") });
+
     const pln = wallet({
       currency: "PLN",
       converted_balance: {

@@ -1,6 +1,9 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+
+import type { SplitsService } from "./splits.service.js";
 import {
   replaceSplitsBodySchema,
   splitPartResponseSchema,
@@ -8,7 +11,6 @@ import {
   toTransactionResponse,
   transactionResponseSchema,
 } from "./transactions.schemas.js";
-import type { SplitsService } from "./splits.service.js";
 
 export const splitsRoutes: FastifyPluginAsyncZod<{ splitsService: SplitsService }> = async (
   app,
@@ -17,6 +19,7 @@ export const splitsRoutes: FastifyPluginAsyncZod<{ splitsService: SplitsService 
   app.addHook("onRequest", app.authenticate);
 
   const common = { tags: ["transactions"], security: [{ bearerAuth: [] }] };
+
   const params = z.object({ id: z.uuid() });
 
   const errors = {
