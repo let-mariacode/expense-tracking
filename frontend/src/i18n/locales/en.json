@@ -251,7 +251,7 @@
       "generic": "Other bank"
     },
     "formatHints": {
-      "privatbank": "The card statement from Privat24: an Excel file (XLSX) with the table in columns A to I, or the PDF statement (Виписка) with the table of operations. The one page summary (Довідка) has no operations and cannot be imported.",
+      "privatbank": "The card statement from Privat24: an Excel file (XLSX) with the table in columns A to I, or the PDF statement with the table of operations. The one-page summary has no operations and cannot be imported.",
       "revolut": "The statement of one Revolut currency account: CSV, Excel or PDF. A PDF with several accounts (EUR, GBP, ...) is read for the account in the wallet's currency. The PDF has been checked against a real statement; the CSV and Excel formats not yet.",
       "wise": "The statement of one Wise currency account: CSV, Excel or PDF. This format has not been checked against a real statement yet, the PDF least of all.",
       "generic": "Any CSV or XLSX file: say which column holds the date, the description and the amount."

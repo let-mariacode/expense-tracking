@@ -9,6 +9,7 @@ export const walletsFixture: Wallet[] = [
     initial_balance: "10000.00",
     balance: "42180.50",
     source: "manual",
+    kind: "regular",
     archived: false,
   },
   {
@@ -19,6 +20,7 @@ export const walletsFixture: Wallet[] = [
     initial_balance: "500.00",
     balance: "1250.00",
     source: "manual",
+    kind: "regular",
     archived: false,
   },
 ];

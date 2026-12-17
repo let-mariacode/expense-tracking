@@ -81,13 +81,15 @@ describe("import page", () => {
     const user = renderImports();
 
     expect(
-      await screen.findByText(/Excel file \(XLSX\), with the table in columns A to I/),
+      await screen.findByText(/Excel file \(XLSX\) with the table in columns A to I/),
     ).toBeInTheDocument();
     expect(screen.queryByText("Columns of the file")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Revolut" }));
 
-    expect(screen.getByText(/not been checked against a real statement yet/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/The PDF has been checked against a real statement/),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Other bank" }));
 
@@ -290,7 +292,11 @@ describe("import page", () => {
   });
 
   it.each([
-    ["pdf_not_supported", 415, "A PDF can only be imported in the Wise, PrivatBank or Revolut format"],
+    [
+      "pdf_not_supported",
+      415,
+      "A PDF can only be imported in the Wise, PrivatBank or Revolut format",
+    ],
     ["file_content_mismatch", 415, "The content of the file does not match its type"],
     ["file_too_large", 413, "The file is larger than 10 MB."],
     ["queue_unavailable", 503, "The import could not be started"],

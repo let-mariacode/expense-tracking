@@ -10,6 +10,7 @@ const wallet = (over: Partial<Wallet>): Wallet => ({
   initial_balance: "0",
   balance: "100.10",
   source: "manual",
+  kind: "regular",
   archived: false,
   ...over,
 });
