@@ -62,6 +62,8 @@ describe("analytics view helpers", () => {
   it("reports the direction of a change, or nothing when there was no base", () => {
     expect(movement("35345", "38420")).toEqual({ direction: "less", percent: "8" });
     expect(movement("10", "10")).toEqual({ direction: "same", percent: "0" });
+    expect(movement("250.5", "94200")).toEqual({ direction: "less", percent: "99" });
+    expect(movement("0", "94200")).toEqual({ direction: "less", percent: "100" });
     expect(movement("10", "0")).toBeNull();
     expect(movement("10", undefined)).toBeNull();
   });

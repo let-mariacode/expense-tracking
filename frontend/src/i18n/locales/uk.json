@@ -384,6 +384,7 @@
     "introShort": "CSV або XLSX до 10 МБ. Транзакції, які вже є, пропускаються.",
     "fileEmptyTitle": "Оберіть або перетягніть файл виписки",
     "fileEmptyHint": "CSV або XLSX, до 10 МБ",
+    "fileEmptyHintPdf": "CSV, XLSX або PDF, до 10 МБ",
     "fileNote": "{{size}} · після зчитування файл не зберігається",
     "choose": "Обрати файл",
     "replace": "Замінити",
@@ -859,10 +860,10 @@
     "balance": {
       "title": "Загальний баланс",
       "short": "Баланс",
-      "change_one": "{{amount}} за {{count}} місяць",
-      "change_few": "{{amount}} за {{count}} місяці",
-      "change_many": "{{amount}} за {{count}} місяців",
-      "change_other": "{{amount}} за {{count}} місяця",
+      "change_one": "Зміна: {{amount}} за {{count}} місяць",
+      "change_few": "Зміна: {{amount}} за {{count}} місяці",
+      "change_many": "Зміна: {{amount}} за {{count}} місяців",
+      "change_other": "Зміна: {{amount}} за {{count}} місяця",
       "aria": "Загальний баланс на кінець кожного місяця: {{values}}",
       "unavailable": "Для балансу потрібні курси валют, яких зараз немає."
     },

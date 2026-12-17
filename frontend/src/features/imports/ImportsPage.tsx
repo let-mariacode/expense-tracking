@@ -221,7 +221,7 @@ export function ImportsPage() {
         <span className={cn("text-muted-foreground", mobile ? "text-12" : "text-13")}>
           {file
             ? t("imports.fileNote", { size: sizeLabel(file.size, t) })
-            : t("imports.fileEmptyHint")}
+            : t(format === "generic" ? "imports.fileEmptyHint" : "imports.fileEmptyHintPdf")}
         </span>
       </span>
 

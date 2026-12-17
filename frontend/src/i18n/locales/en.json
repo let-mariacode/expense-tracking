@@ -384,6 +384,7 @@
     "introShort": "CSV or XLSX up to 10 MB. Transactions that already exist are skipped.",
     "fileEmptyTitle": "Choose or drop a statement file",
     "fileEmptyHint": "CSV or XLSX, up to 10 MB",
+    "fileEmptyHintPdf": "CSV, XLSX or PDF, up to 10 MB",
     "fileNote": "{{size}} · the file is not kept after it has been read",
     "choose": "Choose a file",
     "replace": "Replace",
@@ -859,12 +860,12 @@
     "balance": {
       "title": "Total balance",
       "short": "Balance",
-      "change_one": "{{amount}} over {{count}} month",
-      "change_other": "{{amount}} over {{count}} months",
+      "change_one": "Change: {{amount}} over {{count}} month",
+      "change_other": "Change: {{amount}} over {{count}} months",
       "aria": "Total balance at the end of each month: {{values}}",
       "unavailable": "The balance needs exchange rates that are not available now.",
-      "change_few": "{{amount}} over {{count}} months",
-      "change_many": "{{amount}} over {{count}} months"
+      "change_few": "Change: {{amount}} over {{count}} months",
+      "change_many": "Change: {{amount}} over {{count}} months"
     },
     "top": {
       "title": "Largest expenses"

@@ -105,6 +105,11 @@ export function movement(
 
   const value = Number(change);
 
+  // A drop that rounds to 100% while something is still left would read as "everything is gone".
+  if (value === -100 && !/^-?0+(\.0+)?$/.test(current.trim())) {
+    return { direction: "less", percent: "99" };
+  }
+
   return value === 0
     ? { direction: "same", percent: "0" }
     : { direction: value < 0 ? "less" : "more", percent: String(Math.abs(value)) };
