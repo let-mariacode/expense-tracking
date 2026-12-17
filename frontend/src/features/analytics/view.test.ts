@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CategoryTotal } from "@/api/schemas.ts";
+import type { CategoryTotal, Transaction } from "@/api/schemas.ts";
 import {
   balanceSeries,
   categoryChanges,
@@ -12,6 +12,7 @@ import {
   rangeChange,
   savingsRate,
   shortMonth,
+  topExpenses,
 } from "./view.ts";
 
 const total = (id: string | null, amount: string): CategoryTotal => ({
@@ -103,5 +104,39 @@ describe("analytics view helpers", () => {
       { id: "b", direction: "less", percent: "12" },
       { id: "c", direction: "same", percent: "0" },
     ]);
+  });
+});
+
+const row = (id: string, amount: string, extra: Partial<Transaction> = {}): Transaction =>
+  ({
+    id,
+    settlement_amount: amount,
+    settlement_currency: "UAH",
+    converted: null,
+    transfer_transaction_id: null,
+    refund_of_transaction_id: null,
+    ...extra,
+  }) as Transaction;
+
+describe("topExpenses", () => {
+  it("takes a linked refund off the purchase", () => {
+    const tops = topExpenses([row("a", "-300.00"), row("b", "-250.00")], "UAH", 5, [
+      row("r", "100.00", { refund_of_transaction_id: "a" }),
+    ]);
+
+    expect(tops.map((entry) => [entry.transaction.id, entry.amount])).toEqual([
+      ["b", "250.00"],
+      ["a", "200"],
+    ]);
+  });
+
+  it("drops a fully refunded purchase and ignores unlinked refunds", () => {
+    const tops = topExpenses([row("a", "-300.00"), row("b", "-50.00")], "UAH", 5, [
+      row("r1", "200.00", { refund_of_transaction_id: "a" }),
+      row("r2", "100.00", { refund_of_transaction_id: "a" }),
+      row("r3", "40.00"),
+    ]);
+
+    expect(tops.map((entry) => entry.transaction.id)).toEqual(["b"]);
   });
 });

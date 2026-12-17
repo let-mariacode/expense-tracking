@@ -234,6 +234,34 @@ function Dashboard({ timezone }: { timezone: string }) {
     enabled,
   });
 
+  const refundRows = useInfiniteQuery({
+    ...transactionsQueryOptions(
+      api,
+      toQuery(
+        {
+          search: "",
+          walletId: "",
+          categoryId: "",
+          type: "income",
+          flag: "",
+          from: selectedRange.from,
+          to: selectedRange.to,
+        },
+        "",
+        currency,
+      ),
+    ),
+    enabled,
+  });
+
+  const refundPages = refundRows.data?.pages.length ?? 0;
+
+  useEffect(() => {
+    if (refundRows.hasNextPage && !refundRows.isFetchingNextPage && refundPages < MAX_PAGES) {
+      void refundRows.fetchNextPage();
+    }
+  }, [refundRows, refundPages]);
+
   const pages = expenseRows.data?.pages.length ?? 0;
 
   useEffect(() => {
@@ -663,6 +691,7 @@ function Dashboard({ timezone }: { timezone: string }) {
     expenseRows.data?.pages.flatMap((page) => page.transactions) ?? [],
     display,
     5,
+    refundRows.data?.pages.flatMap((page) => page.transactions) ?? [],
   );
 
   const topCard = mobile ? null : (

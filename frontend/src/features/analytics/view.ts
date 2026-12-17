@@ -191,30 +191,49 @@ export interface TopExpense {
   amount: string;
 }
 
+/** The signed amount in the display currency: converted, or the charged one when it already is. */
+function displayAmount(transaction: Transaction, currency: string): string | null {
+  const conversion = transaction.converted;
+
+  if (conversion?.status === "ok" && conversion.currency === currency) return conversion.amount;
+
+  return transaction.settlement_currency === currency ? transaction.settlement_amount : null;
+}
+
 /**
  * The largest expenses in the display currency: converted amounts (or the charged amount when
  * it already is in that currency). Transfers are not expenses, and a row with no rate is left out.
+ * Refunds linked to a purchase (`refunds`, the income rows of the same period, as in the category
+ * totals) are taken off it; a fully refunded purchase drops out.
  */
 export function topExpenses(
   rows: readonly Transaction[],
   currency: string,
   limit: number,
+  refunds: readonly Transaction[] = [],
 ): TopExpense[] {
+  const refunded = new Map<string, string>();
+
+  for (const refund of refunds) {
+    const target = refund.refund_of_transaction_id;
+    const amount = displayAmount(refund, currency);
+
+    if (target === null || amount === null || amount.startsWith("-")) continue;
+
+    refunded.set(target, sumAmounts([refunded.get(target) ?? "0", amount]));
+  }
+
   const entries = rows.flatMap((transaction) => {
     if (transaction.transfer_transaction_id !== null) return [];
 
-    const conversion = transaction.converted;
+    const amount = displayAmount(transaction, currency);
 
-    const amount =
-      conversion?.status === "ok" && conversion.currency === currency
-        ? conversion.amount
-        : transaction.settlement_currency === currency
-          ? transaction.settlement_amount
-          : null;
+    if (amount === null || !amount.startsWith("-")) return [];
 
-    return amount !== null && amount.startsWith("-")
-      ? [{ transaction, amount: amount.slice(1) }]
-      : [];
+    const back = refunded.get(transaction.id);
+    const net = back === undefined ? amount.slice(1) : subtractAmounts(amount.slice(1), back);
+
+    return compareAmounts(net, "0") > 0 ? [{ transaction, amount: net }] : [];
   });
 
   return entries.toSorted((a, b) => compareAmounts(b.amount, a.amount)).slice(0, limit);
