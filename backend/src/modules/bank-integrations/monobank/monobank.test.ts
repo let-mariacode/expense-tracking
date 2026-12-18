@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../../app/config/env.js";
 import { SUPPORTED_CURRENCIES } from "../../../shared/money/currencies.js";
 
-import type { StatementItem } from "./client.js";
+import { STATEMENT_WINDOW_MS, type StatementItem } from "./client.js";
 import { CURRENCY_BY_NUMBER } from "./currency-codes.js";
 import { createHttpMonobankClient } from "./http-client.js";
 import { toTransaction } from "./mapping.js";
+import { historyProgress } from "./service.js";
 import { createTokenCipher, parseTokenKeys } from "./token-cipher.js";
 
 const key = () => randomBytes(32).toString("base64");
@@ -191,5 +192,55 @@ describe("HTTP client (mocked responses only)", () => {
     const { client } = respond(200, [item({ amount: -1.5 })]);
 
     await expect(client.getStatement("tok", range)).rejects.toMatchObject({ kind: "unavailable" });
+  });
+});
+
+describe("historyProgress", () => {
+  const from = new Date("2026-12-01T00:00:00.000Z");
+  const back = (windows: number) => new Date(from.getTime() - windows * STATEMENT_WINDOW_MS);
+
+  const account = (fields: Partial<Parameters<typeof historyProgress>[0]> = {}) =>
+    ({
+      historyFrom: from,
+      backfillTarget: back(3),
+      backfillOrigin: from,
+      backfillPageTo: null,
+      ...fields,
+    }) as Parameters<typeof historyProgress>[0];
+
+  it("is null when no older history is being loaded", () => {
+    expect(historyProgress(account({ backfillTarget: null }))).toBeNull();
+  });
+
+  it("counts statement windows from the origin of the load", () => {
+    expect(historyProgress(account())).toEqual({
+      total_requests: 3,
+      done_requests: 0,
+      remaining_requests: 3,
+    });
+
+    expect(historyProgress(account({ historyFrom: back(1) }))).toEqual({
+      total_requests: 3,
+      done_requests: 1,
+      remaining_requests: 2,
+    });
+  });
+
+  it("follows the page cursor and rounds a partial window up", () => {
+    expect(historyProgress(account({ backfillPageTo: back(1.5) }))).toEqual({
+      total_requests: 3,
+      done_requests: 1,
+      remaining_requests: 2,
+    });
+  });
+
+  it("keeps one request remaining until the target is cleared", () => {
+    expect(historyProgress(account({ historyFrom: back(3) }))?.remaining_requests).toBe(1);
+  });
+
+  it("falls back to the loaded history when the origin is unknown", () => {
+    const progress = historyProgress(account({ backfillOrigin: null, historyFrom: back(1) }));
+
+    expect(progress).toEqual({ total_requests: 2, done_requests: 0, remaining_requests: 2 });
   });
 });

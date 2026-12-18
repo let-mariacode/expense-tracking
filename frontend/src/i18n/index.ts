@@ -79,7 +79,6 @@ export function createI18n(language: Language = detectLanguage()): I18n {
 
 function applyToDocument(i18n: I18n, language: Language): void {
   document.documentElement.lang = language;
-  document.title = i18n.t("common.appName");
 }
 
 export function activeLanguage(i18n: I18n): Language {

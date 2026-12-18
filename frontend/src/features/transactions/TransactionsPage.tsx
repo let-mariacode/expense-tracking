@@ -336,7 +336,7 @@ export function TransactionsPage() {
     }
 
     return (
-      <>
+      <div className="max-h-list overflow-y-auto overscroll-contain">
         <TransactionList
           rows={rows}
           wallets={walletList}
@@ -358,7 +358,7 @@ export function TransactionsPage() {
             </Button>
           </div>
         ) : null}
-      </>
+      </div>
     );
   })();
 

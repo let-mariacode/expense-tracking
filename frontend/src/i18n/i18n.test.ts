@@ -113,13 +113,13 @@ describe("createI18n", () => {
 });
 
 describe("document title", () => {
-  it("follows the language", async () => {
-    const i18n = createI18n("en");
+  it("is left as the page sets it when the language changes", async () => {
+    document.title = "Tally";
 
-    expect(document.title).toBe("Expense Tracking");
+    const i18n = createI18n("en");
 
     await i18n.changeLanguage("uk");
 
-    expect(document.title).toBe("Облік витрат");
+    expect(document.title).toBe("Tally");
   });
 });

@@ -1,0 +1,2 @@
+ALTER TABLE "monobank_accounts" ADD COLUMN "backfill_origin" timestamp (3) with time zone;--> statement-breakpoint
+UPDATE "monobank_accounts" SET "backfill_origin" = "history_from" WHERE "backfill_target" IS NOT NULL;

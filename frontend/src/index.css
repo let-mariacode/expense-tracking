@@ -135,6 +135,17 @@
   --color-avatar-8: var(--avatar-8);
 
   --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
+  --animate-sync-sweep: sync-sweep 1.4s ease-in-out infinite;
+
+  @keyframes sync-sweep {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(300%);
+    }
+  }
 
   @keyframes skeleton-pulse {
     0%,
@@ -162,4 +173,8 @@
 /* The mockup's 1.5px border for selected chips and open triggers. */
 @utility border-thick {
   border-width: 1.5px;
+}
+
+@utility max-h-list {
+  max-height: max(20rem, calc(100svh - 24rem));
 }

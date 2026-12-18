@@ -77,6 +77,7 @@ export const monobankAccounts = pgTable(
     forwardPageTo: instant("forward_page_to"),
     backfillTarget: instant("backfill_target"),
     backfillPageTo: instant("backfill_page_to"),
+    backfillOrigin: instant("backfill_origin"),
     backfillEmptyWindows: integer("backfill_empty_windows").notNull().default(0),
     syncRequestedAt: instant("sync_requested_at"),
     lastSyncedAt: instant("last_synced_at"),

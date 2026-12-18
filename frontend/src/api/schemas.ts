@@ -377,6 +377,7 @@ export const monobankStatusSchema = z.object({
   status: z.enum(["active", "invalid_token"]).nullable(),
   webhook_registered: z.boolean(),
   webhook_state: z.enum(["ok", "repaired", "repair_failed"]).nullable().default(null),
+  next_statement_at: z.iso.datetime().nullable().default(null),
   accounts: z.array(
     z.object({
       wallet_id: z.string(),
@@ -388,6 +389,14 @@ export const monobankStatusSchema = z.object({
       last_synced_at: z.iso.datetime().nullable(),
       syncing: z.boolean(),
       loading_history: z.boolean(),
+      history_progress: z
+        .object({
+          total_requests: z.number().int(),
+          done_requests: z.number().int(),
+          remaining_requests: z.number().int(),
+        })
+        .nullable()
+        .default(null),
       archived: z.boolean(),
       error_code: z.string().nullable(),
     }),

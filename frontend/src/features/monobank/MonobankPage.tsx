@@ -30,6 +30,7 @@ import {
   lastSyncedAt,
   loadingAccounts,
   secondsLeft,
+  syncProgress,
   SYNC_COOLDOWN_SECONDS,
 } from "./view.ts";
 
@@ -478,7 +479,14 @@ function Connected({ status, mobile }: { status: MonobankStatus; mobile: boolean
   );
 
   const history =
-    loading.length > 0 ? <HistoryProgress compact={mobile} accounts={loading} /> : null;
+    loading.length > 0 ? (
+      <HistoryProgress
+        compact={mobile}
+        accounts={loading}
+        progress={syncProgress(status.accounts)}
+        nextStatementAt={status.next_statement_at}
+      />
+    ) : null;
 
   if (mobile) {
     return (

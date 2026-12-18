@@ -33,3 +33,41 @@ export function loadingAccounts(accounts: readonly Account[]): Account[] {
 export function secondsLeft(until: number, now: number): number {
   return Math.max(0, Math.ceil((until - now) / 1000));
 }
+
+export interface SyncProgress {
+  done: number;
+  total: number;
+  percent: number | null;
+  minutesLeft: number;
+  /** Accounts whose latest transactions are already fetched, out of all active ones. */
+  accounts: { done: number; total: number; pending: number };
+  /** Every account still waiting failed on its last attempt. */
+  failed: boolean;
+}
+
+export function syncProgress(accounts: readonly Account[]): SyncProgress | null {
+  const live = accounts.filter((account) => !account.archived);
+
+  const history = live.flatMap((account) =>
+    account.history_progress ? [account.history_progress] : [],
+  );
+
+  const syncing = live.filter((account) => account.syncing).length;
+
+  if (history.length === 0 && syncing === 0) return null;
+
+  const total = history.reduce((sum, item) => sum + item.total_requests, 0);
+  const done = history.reduce((sum, item) => sum + item.done_requests, 0);
+  const left = history.reduce((sum, item) => sum + item.remaining_requests, 0);
+
+  return {
+    done,
+    total,
+    percent: total > 0 ? Math.min(99, Math.floor((done / total) * 100)) : null,
+    minutesLeft: Math.max(1, left + syncing),
+    accounts: { done: live.length - syncing, total: live.length, pending: syncing },
+    failed: live
+      .filter((account) => account.syncing || account.history_progress)
+      .every((account) => account.error_code !== null),
+  };
+}

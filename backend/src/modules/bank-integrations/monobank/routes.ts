@@ -28,6 +28,16 @@ const accountSchema = z.object({
   last_synced_at: z.iso.datetime().nullable(),
   syncing: z.boolean(),
   loading_history: z.boolean(),
+  history_progress: z
+    .object({
+      total_requests: z.number().int().min(1),
+      done_requests: z.number().int().min(0),
+      remaining_requests: z.number().int().min(1),
+    })
+    .nullable()
+    .describe(
+      "Progress of loading older history in statement requests (one 31-day window each, one request a minute); null when not loading",
+    ),
   archived: z.boolean(),
   error_code: z.string().nullable(),
 });
@@ -42,6 +52,11 @@ const statusSchema = z.object({
     .nullable()
     .describe("What the last check of the webhook found; null before the first check"),
   webhook_checked_at: z.iso.datetime().nullable(),
+  next_statement_at: z.iso
+    .datetime()
+    .nullable()
+    .describe("Earliest moment of the next statement request to Monobank"),
+  statement_interval_seconds: z.number().int().nullable(),
   accounts: z.array(accountSchema),
 });
 
@@ -110,6 +125,8 @@ export const monobankRoutes: FastifyPluginAsyncZod<{
             webhook_registered: false,
             webhook_state: null,
             webhook_checked_at: null,
+            next_statement_at: null,
+            statement_interval_seconds: null,
             accounts: [],
           },
   );

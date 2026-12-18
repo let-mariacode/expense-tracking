@@ -14,7 +14,13 @@ import { AppError, notFound } from "../../../shared/errors/app-error.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import { serializeMoney } from "../../../shared/money/money.js";
 
-import { MonobankError, type MonobankClient, type StatementItem } from "./client.js";
+import {
+  MonobankError,
+  STATEMENT_INTERVAL_MS,
+  STATEMENT_WINDOW_MS,
+  type MonobankClient,
+  type StatementItem,
+} from "./client.js";
 import { ingestStatementItems } from "./ingest-items.js";
 import { currencyOf, fromMinorUnits } from "./mapping.js";
 import type { TokenCipher } from "./token-cipher.js";
@@ -56,7 +62,41 @@ function deepen(account: MonobankAccountRow, target: Date | undefined) {
 
   if (account.backfillTarget && account.backfillTarget <= target) return {};
 
-  return { backfillTarget: target, backfillEmptyWindows: 0 };
+  return {
+    backfillTarget: target,
+    backfillEmptyWindows: 0,
+    backfillOrigin: account.backfillTarget
+      ? (account.backfillOrigin ?? account.historyFrom)
+      : account.historyFrom,
+  };
+}
+
+const windowsIn = (ms: number) => Math.max(0, Math.ceil(ms / STATEMENT_WINDOW_MS));
+
+/**
+ * How far the loading of an account's older history has got, counted in statement
+ * requests (one request covers one 31-day window and Monobank allows one per minute).
+ * Null when the account is not loading history.
+ */
+export function historyProgress(account: MonobankAccountRow) {
+  const { backfillTarget } = account;
+
+  if (!backfillTarget) return null;
+
+  const origin = account.backfillOrigin ?? account.historyFrom;
+  const position = account.backfillPageTo ?? account.historyFrom;
+
+  const total = Math.max(1, windowsIn(origin.getTime() - backfillTarget.getTime()));
+  const remaining = Math.min(
+    total,
+    Math.max(1, windowsIn(position.getTime() - backfillTarget.getTime())),
+  );
+
+  return {
+    total_requests: total,
+    done_requests: total - remaining,
+    remaining_requests: remaining,
+  };
 }
 
 function providerError(err: unknown): unknown {
@@ -126,6 +166,8 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       webhook_registered: Boolean(integration?.webhookRegisteredAt),
       webhook_state: integration?.webhookState ?? null,
       webhook_checked_at: integration?.webhookCheckedAt?.toISOString() ?? null,
+      next_statement_at: integration?.nextStatementAt.toISOString() ?? null,
+      statement_interval_seconds: STATEMENT_INTERVAL_MS / 1000,
       accounts: accounts.map(({ account, wallet }) => ({
         wallet_id: wallet.id,
         wallet_name: wallet.name,
@@ -139,6 +181,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
         last_synced_at: account.lastSyncedAt?.toISOString() ?? null,
         syncing: account.syncRequestedAt !== null || account.lastSyncedAt === null,
         loading_history: account.backfillTarget !== null,
+        history_progress: historyProgress(account),
         archived: wallet.archivedAt !== null,
         error_code: account.lastErrorCode,
       })),
@@ -259,6 +302,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
             historyFrom: at,
             syncedTo: at,
             backfillTarget: target ?? null,
+            backfillOrigin: target ? at : null,
           });
         }
       });

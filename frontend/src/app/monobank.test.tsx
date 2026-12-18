@@ -53,6 +53,49 @@ describe("Monobank page", () => {
     expect(JSON.stringify(localStorage)).not.toContain("fake-token");
   });
 
+  it("shows a toast when the synchronization finishes and lets it be dismissed", async () => {
+    const user = renderMonobank();
+
+    await user.type(await screen.findByLabelText("Monobank token"), "fake-token");
+    await user.click(screen.getByRole("button", { name: "Connect and find accounts" }));
+
+    expect(await screen.findByText("Sync finished")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText("Sync finished")).not.toBeInTheDocument();
+  });
+
+  it("counts accounts and down to the next request, and reports a failed attempt", async () => {
+    const row = {
+      wallet_id: "a",
+      wallet_name: "Monobank black *1234",
+      currency: "UAH",
+      bank_balance: "1.00",
+      credit_limit: "0.00",
+      history_from: "2026-12-01T00:00:00.000Z",
+      last_synced_at: "2026-12-07T09:00:00.000Z",
+      syncing: true,
+      loading_history: false,
+      history_progress: null,
+      archived: false,
+      error_code: null,
+    };
+
+    backend.monobankConnected = true;
+    backend.monobankNextStatementAt = new Date(Date.now() + 45_000).toISOString();
+    backend.monobankAccounts = [row, { ...row, wallet_id: "b", syncing: false }];
+
+    renderMonobank();
+
+    expect(await screen.findByText("1 of 2 accounts updated")).toBeInTheDocument();
+    expect(await screen.findByText(/Next request to Monobank in 4[0-9] s/)).toBeInTheDocument();
+
+    backend.monobankAccounts = [{ ...row, error_code: "unavailable" }];
+
+    expect(await screen.findByText("Sync failed")).toBeInTheDocument();
+  });
+
   it("explains a refused token and clears the field", async () => {
     const user = renderMonobank();
 

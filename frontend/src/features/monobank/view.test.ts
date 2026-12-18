@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MonobankStatus } from "@/api/schemas.ts";
 
-import { formatAgo, lastSyncedAt, loadingAccounts, secondsLeft } from "./view.ts";
+import { formatAgo, lastSyncedAt, loadingAccounts, secondsLeft, syncProgress } from "./view.ts";
 
 type Account = MonobankStatus["accounts"][number];
 
@@ -16,6 +16,7 @@ const account = (over: Partial<Account>): Account => ({
   last_synced_at: null,
   syncing: false,
   loading_history: false,
+  history_progress: null,
   archived: false,
   error_code: null,
   ...over,
@@ -69,5 +70,55 @@ describe("secondsLeft", () => {
   it("rounds up and never goes below zero", () => {
     expect(secondsLeft(10_500, 0)).toBe(11);
     expect(secondsLeft(1000, 5000)).toBe(0);
+  });
+});
+
+const history = (total: number, done: number) => ({
+  total_requests: total,
+  done_requests: done,
+  remaining_requests: total - done,
+});
+
+describe("syncProgress", () => {
+  it("is null when no active account synchronizes", () => {
+    expect(syncProgress([account({})])).toBeNull();
+    expect(
+      syncProgress([account({ syncing: true, history_progress: history(3, 1), archived: true })]),
+    ).toBeNull();
+  });
+
+  it("sums the history requests of the active accounts", () => {
+    expect(
+      syncProgress([
+        account({ history_progress: history(12, 3) }),
+        account({ history_progress: history(4, 1) }),
+        account({ syncing: true }),
+      ]),
+    ).toEqual({
+      done: 4,
+      total: 16,
+      percent: 25,
+      minutesLeft: 13,
+      accounts: { done: 2, total: 3, pending: 1 },
+      failed: false,
+    });
+  });
+
+  it("has no percentage while only the latest transactions are fetched", () => {
+    expect(syncProgress([account({ syncing: true })])).toEqual({
+      done: 0,
+      total: 0,
+      percent: null,
+      minutesLeft: 1,
+      accounts: { done: 0, total: 1, pending: 1 },
+      failed: false,
+    });
+  });
+
+  it("is failed only when every waiting account failed", () => {
+    const broken = account({ syncing: true, error_code: "rate_limited" });
+
+    expect(syncProgress([broken, account({})])?.failed).toBe(true);
+    expect(syncProgress([broken, account({ syncing: true })])?.failed).toBe(false);
   });
 });

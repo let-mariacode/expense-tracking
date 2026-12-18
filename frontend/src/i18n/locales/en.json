@@ -1,6 +1,5 @@
 {
   "common": {
-    "appName": "Expense Tracking",
     "loading": "Loading…",
     "retry": "Retry",
     "save": "Save",
@@ -943,19 +942,27 @@
     "justNow": "just now",
     "tokenStored": "The token is stored encrypted and is never shown again.",
     "syncIn": "Synchronize in {{seconds}} s",
+    "toast": {
+      "title": "Monobank sync",
+      "titleDone": "Sync finished",
+      "progress": "{{done}} of {{total}} requests · about {{left}} left",
+      "waiting": "Fetching the latest transactions from the bank…",
+      "titleFailed": "Sync failed",
+      "accounts": "{{done}} of {{total}} accounts updated",
+      "nextRequest": "Next request to Monobank in {{seconds}} s",
+      "doneText": "New transactions are already in the list.",
+      "dismiss": "Dismiss"
+    },
     "historyCard": {
       "title": "Loading history",
-      "months_one": "{{done}} of {{count}} month",
-      "months_other": "{{done}} of {{count}} months",
-      "months_few": "{{done}} of {{count}} months",
-      "months_many": "{{done}} of {{count}} months",
-      "monthsShort": "{{done}} of {{total}} mo.",
+      "requests": "{{done}} of {{total}} requests",
+      "requestsShort": "{{done}}/{{total}}",
       "minutes_one": "{{count}} minute",
       "minutes_other": "{{count}} minutes",
       "minutes_few": "{{count}} minutes",
       "minutes_many": "{{count}} minutes",
-      "text": "Monobank allows one request per minute, so the first load takes about {{total}} per account. About {{left}} left. You can close the page, the sync continues in the background.",
-      "textShort": "Monobank allows one request per minute, so this takes about {{total}}. About {{left}} left, you can close the page.",
+      "text": "Monobank allows one request per minute. About {{left}} left. You can close the page, the sync continues in the background.",
+      "textShort": "One request per minute. About {{left}} left, you can close the page.",
       "textWaiting": "Monobank allows one request per minute, so loading older history takes a few minutes. You can close the page, the sync continues in the background."
     },
     "accounts": {

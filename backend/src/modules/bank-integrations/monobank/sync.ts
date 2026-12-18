@@ -139,7 +139,7 @@ function cursorUpdate(
     historyFrom: range.from,
     backfillPageTo: null,
     backfillEmptyWindows: 0,
-    ...(done ? { backfillTarget: null } : {}),
+    ...(done ? { backfillTarget: null, backfillOrigin: null } : {}),
   };
 }
 

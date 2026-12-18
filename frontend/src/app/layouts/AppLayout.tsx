@@ -3,6 +3,7 @@ import { Outlet } from "@tanstack/react-router";
 
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { DisplayCurrencyProvider } from "@/features/currencies/display-currency.tsx";
+import { SyncToast } from "@/features/monobank/SyncToast.tsx";
 import { NotificationsProvider } from "@/features/notifications/notifications.tsx";
 import { TransactionDialogProvider } from "@/features/transactions/TransactionDialog.tsx";
 
@@ -29,6 +30,8 @@ export function AppLayout() {
           <AppShell layout={layout} user={user}>
             <Outlet />
           </AppShell>
+
+          <SyncToast />
         </TransactionDialogProvider>
       </NotificationsProvider>
     </DisplayCurrencyProvider>

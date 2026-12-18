@@ -78,6 +78,7 @@ export function fakeBackend() {
         connected: state.monobankConnected,
         status: state.monobankConnected ? "active" : null,
         webhook_registered: state.monobankWebhook,
+        next_statement_at: state.monobankNextStatementAt,
         accounts: state.monobankConnected
           ? (state.monobankAccounts ?? [
               {
@@ -446,6 +447,7 @@ export function fakeBackend() {
     monobankAvailable: true,
     monobankConnected: false,
     monobankPolls: 0,
+    monobankNextStatementAt: null as string | null,
     imports: [] as Row[],
     importRows: {} as Record<string, Record<string, unknown>[]>,
     importRowsPageSize: 100,

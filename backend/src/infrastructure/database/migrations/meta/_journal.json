@@ -120,6 +120,13 @@
       "when": 1797335050952,
       "tag": "0016_wallet_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0017_monobank_backfill_origin",
+      "breakpoints": true
     }
   ]
 }
