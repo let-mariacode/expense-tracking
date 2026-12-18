@@ -24,8 +24,6 @@ export const SCHEDULED_SYNC_MS = 60 * 60 * 1000;
 
 export const SYNC_OVERLAP_MS = 3 * 24 * 60 * 60 * 1000;
 
-export const EMPTY_WINDOWS_TO_STOP = 3;
-
 export interface SyncDeps {
   db: Database;
   client: MonobankClient;
@@ -135,17 +133,12 @@ function cursorUpdate(
 
   if (pageTo) return { backfillPageTo: pageTo };
 
-  const empty = items.length === 0 && account.backfillPageTo === null;
-  const emptyWindows = empty ? account.backfillEmptyWindows + 1 : 0;
-
-  const done =
-    emptyWindows >= EMPTY_WINDOWS_TO_STOP ||
-    range.from.getTime() <= (account.backfillTarget as Date).getTime();
+  const done = range.from.getTime() <= (account.backfillTarget as Date).getTime();
 
   return {
     historyFrom: range.from,
     backfillPageTo: null,
-    backfillEmptyWindows: done ? 0 : emptyWindows,
+    backfillEmptyWindows: 0,
     ...(done ? { backfillTarget: null } : {}),
   };
 }
