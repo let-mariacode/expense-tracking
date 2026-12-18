@@ -323,12 +323,12 @@ describe("synchronization", () => {
     }
   });
 
-  it("stops walking back after three empty windows", async () => {
-    bank.items = [movement("a", "2026-11-20T10:00:00Z", -10_000)];
-    await connect(alice, 120);
+  it("keeps walking back through empty windows until the requested depth", async () => {
+    bank.items = [movement("old", "2026-07-10T10:00:00Z", 40_000)];
+    await connect(alice, 6);
     await sync();
 
-    expect(bank.requests).toHaveLength(5);
+    expect(await stored()).toHaveLength(1);
     expect((await db.select().from(monobankAccounts))[0]?.backfillTarget).toBeNull();
   });
 
