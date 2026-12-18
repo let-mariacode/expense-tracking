@@ -165,6 +165,8 @@ function ProfileSection({ user }: { user: User }) {
 
       <TimeZoneRow user={user} />
 
+      <AiSuggestionsRow user={user} />
+
       <ChangeNameDialog
         user={user}
         open={dialog === "name"}
@@ -847,6 +849,42 @@ function TimeZoneRow({ user }: { user: User }) {
           {update.isPending ? t("common.saving") : t("common.save")}
         </Button>
       </form>
+    </SettingRow>
+  );
+}
+
+function AiSuggestionsRow({ user }: { user: User }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const update = useMutation({
+    mutationFn: (value: boolean) => api.updateMe({ ai_suggestions: value }),
+
+    onSuccess: (updated) => {
+      queryClient.setQueryData(meQueryKey, updated);
+    },
+  });
+
+  return (
+    <SettingRow
+      title={t("profile.aiSuggestions.title")}
+      description={t("profile.aiSuggestions.description")}
+      note={update.isError ? <ErrorNotice message={errorMessageKey(update.error)} /> : null}
+    >
+      <Segmented
+        aria-label={t("profile.aiSuggestions.title")}
+        className={SEGMENT}
+        itemClassName={SEGMENT_ITEM}
+        value={user.ai_suggestions ? "on" : "off"}
+        onValueChange={(value) => {
+          if (!update.isPending) update.mutate(value === "on");
+        }}
+        options={[
+          { value: "on", label: t("profile.aiSuggestions.on") },
+          { value: "off", label: t("profile.aiSuggestions.off") },
+        ]}
+      />
     </SettingRow>
   );
 }

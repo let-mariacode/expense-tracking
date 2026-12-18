@@ -7,6 +7,7 @@ import {
   categories,
   merchantCache,
   transactions,
+  users,
 } from "../../infrastructure/database/schema/index.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
@@ -47,8 +48,10 @@ function unanswered(db: Database) {
       mcc: sql<string | null>`min(${transactions.mcc})`,
     })
     .from(transactions)
+    .innerJoin(users, eq(users.id, transactions.userId))
     .where(
       and(
+        eq(users.aiSuggestions, true),
         isNotNull(transactions.merchantKey),
         ne(transactions.merchantKey, ""),
         isNull(transactions.categoryId),

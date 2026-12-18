@@ -13,6 +13,7 @@ export const testUser = {
   name: null as string | null,
   base_currency: "UAH",
   timezone: "Europe/Kyiv",
+  ai_suggestions: true,
   created_at: "2026-11-30T09:00:00.000Z",
   updated_at: "2026-11-30T09:00:00.000Z",
 };

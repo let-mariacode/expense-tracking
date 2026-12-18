@@ -277,7 +277,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     getMe: () => request("/api/v1/users/me", { schema: userSchema }),
 
-    updateMe: (changes: { base_currency?: string; timezone?: string; name?: string | null }) =>
+    updateMe: (changes: {
+      base_currency?: string;
+      timezone?: string;
+      ai_suggestions?: boolean;
+      name?: string | null;
+    }) =>
       request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
 
     changeEmail: (input: { email: string; current_password: string }) =>

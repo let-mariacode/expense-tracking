@@ -36,7 +36,12 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
 
     async updateProfile(
       userId: string,
-      changes: { baseCurrency?: string; timezone?: string; name?: string | null },
+      changes: {
+        baseCurrency?: string;
+        timezone?: string;
+        aiSuggestions?: boolean;
+        name?: string | null;
+      },
     ): Promise<UserRow> {
       if (changes.timezone !== undefined && !(await repo.timeZoneExists(changes.timezone))) {
         throw invalidField("timezone", "Must be an IANA time zone such as Europe/Kyiv");
@@ -45,6 +50,7 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
       const values = {
         ...(changes.baseCurrency === undefined ? {} : { baseCurrency: changes.baseCurrency }),
         ...(changes.timezone === undefined ? {} : { timezone: changes.timezone }),
+        ...(changes.aiSuggestions === undefined ? {} : { aiSuggestions: changes.aiSuggestions }),
         ...(changes.name === undefined ? {} : { name: changes.name }),
       };
 

@@ -62,6 +62,9 @@ export const usersRoutes: FastifyPluginAsyncZod<{
             ? {}
             : { baseCurrency: request.body.base_currency }),
           ...(request.body.timezone === undefined ? {} : { timezone: request.body.timezone }),
+          ...(request.body.ai_suggestions === undefined
+            ? {}
+            : { aiSuggestions: request.body.ai_suggestions }),
           ...(request.body.name === undefined ? {} : { name: request.body.name }),
         }),
       ),

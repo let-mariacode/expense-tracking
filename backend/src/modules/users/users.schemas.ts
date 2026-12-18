@@ -12,6 +12,9 @@ export const userResponseSchema = z.object({
   name: z.string().nullable().describe("Display name; null until the user sets one"),
   base_currency: z.string(),
   timezone: z.string().describe("IANA time zone used for daily and monthly analytics"),
+  ai_suggestions: z
+    .boolean()
+    .describe("Whether the AI model may suggest categories for unrecognised merchants"),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
@@ -22,6 +25,7 @@ export const updateMeBodySchema = z
   .object({
     base_currency: currencyCodeSchema.optional(),
     timezone: timeZoneSchema.optional(),
+    ai_suggestions: z.boolean().optional(),
     name: nameSchema(100).nullable().optional().describe("null clears the name"),
   })
   .strict();
@@ -41,6 +45,7 @@ export function toUserResponse(user: UserRow): UserResponse {
     name: user.name,
     base_currency: user.baseCurrency,
     timezone: user.timezone,
+    ai_suggestions: user.aiSuggestions,
     created_at: user.createdAt.toISOString(),
     updated_at: user.updatedAt.toISOString(),
   };

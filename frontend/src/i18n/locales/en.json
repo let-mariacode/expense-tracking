@@ -110,6 +110,12 @@
       "description": "Daily and monthly totals in Analytics use the days of this time zone.",
       "label": "Time zone",
       "updated": "Time zone updated to {{timezone}}."
+    },
+    "aiSuggestions": {
+      "title": "AI category suggestions",
+      "description": "When on, an AI model may guess the category of merchants that rules and card codes do not recognise. Only the merchant name, card code and income or expense direction are sent. When off, nothing is sent.",
+      "on": "On",
+      "off": "Off"
     }
   },
   "currencies": {
