@@ -112,7 +112,7 @@ export async function runCategorization(
 
     let answer: Classification = { categorySlug: null, merchantName: null };
 
-    if (!looksPersonal(key)) {
+    if (!looksPersonal(key, mcc)) {
       try {
         asked++;
 

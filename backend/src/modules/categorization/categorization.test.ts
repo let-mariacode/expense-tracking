@@ -42,6 +42,29 @@ describe("merchantKey", () => {
     expect(looksPersonal(merchantKey("Переказ на картку"))).toBe(true);
     expect(looksPersonal(merchantKey("Tokyo Sushi"))).toBe(false);
   });
+
+  it.each([
+    "P24 *Kovtun Iryna",
+    "Яна К.",
+    "ФОП Проскурня Тетяна Михайлівна",
+    "Кашапов Василь Альбертович",
+    "на білу картку",
+    "з гривневого рахунку ФОП",
+  ])("keeps %s away from the LLM", (description) => {
+    expect(looksPersonal(merchantKey(description))).toBe(true);
+  });
+
+  it("keeps a bare name away only when the bank marks it as a transfer", () => {
+    expect(looksPersonal("настя", "4829")).toBe(true);
+    expect(looksPersonal("настя")).toBe(false);
+  });
+
+  it.each(["netflix.com", "нова пошта", "wog азс", "аптека доброго дня", "coffee house"])(
+    "still asks about %s",
+    (description) => {
+      expect(looksPersonal(merchantKey(description), "5411")).toBe(false);
+    },
+  );
 });
 
 describe("categoryOfMcc", () => {
