@@ -14,9 +14,9 @@ import { useTheme } from "@/theme/useTheme.ts";
 
 import {
   LogoMark,
+  HomeIcon,
   PlusIcon,
   SettingsIcon,
-  WalletsIcon,
   TransactionsIcon,
   AnalyticsIcon,
 } from "./nav-icons.tsx";
@@ -78,7 +78,7 @@ function Sidebar({ user }: { user: ShellUser | undefined }) {
   return (
     <nav
       aria-label={t("nav.main")}
-      className="flex max-w-65 min-w-55 shrink grow basis-60 flex-col gap-7 border-r border-sidebar-border bg-sidebar px-5 py-7"
+      className="sticky top-0 flex h-svh max-w-65 min-w-55 shrink grow basis-60 flex-col self-start overflow-y-auto gap-7 border-r border-sidebar-border bg-sidebar px-5 py-7"
     >
       <div className="flex items-center gap-2.5 px-2">
         <Logo box="size-8.5 rounded-11" icon="size-4.5" />
@@ -133,7 +133,7 @@ function Rail({ user }: { user: ShellUser | undefined }) {
   return (
     <nav
       aria-label={t("nav.main")}
-      className="flex w-19 flex-none flex-col items-center gap-2 border-r border-sidebar-border bg-sidebar px-3.5 py-5"
+      className="sticky top-0 flex h-svh w-19 flex-none flex-col items-center gap-2 self-start overflow-y-auto border-r border-sidebar-border bg-sidebar px-3.5 py-5"
     >
       <Logo box="mb-4 size-10 rounded-12" icon="size-5" />
 
@@ -174,9 +174,9 @@ function BottomNav() {
       aria-label={t("nav.main")}
       className="fixed inset-x-0 bottom-0 z-40 flex h-19.5 items-center justify-around border-t border-sidebar-border bg-sidebar px-3 pt-2 pb-3.5"
     >
-      <Link to="/wallets" className={cn(TAB, FOCUS)}>
-        <WalletsIcon className="size-5.5 group-data-[status=active]:text-accent-icon" />
-        {t("nav.wallets")}
+      <Link to="/" className={cn(TAB, FOCUS)}>
+        <HomeIcon className="size-5.5 group-data-[status=active]:text-accent-icon" />
+        {t("nav.home")}
       </Link>
 
       <Link to="/transactions" className={cn(TAB, FOCUS)}>
@@ -246,9 +246,7 @@ export function AppShell(props: AppShellProps) {
     <div className={cn("flex min-h-svh bg-background text-foreground", props.className)}>
       {props.layout === "desktop" ? <Sidebar user={props.user} /> : <Rail user={props.user} />}
 
-      <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="mx-auto max-w-4xl">{props.children}</div>
-      </main>
+      <main className="min-w-0 flex-1 px-10 py-8">{props.children}</main>
     </div>
   );
 }

@@ -20,6 +20,7 @@ export interface AnalyticsParams {
   to: string;
   excludeTransfers: boolean;
   displayCurrency?: string | undefined;
+  walletId?: string | undefined;
 }
 
 export interface Unconverted {
@@ -52,6 +53,7 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
       to: params.to,
       timezone: user.timezone,
       excludeTransfers: params.excludeTransfers,
+      walletId: params.walletId,
     });
 
     const conversions = await ratesService.convertAtTransactionDates(

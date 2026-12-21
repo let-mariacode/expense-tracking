@@ -9,6 +9,7 @@ import type { Category } from "@/api/schemas.ts";
 import { useApi } from "@/app/api-context.ts";
 import { useLayout, type ShellLayout } from "@/app/layouts/use-layout.ts";
 import { Button } from "@/components/ui/button.tsx";
+import { MultiSelectDropdown } from "@/components/ui/dropdown-panel.tsx";
 import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { ErrorCard } from "@/components/ui/error-state.tsx";
 import { Segmented } from "@/components/ui/segmented.tsx";
@@ -178,6 +179,7 @@ function Dashboard({ timezone }: { timezone: string }) {
   const today = todayIn(timezone);
   const [period, setPeriod] = useState<PeriodKey>("m6");
   const [chosen, setChosen] = useState<string>();
+  const [walletId, setWalletId] = useState("");
 
   const keys = monthKeys(today, PERIOD_MONTHS[period]);
 
@@ -187,9 +189,10 @@ function Dashboard({ timezone }: { timezone: string }) {
   const selectedRange = monthRange(selected, today);
   const previousRange = monthRange(previous, today);
 
-  const base = currency ? { display_currency: currency, exclude_transfers: true } : null;
+  const scope = walletId ? { wallet_id: walletId } : {};
+  const base = currency ? { display_currency: currency, exclude_transfers: true, ...scope } : null;
   const enabled = base !== null;
-  const fallback = { display_currency: "UAH", exclude_transfers: true };
+  const fallback = { display_currency: "UAH", exclude_transfers: true, ...scope };
 
   const trends = useQuery({
     ...analyticsTrendsQueryOptions(
@@ -199,6 +202,21 @@ function Dashboard({ timezone }: { timezone: string }) {
     ),
     enabled,
     placeholderData: (data) => data,
+  });
+
+  // Transfers change what one wallet holds, so its balance history has to include them.
+  const walletTrends = useQuery({
+    ...analyticsTrendsQueryOptions(
+      api,
+      {
+        from: `${keys[0] ?? selected}-01`,
+        to: today,
+        ...(base ?? fallback),
+        exclude_transfers: false,
+      },
+      "month",
+    ),
+    enabled: enabled && walletId !== "",
   });
 
   const summary = useQuery({
@@ -222,7 +240,7 @@ function Dashboard({ timezone }: { timezone: string }) {
       toQuery(
         {
           search: "",
-          walletId: "",
+          walletId,
           categoryId: "",
           type: "expense",
           flag: "",
@@ -242,7 +260,7 @@ function Dashboard({ timezone }: { timezone: string }) {
       toQuery(
         {
           search: "",
-          walletId: "",
+          walletId,
           categoryId: "",
           type: "income",
           flag: "",
@@ -272,7 +290,9 @@ function Dashboard({ timezone }: { timezone: string }) {
     }
   }, [expenseRows, pages]);
 
-  const failed = [trends, summary, categories, wallets].find((result) => result.isError);
+  const failed = [trends, walletTrends, summary, categories, wallets].find(
+    (result) => result.isError,
+  );
 
   if (failed) {
     return (
@@ -283,6 +303,7 @@ function Dashboard({ timezone }: { timezone: string }) {
             variant="secondary"
             onClick={() => {
               void trends.refetch();
+              if (walletId) void walletTrends.refetch();
               void summary.refetch();
               void before.refetch();
               void categories.refetch();
@@ -314,6 +335,9 @@ function Dashboard({ timezone }: { timezone: string }) {
     ? t(`analytics.currencyIn.${display as "UAH"}`)
     : t("analytics.currencyIn.other", { code: display });
 
+  const walletList = (wallets.data ?? []).filter((wallet) => !wallet.archived);
+  const wallet = walletList.find((item) => item.id === walletId);
+
   const header = (
     <header className={cn("flex flex-wrap items-start justify-between gap-4", mobile && "px-0")}>
       <div className="grid gap-1">
@@ -323,23 +347,42 @@ function Dashboard({ timezone }: { timezone: string }) {
 
         {mobile ? null : (
           <p className="text-14 text-muted-foreground">
-            {t("analytics.subtitle", { currency: currencyWords })}
+            {wallet
+              ? t("analytics.walletSubtitle", { wallet: wallet.name, currency: currencyWords })
+              : t("analytics.subtitle", { currency: currencyWords })}
           </p>
         )}
       </div>
 
       {mobile ? null : (
-        <Segmented<PeriodKey>
-          aria-label={t("analytics.scope")}
-          value={period}
-          onValueChange={(next) => {
-            setPeriod(next);
-            setChosen(undefined);
-          }}
-          options={PERIODS.map((value) => ({ value, label: t(`analytics.periodNames.${value}`) }))}
-          className="bg-card"
-          itemClassName="h-auto flex-none px-4 py-2.25 text-13"
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented<PeriodKey>
+            aria-label={t("analytics.scope")}
+            value={period}
+            onValueChange={(next) => {
+              setPeriod(next);
+              setChosen(undefined);
+            }}
+            options={PERIODS.map((value) => ({
+              value,
+              label: t(`analytics.periodNames.${value}`),
+            }))}
+            className="bg-card"
+            itemClassName="h-auto flex-none px-4 py-2.25 text-13"
+          />
+
+          <MultiSelectDropdown
+            label={wallet ? wallet.name : t("transactions.filters.allWallets")}
+            allLabel={t("transactions.filters.allWallets")}
+            values={walletId ? [walletId] : []}
+            onValuesChange={(next) => setWalletId(next.find((id) => id !== walletId) ?? "")}
+            options={walletList.map((item) => ({
+              value: item.id,
+              label: item.name,
+              hint: formatMoney(item.balance, item.currency, { locale }),
+            }))}
+          />
+        </div>
       )}
     </header>
   );
@@ -641,14 +684,15 @@ function Dashboard({ timezone }: { timezone: string }) {
     </section>
   );
 
-  const total = totalIn(
-    (wallets.data ?? []).filter((wallet) => !wallet.archived),
-    display,
-  );
+  const total = totalIn(wallet ? [wallet] : walletList, display);
 
-  const balances = total === null ? null : balanceSeries(total, points);
+  const history = walletId
+    ? walletTrends.data && fillMonths(keys, walletTrends.data.series)
+    : points;
 
-  const change = rangeChange(points);
+  const balances = total === null || !history ? null : balanceSeries(total, history);
+
+  const change = rangeChange(history ?? points);
   const negative = change.startsWith("-");
 
   const changeText = `${negative ? "" : "+"}${formatThousands(change, display, locale)}`;

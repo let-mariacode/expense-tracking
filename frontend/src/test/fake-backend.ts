@@ -123,6 +123,16 @@ export function fakeBackend() {
       return json(201, status());
     }
 
+    if (collection === "notifications") {
+      if (method === "GET") return json(200, { notifications: state.notifications });
+
+      state.notifications = state.notifications.map((item) =>
+        id === "read-all" || item.id === id ? { ...item, read: true } : item,
+      );
+
+      return new Response(null, { status: 204 });
+    }
+
     if (url.pathname === "/api/v1/transactions/import" && method === "POST") {
       state.uploads += 1;
 
@@ -469,6 +479,7 @@ export function fakeBackend() {
     analyticsSummary: null as Record<string, unknown> | null,
     analyticsTrends: null as Record<string, unknown> | null,
     analyticsQueries: [] as URLSearchParams[],
+    notifications: [] as { id: string; read: boolean; [key: string]: unknown }[],
     transactionQueries: [] as URLSearchParams[],
     convertTransaction: null as ((row: Row, currency: string) => unknown) | null,
     convertWallet: null as ((row: Row, currency: string) => unknown) | null,
@@ -718,7 +729,7 @@ export function fakeBackend() {
           const url = new URL(input, "http://test");
 
           if (
-            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports|integrations|merchant-rules)\b/.test(
+            !/^\/api\/v1\/(wallets|categories|transactions|analytics|imports|integrations|merchant-rules|notifications)\b/.test(
               url.pathname,
             )
           ) {

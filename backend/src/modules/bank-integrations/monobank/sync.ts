@@ -8,6 +8,10 @@ import {
   wallets,
   type MonobankAccountRow,
 } from "../../../infrastructure/database/schema/index.js";
+import {
+  createNotificationsRepository,
+  notifySafely,
+} from "../../notifications/notifications.repository.js";
 
 import {
   MonobankError,
@@ -171,6 +175,8 @@ export async function runSyncStep(
 
   const range = windowOf(work, now);
 
+  const notifications = createNotificationsRepository(db);
+
   const accountId = work.account.id;
 
   try {
@@ -205,6 +211,14 @@ export async function runSyncStep(
 
     logger.info({ accountId, kind: work.kind, imported }, "Monobank statement synced");
 
+    if (imported > 0) {
+      await notifySafely(logger, () =>
+        notifications.addOrMerge(integration.userId, "sync_done", (previous) => ({
+          imported: Number(previous?.imported ?? 0) + imported,
+        })),
+      );
+    }
+
     return { outcome: "synced", imported };
   } catch (err) {
     const code = err instanceof MonobankError ? err.kind : "sync_failed";
@@ -222,6 +236,13 @@ export async function runSyncStep(
       .where(eq(monobankAccounts.id, accountId));
 
     logger.warn({ accountId, code }, "Monobank sync failed");
+
+    // Reported when an account starts failing, not on every retry after that.
+    if (code === "invalid_token" || work.account.lastErrorCode === null) {
+      await notifySafely(logger, () =>
+        notifications.addOrMerge(integration.userId, "sync_failed", () => ({ reason: code })),
+      );
+    }
 
     return { outcome: "failed" };
   }

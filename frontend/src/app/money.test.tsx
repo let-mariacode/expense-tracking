@@ -51,15 +51,17 @@ describe("wallets", () => {
 
     expect(await screen.findByText("Create your first wallet")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Name"), "Cash");
+    await user.click(screen.getByRole("button", { name: "+ New wallet" }));
+
+    await user.type(await screen.findByLabelText("Name"), "Cash");
 
     await user.click(
-      within(screen.getByRole("group", { name: "Type" })).getByRole("button", { name: "Cash" }),
+      within(screen.getByRole("radiogroup", { name: "Type" })).getByRole("radio", { name: "Cash" }),
     );
 
     await user.clear(screen.getByLabelText("Initial balance"));
     await user.type(screen.getByLabelText("Initial balance"), "1 500,50");
-    await user.click(screen.getByRole("button", { name: "Create" }));
+    await user.click(screen.getByRole("button", { name: "Create wallet" }));
 
     expect(
       await screen.findByRole("heading", { name: "Cash: recent operations" }),

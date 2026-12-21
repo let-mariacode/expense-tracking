@@ -14,10 +14,10 @@ import { createI18n } from "@/i18n/index.ts";
 import { MobileSections } from "./SettingsPage.tsx";
 
 describe("MobileSections", () => {
-  it("links to Import, Monobank and Categories", async () => {
+  it("links to Wallets, Import, Monobank and Categories", async () => {
     const root = createRootRoute({ component: MobileSections });
 
-    const routes = ["/imports", "/monobank", "/categories"].map((path) =>
+    const routes = ["/wallets", "/imports", "/monobank", "/categories"].map((path) =>
       createRoute({ getParentRoute: () => root, path, component: () => null }),
     );
 
@@ -39,6 +39,7 @@ describe("MobileSections", () => {
     const links = nav.querySelectorAll("a");
 
     expect([...links].map((a) => a.getAttribute("href"))).toEqual([
+      "/wallets",
       "/imports",
       "/monobank",
       "/categories",

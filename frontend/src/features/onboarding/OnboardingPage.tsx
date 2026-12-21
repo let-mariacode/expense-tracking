@@ -140,7 +140,7 @@ export function OnboardingPage() {
   async function finish() {
     if (me.data) finishOnboarding(me.data.id, methods);
 
-    await router.navigate({ to: "/transactions" });
+    await router.navigate({ to: "/" });
   }
 
   const serverError = create.isError

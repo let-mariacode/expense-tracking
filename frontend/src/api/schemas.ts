@@ -298,6 +298,7 @@ export interface AnalyticsParams {
   to: string;
   display_currency: string;
   exclude_transfers: boolean;
+  wallet_id?: string;
 }
 
 export const bankFormatSchema = z.enum(["privatbank", "revolut", "wise", "generic"]);
@@ -422,3 +423,23 @@ export interface GenericMappingInput {
   external_id?: string | number;
   decimal_separator: "auto" | "." | ",";
 }
+
+export const notificationListSchema = z.object({
+  notifications: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum([
+        "import_finished",
+        "import_failed",
+        "sync_done",
+        "sync_failed",
+        "rates_updated",
+      ]),
+      params: z.record(z.string(), z.union([z.string(), z.number()])),
+      created_at: z.iso.datetime(),
+      read: z.boolean(),
+    }),
+  ),
+});
+
+export type ServerNotification = z.infer<typeof notificationListSchema>["notifications"][number];

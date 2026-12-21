@@ -31,12 +31,13 @@ import { cn } from "@/lib/utils.ts";
 import { invalidateMoney } from "./queries.ts";
 import { TransferPicker } from "./TransferPicker.tsx";
 
-type Mode = "expense" | "income" | "transfer";
+export type Mode = "expense" | "income" | "transfer";
 
 interface TransactionFormProps {
   wallets: readonly Wallet[];
   categories: readonly Category[];
   transaction?: Transaction;
+  initialMode?: Mode;
   onDone(): void;
 }
 
@@ -48,6 +49,7 @@ export function TransactionForm({
   wallets,
   categories,
   transaction,
+  initialMode = "expense",
   onDone,
 }: TransactionFormProps) {
   const api = useApi();
@@ -60,7 +62,7 @@ export function TransactionForm({
   const initialDate = transaction ? toLocalInput(transaction.occurred_at) : "";
 
   const [mode, setMode] = useState<Mode>(
-    transaction && !transaction.amount.startsWith("-") ? "income" : "expense",
+    transaction ? (transaction.amount.startsWith("-") ? "expense" : "income") : initialMode,
   );
 
   const [amount, setAmount] = useState(transaction ? withoutSign(transaction.amount) : "");

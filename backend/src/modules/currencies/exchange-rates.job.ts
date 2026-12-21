@@ -3,6 +3,10 @@ import { z } from "zod";
 import type { Database } from "../../infrastructure/database/client.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
+import {
+  createNotificationsRepository,
+  notifySafely,
+} from "../notifications/notifications.repository.js";
 
 import { createExchangeRatesRepository, kyivDate } from "./exchange-rates.repository.js";
 import type { RatesService } from "./rates.service.js";
@@ -38,10 +42,13 @@ export function syncNbuRatesJob(deps: {
       const dates = [today, ...(await repo.datesMissingRates(MAX_DATES_PER_RUN))];
 
       let failed = 0;
+      let todayFetched = false;
 
       for (const date of new Set(dates)) {
         try {
           await deps.ratesService.ensureDay(date);
+
+          if (date === today) todayFetched = true;
         } catch (err) {
           failed += 1;
 
@@ -50,6 +57,12 @@ export function syncNbuRatesJob(deps: {
       }
 
       const linked = await repo.linkTransactions();
+
+      if (todayFetched) {
+        await notifySafely(logger, () =>
+          createNotificationsRepository(deps.db).addRatesUpdated(today),
+        );
+      }
 
       logger.info({ dates: new Set(dates).size, failed, linked }, "Synced NBU rates");
 

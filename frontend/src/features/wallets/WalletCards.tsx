@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Wallet } from "@/api/schemas.ts";
 import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
+import { useSyncLabel } from "@/features/monobank/use-sync-label.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -117,6 +118,7 @@ export function AddWalletTile(props: { onClick(): void; compact?: boolean }) {
 
 export function WalletRow(props: { wallet: Wallet; onOpen(): void }) {
   const { t, i18n } = useTranslation();
+  const syncLabel = useSyncLabel([props.wallet]);
 
   const { wallet } = props;
 
@@ -147,7 +149,7 @@ export function WalletRow(props: { wallet: Wallet; onOpen(): void }) {
           {wallet.archived
             ? t("wallets.archived")
             : wallet.source === "monobank"
-              ? t("wallets.sync.monobankShort")
+              ? syncLabel(wallet, true)
               : t("wallets.sync.manualShort")}
         </span>
       </span>

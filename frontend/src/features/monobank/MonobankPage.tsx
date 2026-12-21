@@ -18,21 +18,15 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { walletsQueryKey } from "@/features/wallets/queries.ts";
 import { walletColor, currencySymbol } from "@/features/wallets/view.ts";
-import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
+import { monobankErrorKey } from "./errors.ts";
 import { HistoryProgress } from "./HistoryProgress.tsx";
 import { monobankQueryKey, monobankQueryOptions } from "./queries.ts";
-import {
-  formatAgo,
-  lastSyncedAt,
-  loadingAccounts,
-  secondsLeft,
-  syncProgress,
-  SYNC_COOLDOWN_SECONDS,
-} from "./view.ts";
+import { useCooldown } from "./use-cooldown.ts";
+import { formatAgo, lastSyncedAt, loadingAccounts, syncProgress } from "./view.ts";
 
 const HISTORY_OPTIONS = [0, 1, 3, 6, 12, 24, 120] as const;
 
@@ -217,19 +211,6 @@ function useRefresh() {
   };
 }
 
-const ERRORS: Record<string, TranslationKey> = {
-  invalid_monobank_token: "monobank.errors.invalid_token",
-  monobank_rate_limited: "monobank.errors.rate_limited",
-  monobank_unavailable: "monobank.errors.unavailable",
-  queue_unavailable: "monobank.errors.queue_unavailable",
-};
-
-function actionError(error: unknown): TranslationKey {
-  const code = (error as { code?: string }).code;
-
-  return (code ? ERRORS[code] : undefined) ?? errorMessageKey(error);
-}
-
 const STEPS = ["s1", "s2", "s3"] as const;
 
 function ConnectCard({ mobile }: { mobile: boolean }) {
@@ -257,7 +238,7 @@ function ConnectCard({ mobile }: { mobile: boolean }) {
   const error = missing
     ? "monobank.errors.token_required"
     : connect.isError
-      ? actionError(connect.error)
+      ? monobankErrorKey(connect.error)
       : undefined;
 
   return (
@@ -363,29 +344,6 @@ function useNow(): number {
   return now;
 }
 
-function useCooldown(): [number, () => void] {
-  const [until, setUntil] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (until <= Date.now()) return;
-
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-
-    return () => clearInterval(timer);
-  }, [until]);
-
-  return [
-    secondsLeft(until, now),
-    () => {
-      const start = Date.now();
-
-      setNow(start);
-      setUntil(start + SYNC_COOLDOWN_SECONDS * 1000);
-    },
-  ];
-}
-
 function Connected({ status, mobile }: { status: MonobankStatus; mobile: boolean }) {
   const api = useApi();
   const { t, i18n } = useTranslation();
@@ -470,7 +428,7 @@ function Connected({ status, mobile }: { status: MonobankStatus; mobile: boolean
     <>
       {status.status === "invalid_token" ? <ErrorNotice message="monobank.tokenRevoked" /> : null}
 
-      {failed ? <ErrorNotice message={actionError(failed)} /> : null}
+      {failed ? <ErrorNotice message={monobankErrorKey(failed)} /> : null}
     </>
   );
 

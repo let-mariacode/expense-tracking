@@ -111,7 +111,7 @@ describe("AppShell", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.getAttribute("aria-label") ?? l.textContent),
-    ).toEqual(["Wallets", "Operations", "Analytics", "More"]);
+    ).toEqual(["Home", "Operations", "Analytics", "More"]);
 
     expect(within(nav).getByRole("button", { name: "Add transaction" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "More" })).toHaveAttribute("href", "/profile");

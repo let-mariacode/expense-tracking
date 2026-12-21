@@ -66,8 +66,8 @@ describe("onboarding", () => {
 
     await user.click(screen.getByRole("button", { name: "Go to the app" }));
 
-    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeVisible();
-    expect(router.state.location.pathname).toBe("/transactions");
+    expect(await screen.findByRole("heading", { name: /^Good day/ })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/");
     expect(localStorage.getItem(`expense-tracking.onboarding.done.${testUser.id}`)).toBe("1");
 
     expect(localStorage.getItem(`expense-tracking.onboarding.methods.${testUser.id}`)).toBe(
@@ -105,8 +105,8 @@ describe("onboarding", () => {
 
     const { router } = renderApp("/welcome");
 
-    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeVisible();
-    expect(router.state.location.pathname).toBe("/transactions");
+    expect(await screen.findByRole("heading", { name: /^Good day/ })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("sends a user who finished it to the app", async () => {
@@ -114,8 +114,8 @@ describe("onboarding", () => {
 
     const { router } = renderApp("/welcome");
 
-    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeVisible();
-    expect(router.state.location.pathname).toBe("/transactions");
+    expect(await screen.findByRole("heading", { name: /^Good day/ })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("is only for signed-in users", async () => {

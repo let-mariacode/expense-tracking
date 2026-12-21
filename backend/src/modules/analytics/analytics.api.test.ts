@@ -334,6 +334,25 @@ describe("GET /analytics/summary", () => {
     expect((await summary(alice, "from=2026-12-01&to=2026-12-01")).total_expenses).toBe("10.00");
   });
 
+  it("counts one wallet when asked, and nothing from another user's wallet", async () => {
+    const card = await wallet(alice, "UAH");
+    const cash = await wallet(alice, "UAH");
+    const theirs = await wallet(bob, "UAH");
+
+    await add(alice, card, "-10", "2026-12-01T10:00:00Z");
+    await add(alice, cash, "-3", "2026-12-01T10:00:00Z");
+    await add(bob, theirs, "-999", "2026-12-01T10:00:00Z");
+
+    const range = "from=2026-12-01&to=2026-12-01";
+
+    expect((await summary(alice, `${range}&wallet_id=${cash}`)).total_expenses).toBe("3.00");
+    expect((await summary(alice, `${range}&wallet_id=${theirs}`)).total_expenses).toBe("0.00");
+
+    const trends = await alice.get(`/analytics/trends?${range}&wallet_id=${card}`);
+
+    expect(trends.json()).toMatchObject({ series: [{ expenses: "10.00" }] });
+  });
+
   it("works with currencies that have no minor units", async () => {
     const jpy = await wallet(alice, "JPY");
 

@@ -44,6 +44,7 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
         to: query.to,
         excludeTransfers: query.exclude_transfers,
         displayCurrency: query.display_currency,
+        walletId: query.wallet_id,
       });
 
       const categories = (list: typeof result.expenseCategories) =>
@@ -96,6 +97,7 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
         interval: query.interval,
         excludeTransfers: query.exclude_transfers,
         displayCurrency: query.display_currency,
+        walletId: query.wallet_id,
       });
 
       return {

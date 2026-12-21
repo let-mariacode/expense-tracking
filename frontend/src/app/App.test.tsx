@@ -61,8 +61,8 @@ describe("route guards and session restore", () => {
 
     const { router } = renderApp("/login");
 
-    expect(await screen.findByRole("heading", { name: "Transactions" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/transactions");
+    expect(await screen.findByRole("heading", { name: /^Good day/ })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("shows a not-found page for unknown paths", async () => {
@@ -107,9 +107,9 @@ describe("login", () => {
 
     await logIn();
 
-    await screen.findByRole("heading", { name: "Transactions" });
+    await screen.findByRole("heading", { name: /^Good day/ });
 
-    expect(router.state.location.href).toBe("/transactions");
+    expect(router.state.location.href).toBe("/");
   });
 
   it("explains when the server cannot be reached", async () => {
@@ -299,13 +299,13 @@ describe("logout", () => {
 
 describe("safeRedirect", () => {
   it.each([
-    [undefined, "/transactions"],
+    [undefined, "/"],
     ["/profile", "/profile"],
     ["/profile?tab=1", "/profile?tab=1"],
-    ["https://evil.example", "/transactions"],
-    ["//evil.example", "/transactions"],
-    ["/\\evil.example", "/transactions"],
-    ["javascript:alert(1)", "/transactions"],
+    ["https://evil.example", "/"],
+    ["//evil.example", "/"],
+    ["/\\evil.example", "/"],
+    ["javascript:alert(1)", "/"],
   ])("maps %s to %s", (target, expected) => {
     expect(safeRedirect(target)).toBe(expected);
   });

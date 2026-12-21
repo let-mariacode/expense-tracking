@@ -1,10 +1,17 @@
 import type { ReactNode } from "react";
 
 import { Label } from "@/components/ui/label.tsx";
+import { cn } from "@/lib/utils.ts";
 
-export function Field(props: { id: string; label: string; hint?: string; children: ReactNode }) {
+export function Field(props: {
+  id: string;
+  label: string;
+  hint?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="grid content-start gap-1.5">
+    <div className={cn("grid content-start gap-1.5", props.className)}>
       <Label htmlFor={props.id}>{props.label}</Label>
 
       {props.children}

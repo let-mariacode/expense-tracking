@@ -18,6 +18,7 @@ import { LoginPage } from "../features/auth/LoginPage.tsx";
 import { meQueryOptions } from "../features/auth/queries.ts";
 import { RegisterPage } from "../features/auth/RegisterPage.tsx";
 import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
+import { HomePage } from "../features/home/HomePage.tsx";
 import { ImportsPage } from "../features/imports/ImportsPage.tsx";
 import { MonobankPage } from "../features/monobank/MonobankPage.tsx";
 import { NotificationsPage } from "../features/notifications/NotificationsPage.tsx";
@@ -43,7 +44,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 });
 
 const redirectToApp = async ({ context }: { context: RouterContext }) => {
-  if (await context.session.isAuthenticated()) throw redirect({ to: "/transactions" });
+  if (await context.session.isAuthenticated()) throw redirect({ to: "/" });
 };
 
 const loginRoute = createRoute({
@@ -78,14 +79,14 @@ const welcomeRoute = createRoute({
 
     const me = await context.queryClient.ensureQueryData(meQueryOptions(context.api));
 
-    if (isOnboardingDone(me.id)) throw redirect({ to: "/transactions" });
+    if (isOnboardingDone(me.id)) throw redirect({ to: "/" });
 
     const wallets = await context.queryClient.fetchQuery({
       ...walletsQueryOptions(context.api),
       staleTime: 0,
     });
 
-    if (wallets.length > 0) throw redirect({ to: "/transactions" });
+    if (wallets.length > 0) throw redirect({ to: "/" });
   },
   component: OnboardingPage,
 });
@@ -104,9 +105,7 @@ const appRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
-  beforeLoad: () => {
-    throw redirect({ to: "/transactions" });
-  },
+  component: HomePage,
 });
 
 const profileRoute = createRoute({

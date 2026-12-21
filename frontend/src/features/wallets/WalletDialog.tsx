@@ -21,7 +21,6 @@ export function WalletDialog(props: {
   const form = (
     <WalletForm
       key={props.wallet?.id ?? "new"}
-      variant="dialog"
       {...(props.wallet ? { wallet: props.wallet } : {})}
       {...(props.onCreated ? { onCreated: props.onCreated } : {})}
       onDone={close}

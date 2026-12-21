@@ -3,6 +3,7 @@ import { infiniteQueryOptions, type QueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/client.ts";
 import type { TransactionFilters } from "../../api/schemas.ts";
 import { analyticsQueryKey } from "../analytics/queries.ts";
+import { notificationsQueryKey } from "../notifications/queries.ts";
 import { walletsQueryKey } from "../wallets/queries.ts";
 
 export const transactionsQueryKey = ["transactions"] as const;
@@ -20,4 +21,5 @@ export const invalidateMoney = (queryClient: QueryClient) =>
     queryClient.invalidateQueries({ queryKey: transactionsQueryKey }),
     queryClient.invalidateQueries({ queryKey: walletsQueryKey }),
     queryClient.invalidateQueries({ queryKey: analyticsQueryKey }),
+    queryClient.invalidateQueries({ queryKey: notificationsQueryKey }),
   ]);

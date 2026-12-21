@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeBackend } from "../test/fake-backend.ts";
+import { fakeBackend, testWallet } from "../test/fake-backend.ts";
 
 import { App, createAppInstance } from "./App.tsx";
 
@@ -188,6 +188,21 @@ describe("analytics page", () => {
     await user.click(screen.getByRole("radio", { name: "All" }));
 
     await waitFor(() => expect(lastQuery("trends")).toMatchObject({ from: "2022-01-01" }));
+  });
+
+  it("narrows every figure to one wallet, keeping transfers in its balance", async () => {
+    backend.wallets = [{ ...testWallet }];
+
+    const user = renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "All wallets" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(testWallet.name) }));
+
+    await waitFor(() => expect(lastQuery("summary")).toMatchObject({ wallet_id: testWallet.id }));
+
+    expect(asked("trends")).toContainEqual(
+      expect.objectContaining({ wallet_id: testWallet.id, exclude_transfers: "false" }),
+    );
   });
 
   it("lists the share of each category, the rest as Other", async () => {

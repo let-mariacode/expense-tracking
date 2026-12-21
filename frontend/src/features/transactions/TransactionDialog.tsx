@@ -12,15 +12,17 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 
-import { TransactionForm } from "./TransactionForm.tsx";
+import { TransactionForm, type Mode } from "./TransactionForm.tsx";
 
 interface TransactionDialogApi {
   openAdd(): void;
+  openAs(mode: Mode): void;
   openEdit(transaction: Transaction): void;
 }
 
 const TransactionDialogContext = createContext<TransactionDialogApi>({
   openAdd: () => undefined,
+  openAs: () => undefined,
   openEdit: () => undefined,
 });
 
@@ -28,7 +30,7 @@ export function useTransactionDialog(): TransactionDialogApi {
   return useContext(TransactionDialogContext);
 }
 
-type Target = { kind: "add" } | { kind: "edit"; transaction: Transaction };
+type Target = { kind: "add"; mode?: Mode } | { kind: "edit"; transaction: Transaction };
 
 export function TransactionDialogProvider({ children }: { children: ReactNode }) {
   const api = useApi();
@@ -44,6 +46,10 @@ export function TransactionDialogProvider({ children }: { children: ReactNode })
     () => ({
       openAdd: () => {
         setTarget({ kind: "add" });
+        setOpen(true);
+      },
+      openAs: (mode) => {
+        setTarget({ kind: "add", mode });
         setOpen(true);
       },
       openEdit: (transaction) => {
@@ -77,6 +83,7 @@ export function TransactionDialogProvider({ children }: { children: ReactNode })
           wallets={choosable}
           categories={categories.data}
           {...(editing ? { transaction: editing } : {})}
+          {...(target?.kind === "add" && target.mode ? { initialMode: target.mode } : {})}
           onDone={close}
         />
       )

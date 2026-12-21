@@ -7,7 +7,6 @@ import { walletTypeSchema, type Wallet, type WalletType } from "@/api/schemas.ts
 import { useApi } from "@/app/api-context.ts";
 import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Chip } from "@/components/ui/chip.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Segmented } from "@/components/ui/segmented.tsx";
@@ -25,20 +24,18 @@ type Source = "manual" | "monobank" | "import";
 
 const SOURCES: readonly Source[] = ["manual", "monobank", "import"];
 
-const chip = (selected: boolean) =>
-  cn("px-3.5 py-2", selected && "border-transparent bg-segment-active text-selected-foreground");
-
 const FIELD_LABEL = "text-13 font-semibold text-muted-foreground";
+
+const FIELD_HEIGHT = "h-12";
 
 const SELECT_FIELD = "rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
 export function WalletForm(props: {
   wallet?: Wallet;
-  variant: "panel" | "dialog";
   onDone?: () => void;
   onCreated?: (wallet: Wallet) => void;
 }) {
-  const { wallet, variant } = props;
+  const { wallet } = props;
 
   const api = useApi();
   const queryClient = useQueryClient();
@@ -54,8 +51,7 @@ export function WalletForm(props: {
   const [invalid, setInvalid] = useState<TranslationKey>();
 
   const currency = wallet?.currency ?? chosenCurrency ?? me.data?.base_currency ?? "UAH";
-  const idPrefix = wallet ? `wallet-${wallet.id}` : `new-wallet-${variant}`;
-  const fieldHeight = variant === "panel" ? "h-11.5" : "h-12";
+  const idPrefix = wallet ? `wallet-${wallet.id}` : "new-wallet";
 
   const save = useMutation({
     mutationFn: (input: { name: string; type: WalletType; initial_balance: string }) =>
@@ -132,32 +128,14 @@ export function WalletForm(props: {
     <div className="grid gap-2">
       <span className={FIELD_LABEL}>{t("wallets.type")}</span>
 
-      {variant === "panel" ? (
-        <fieldset
-          aria-label={t("wallets.type")}
-          className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
-        >
-          {typeOptions.map((option) => (
-            <Chip
-              key={option.value}
-              variant={type === option.value ? "selected" : "default"}
-              className={chip(type === option.value)}
-              onClick={() => setType(option.value)}
-            >
-              {option.label}
-            </Chip>
-          ))}
-        </fieldset>
-      ) : (
-        <Segmented<WalletType>
-          aria-label={t("wallets.type")}
-          value={type}
-          onValueChange={setType}
-          options={typeOptions}
-          className="bg-sidebar"
-          itemClassName="h-10"
-        />
-      )}
+      <Segmented<WalletType>
+        aria-label={t("wallets.type")}
+        value={type}
+        onValueChange={setType}
+        options={typeOptions}
+        className="bg-sidebar"
+        itemClassName="h-10"
+      />
     </div>
   );
 
@@ -165,32 +143,14 @@ export function WalletForm(props: {
     <div className="grid gap-2">
       <span className={FIELD_LABEL}>{t("wallets.source.label")}</span>
 
-      {variant === "panel" ? (
-        <fieldset
-          aria-label={t("wallets.source.label")}
-          className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
-        >
-          {sourceOptions.map((option) => (
-            <Chip
-              key={option.value}
-              variant={source === option.value ? "selected" : "default"}
-              className={chip(source === option.value)}
-              onClick={() => setSource(option.value)}
-            >
-              {option.label}
-            </Chip>
-          ))}
-        </fieldset>
-      ) : (
-        <Segmented<Source>
-          aria-label={t("wallets.source.label")}
-          value={source}
-          onValueChange={setSource}
-          options={sourceOptions}
-          className="bg-sidebar"
-          itemClassName="h-10"
-        />
-      )}
+      <Segmented<Source>
+        aria-label={t("wallets.source.label")}
+        value={source}
+        onValueChange={setSource}
+        options={sourceOptions}
+        className="bg-sidebar"
+        itemClassName="h-10"
+      />
 
       {source === "monobank" ? (
         <p className="text-12 leading-normal text-muted-soft">{t("wallets.source.monobankHint")}</p>
@@ -204,7 +164,7 @@ export function WalletForm(props: {
 
       <Input
         id={`${idPrefix}-name`}
-        className={fieldHeight}
+        className={FIELD_HEIGHT}
         value={name}
         maxLength={100}
         onChange={(event) => setName(event.target.value)}
@@ -223,7 +183,7 @@ export function WalletForm(props: {
             value={currency}
             onChange={setCurrency}
             compact
-            fieldClassName={cn(SELECT_FIELD, fieldHeight)}
+            fieldClassName={cn(SELECT_FIELD, FIELD_HEIGHT)}
           />
         </div>
       )}
@@ -233,7 +193,7 @@ export function WalletForm(props: {
 
         <Input
           id={`${idPrefix}-balance`}
-          className={cn(fieldHeight, "tabular-nums")}
+          className={cn(FIELD_HEIGHT, "tabular-nums")}
           inputMode="decimal"
           value={balance}
           onChange={(event) => setBalance(event.target.value)}
@@ -242,14 +202,8 @@ export function WalletForm(props: {
     </div>
   );
 
-  const buttonSize = variant === "panel" ? "default" : "lg";
-
   return (
-    <form
-      className={cn("grid", variant === "panel" ? "gap-4" : "gap-4.5")}
-      onSubmit={onSubmit}
-      noValidate
-    >
+    <form className="grid gap-4.5" onSubmit={onSubmit} noValidate>
       {nameField}
 
       {typeField}
@@ -267,7 +221,7 @@ export function WalletForm(props: {
           <Button
             type="button"
             variant="secondary"
-            size={buttonSize}
+            size="lg"
             className="flex-1"
             onClick={props.onDone}
           >
@@ -275,17 +229,12 @@ export function WalletForm(props: {
           </Button>
         ) : null}
 
-        <Button
-          type="submit"
-          size={buttonSize}
-          className={variant === "panel" ? "flex-1" : "flex-2"}
-          disabled={save.isPending}
-        >
+        <Button type="submit" size="lg" className="flex-2" disabled={save.isPending}>
           {save.isPending
             ? t("common.saving")
             : wallet
               ? t("common.save")
-              : t(variant === "panel" ? "wallets.submit" : "wallets.createSubmit")}
+              : t("wallets.createSubmit")}
         </Button>
       </div>
 

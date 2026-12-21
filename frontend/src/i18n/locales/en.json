@@ -226,9 +226,10 @@
     },
     "sync": {
       "manual": "Edited by hand",
-      "monobank": "Synced 5 min ago",
-      "monobankShort": "Synced 5 min ago",
-      "manualShort": "Manual"
+      "monobank": "Synced {{ago}}",
+      "monobankShort": "Synced {{ago}}",
+      "manualShort": "Manual",
+      "monobankUnknown": "Monobank"
     },
     "operations": "{{name}}: recent operations",
     "noOperations": "No operations in this wallet yet.",
@@ -237,7 +238,6 @@
     "emptyText": "A wallet is a card, cash or an account. You add transactions to it or import statements.",
     "connectMonobank": "Connect Monobank",
     "cancel": "Cancel",
-    "submit": "Create",
     "cashLabel": "Type",
     "editTitle": "Edit wallet",
     "edit": "Edit"
@@ -792,6 +792,7 @@
       "explanation": "There is no exchange rate for their day, so they are left out instead of being converted at another day's rate.",
       "line": "{{currency}}: {{count}}"
     },
+    "walletSubtitle": "{{wallet}} · amounts converted to {{currency}} at the NBU rate",
     "subtitle": "All wallets · amounts converted to {{currency}} at the NBU rate",
     "currencyIn": {
       "UAH": "hryvnia",
@@ -1109,6 +1110,22 @@
       "errorText": "The token is no longer valid. Connect the account again.",
       "ratesTitle": "Exchange rates updated",
       "ratesText": "NBU rates for 8 December, 08:00."
+    },
+    "server": {
+      "importTitle": "Import finished",
+      "importText": "{{filename}}: imported {{imported}}, already there {{duplicates}}, errors {{errors}}.",
+      "importFailedTitle": "Import failed",
+      "importFailedText": "{{filename}} could not be imported.",
+      "syncTitle": "Monobank synchronized",
+      "syncText_one": "{{count}} new transaction added.",
+      "syncText_few": "{{count}} new transactions added.",
+      "syncText_many": "{{count}} new transactions added.",
+      "syncText_other": "{{count}} new transactions added.",
+      "syncFailedTitle": "Monobank sync error",
+      "syncFailedToken": "The token is not valid. Connect the account again.",
+      "syncFailedText": "Monobank could not be synchronized. It will be tried again.",
+      "ratesTitle": "Exchange rates updated",
+      "ratesText": "NBU rates for {{date}}."
     }
   },
   "settings": {
@@ -1202,5 +1219,42 @@
     "choose": "Choose the purchase",
     "confirm": "Link",
     "none": "No purchases in the {{days}} days before this refund."
+  },
+  "home": {
+    "greeting": "Good day, {{name}}",
+    "greetingAnonymous": "Good day",
+    "totalBalance_one": "Total balance · {{count}} wallet",
+    "totalBalance_few": "Total balance · {{count}} wallets",
+    "totalBalance_many": "Total balance · {{count}} wallets",
+    "totalBalance_other": "Total balance · {{count}} wallets",
+    "balance": "Total balance",
+    "monthChange": "{{change}}% this month",
+    "chart": "Balance over the last 30 days",
+    "rateUnavailable": "No rate to convert every wallet",
+    "currency": "Display currency",
+    "topUp": "Top up",
+    "transfer": "Transfer",
+    "importStatement": "Import statement",
+    "importShort": "Import",
+    "sync": "Sync Monobank",
+    "syncShort": "Sync",
+    "add": "Add",
+    "spending": "Spending in {{month}}",
+    "noSpending": "No spending this month yet",
+    "other": "Other",
+    "wallets": "Wallets",
+    "allWallets": "All wallets",
+    "transactions": "Transactions",
+    "recent": "Recent transactions",
+    "all": "All",
+    "noTransactions": "No transactions yet",
+    "loadError": "Could not load the home page",
+    "emptyTitle": "Create your first wallet",
+    "emptyText": "Your balance, this month's spending and recent operations will show up here.",
+    "createWallet": "Create wallet",
+    "nbu": "NBU",
+    "ratesAt": "{{source}} rates updated at {{time}}",
+    "ratesOn": "{{source}} rates updated {{date}} at {{time}}",
+    "seconds": "{{seconds}} s"
   }
 }

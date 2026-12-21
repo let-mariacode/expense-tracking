@@ -8,6 +8,10 @@ import {
   type NewImportRowRecord,
 } from "../../infrastructure/database/schema/index.js";
 import { Decimal } from "../../shared/money/decimal.js";
+import {
+  createNotificationsRepository,
+  notifySafely,
+} from "../notifications/notifications.repository.js";
 
 import { fingerprintStatement } from "./fingerprint.js";
 import { createImportsRepository } from "./imports.repository.js";
@@ -77,8 +81,15 @@ export async function processImport(
 
   if (!job) return { outcome: "ignored" };
 
+  const notifications = createNotificationsRepository(db);
+  const filename = job.originalFilename;
+
   const fail = async (code: string, message: string): Promise<ProcessResult> => {
     await repo.fail(importId, { code, message });
+
+    await notifySafely(logger, () =>
+      notifications.addOnce(job.userId, "import_failed", { filename }, `import:${importId}`),
+    );
 
     return { outcome: "failed", code };
   };
@@ -184,6 +195,20 @@ export async function processImport(
   const counts = await repo.counts(importId);
 
   await repo.complete(importId, counts);
+
+  await notifySafely(logger, () =>
+    notifications.addOnce(
+      job.userId,
+      "import_finished",
+      {
+        filename,
+        imported: counts.imported,
+        duplicates: counts.duplicates,
+        errors: counts.errors,
+      },
+      `import:${importId}`,
+    ),
+  );
 
   logger.info({ importId, ...counts }, "Statement imported");
 

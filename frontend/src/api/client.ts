@@ -13,6 +13,7 @@ import {
   importListSchema,
   importRowsSchema,
   monobankStatusSchema,
+  notificationListSchema,
   importSchema,
   refreshResponseSchema,
   transactionPageSchema,
@@ -105,6 +106,7 @@ function analyticsQuery(params: AnalyticsParams, extra: Record<string, string> =
     to: params.to,
     display_currency: params.display_currency,
     exclude_transfers: String(params.exclude_transfers),
+    ...(params.wallet_id ? { wallet_id: params.wallet_id } : {}),
     ...extra,
   }).toString();
 }
@@ -495,6 +497,15 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     disconnectMonobank: () =>
       request("/api/v1/integrations/monobank", { method: "DELETE", schema: noContent }),
+
+    getNotifications: () =>
+      request("/api/v1/notifications", { schema: notificationListSchema }),
+
+    markNotificationRead: (id: string) =>
+      request(`${resource("notifications", id)}/read`, { method: "POST", schema: noContent }),
+
+    markAllNotificationsRead: () =>
+      request("/api/v1/notifications/read-all", { method: "POST", schema: noContent }),
 
     getAnalyticsSummary: (params: AnalyticsParams) =>
       request(`/api/v1/analytics/summary?${analyticsQuery(params)}`, {

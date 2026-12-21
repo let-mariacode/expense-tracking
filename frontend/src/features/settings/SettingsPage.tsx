@@ -90,7 +90,7 @@ export function SettingsPage() {
   );
 }
 
-const MOBILE_SECTIONS = new Set(["/imports", "/monobank", "/categories"]);
+const MOBILE_SECTIONS = new Set(["/wallets", "/imports", "/monobank", "/categories"]);
 
 export function MobileSections() {
   const { t } = useTranslation();

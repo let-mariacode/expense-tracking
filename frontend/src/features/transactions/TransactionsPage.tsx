@@ -336,7 +336,9 @@ export function TransactionsPage() {
     }
 
     return (
-      <div className="max-h-list overflow-y-auto overscroll-contain">
+      <div
+        className={cn("max-h-list overflow-y-auto overscroll-contain", !compact && "-mx-3 px-3")}
+      >
         <TransactionList
           rows={rows}
           wallets={walletList}

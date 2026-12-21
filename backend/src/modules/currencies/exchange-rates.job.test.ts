@@ -153,7 +153,7 @@ describe("sync NBU rates job", () => {
   });
 
   it("ignores transactions in the future", async () => {
-    await addTx(walletIds.usd, "USD", "2026-12-20T12:00:00Z");
+    await addTx(walletIds.usd, "USD", "2099-12-20T12:00:00Z");
 
     const nbu = fakeNbu();
 

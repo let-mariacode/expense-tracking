@@ -226,9 +226,10 @@
     },
     "sync": {
       "manual": "Редагується вручну",
-      "monobank": "Синхронізовано 5 хв тому",
-      "monobankShort": "Синхр. 5 хв тому",
-      "manualShort": "Вручну"
+      "monobank": "Синхронізовано {{ago}}",
+      "monobankShort": "Синхр. {{ago}}",
+      "manualShort": "Вручну",
+      "monobankUnknown": "Monobank"
     },
     "operations": "{{name}}: останні операції",
     "noOperations": "У цьому гаманці ще немає операцій.",
@@ -237,7 +238,6 @@
     "emptyText": "Гаманець це картка, готівка чи рахунок. У нього ви додаєте транзакції або імпортуєте виписки.",
     "connectMonobank": "Підключити Monobank",
     "cancel": "Скасувати",
-    "submit": "Створити",
     "cashLabel": "Тип",
     "editTitle": "Змінити гаманець",
     "edit": "Змінити"
@@ -665,8 +665,8 @@
     "emptyText": "Додайте першу вручну або завантажте виписку з банку. Усе, що вже є в гаманці, не продублюється.",
     "nothingFound": "Нічого не знайдено",
     "deleteTitle": "Видалити транзакцію?",
-    "deleteTransferText": "{{name}}, {{amount}}, {{date}}. Це переказ між гаманцями: буде видалено обидві частини, баланси обох гаманців зміняться. Цю дію не можна скасувати.",
-    "deleteText": "{{name}}, {{amount}}, {{date}}. Баланс гаманця «{{wallet}}» зміниться. Цю дію не можна скасувати.",
+    "deleteTransferText": "{{name}}, {{date}}, {{amount}}. Це переказ між гаманцями: буде видалено обидві частини, баланси обох гаманців зміняться. Цю дію не можна скасувати.",
+    "deleteText": "{{name}}, {{date}}, {{amount}}. Баланс гаманця «{{wallet}}» зміниться. Цю дію не можна скасувати.",
     "subtitle": {
       "count_one": "{{shown}} операція",
       "count_few": "{{shown}} операції",
@@ -792,6 +792,7 @@
       "explanation": "Для їхнього дня немає курсу, тому їх пропущено, а не конвертовано за курсом іншого дня.",
       "line": "{{currency}}: {{count}}"
     },
+    "walletSubtitle": "{{wallet}} · суми переведено в {{currency}} за курсом НБУ",
     "subtitle": "Усі гаманці · суми переведено в {{currency}} за курсом НБУ",
     "currencyIn": {
       "UAH": "гривню",
@@ -1109,6 +1110,22 @@
       "errorText": "Токен недійсний. Підключіть рахунок знову.",
       "ratesTitle": "Курси валют оновлено",
       "ratesText": "Курси НБУ на 8 грудня, 08:00."
+    },
+    "server": {
+      "importTitle": "Імпорт завершено",
+      "importText": "{{filename}}: імпортовано {{imported}}, вже були {{duplicates}}, помилок {{errors}}.",
+      "importFailedTitle": "Імпорт не вдався",
+      "importFailedText": "Файл {{filename}} не вдалося імпортувати.",
+      "syncTitle": "Monobank синхронізовано",
+      "syncText_one": "Додано {{count}} нову транзакцію.",
+      "syncText_few": "Додано {{count}} нові транзакції.",
+      "syncText_many": "Додано {{count}} нових транзакцій.",
+      "syncText_other": "Додано {{count}} нової транзакції.",
+      "syncFailedTitle": "Помилка синхронізації Monobank",
+      "syncFailedToken": "Токен недійсний. Підключіть рахунок знову.",
+      "syncFailedText": "Не вдалося синхронізувати Monobank. Спробуємо ще раз.",
+      "ratesTitle": "Курси валют оновлено",
+      "ratesText": "Курси НБУ на {{date}}."
     }
   },
   "settings": {
@@ -1202,5 +1219,42 @@
     "choose": "Оберіть покупку",
     "confirm": "Прив’язати",
     "none": "За {{days}} днів до цього повернення покупок немає."
+  },
+  "home": {
+    "greeting": "Добрий день, {{name}}",
+    "greetingAnonymous": "Добрий день",
+    "totalBalance_one": "Загальний баланс · {{count}} гаманець",
+    "totalBalance_few": "Загальний баланс · {{count}} гаманці",
+    "totalBalance_many": "Загальний баланс · {{count}} гаманців",
+    "totalBalance_other": "Загальний баланс · {{count}} гаманця",
+    "balance": "Загальний баланс",
+    "monthChange": "{{change}}% за місяць",
+    "chart": "Динаміка балансу за 30 днів",
+    "rateUnavailable": "Немає курсу для перерахунку всіх гаманців",
+    "currency": "Валюта відображення",
+    "topUp": "Поповнити",
+    "transfer": "Переказ",
+    "importStatement": "Імпорт виписки",
+    "importShort": "Імпорт",
+    "sync": "Синхр. Monobank",
+    "syncShort": "Синхр.",
+    "add": "Додати",
+    "spending": "Витрати за {{month}}",
+    "noSpending": "Цього місяця витрат ще немає",
+    "other": "Інше",
+    "wallets": "Гаманці",
+    "allWallets": "Усі гаманці",
+    "transactions": "Транзакції",
+    "recent": "Останні транзакції",
+    "all": "Усі",
+    "noTransactions": "Транзакцій ще немає",
+    "loadError": "Не вдалося завантажити головну",
+    "emptyTitle": "Створіть перший гаманець",
+    "emptyText": "Тут з’являться баланс, витрати за місяць і останні операції.",
+    "createWallet": "Створити гаманець",
+    "nbu": "НБУ",
+    "ratesAt": "курси {{source}} оновлено о {{time}}",
+    "ratesOn": "курси {{source}} оновлено {{date}} о {{time}}",
+    "seconds": "{{seconds}} с"
   }
 }

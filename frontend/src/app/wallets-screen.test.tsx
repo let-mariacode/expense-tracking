@@ -43,6 +43,19 @@ const row = (id: string, walletId: string, description: string) => ({
   transfer_transaction_id: null,
 });
 
+const monobankAccount = {
+  wallet_name: "Monobank black",
+  currency: "UAH",
+  bank_balance: "48320.40",
+  credit_limit: "0.00",
+  history_from: "2026-09-01T09:00:00.000Z",
+  syncing: false,
+  loading_history: false,
+  history_progress: null,
+  archived: false,
+  error_code: null,
+};
+
 function setWidth(layout: "mobile" | "tablet" | "desktop") {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("max-width") ? layout === "mobile" : layout === "desktop",
@@ -123,32 +136,45 @@ describe("wallets screen", () => {
     expect(section.getByText("Edited by hand")).toBeInTheDocument();
   });
 
-  it("marks Monobank wallets with the mock sync state", async () => {
+  it("says how long ago each Monobank wallet was synchronized", async () => {
+    backend.monobankConnected = true;
+    backend.monobankAccounts = [
+      {
+        ...monobankAccount,
+        wallet_id: "w-mono",
+        last_synced_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      },
+    ];
+
     renderApp();
 
-    expect(await screen.findByText("Synced 5 min ago")).toBeInTheDocument();
+    expect(await screen.findByText("Synced 5m ago")).toBeInTheDocument();
   });
 
-  it("creates a manual wallet in the inline panel and selects it", async () => {
+  it("creates a manual wallet in a dialog and selects it", async () => {
     const user = renderApp();
 
-    const panel = within(await screen.findByRole("region", { name: "New wallet" }));
+    await user.click(await screen.findByRole("button", { name: "+ New wallet" }));
+
+    const panel = within(await screen.findByRole("dialog"));
 
     await user.type(panel.getByLabelText("Name"), "Savings");
 
     await user.click(
-      within(panel.getByRole("group", { name: "Data source" })).getByRole("button", {
+      within(panel.getByRole("radiogroup", { name: "Data source" })).getByRole("radio", {
         name: "Monobank",
       }),
     );
 
     expect(panel.getByText(/The account will be linked to Monobank/)).toBeInTheDocument();
 
-    await user.click(panel.getByRole("button", { name: "Create" }));
+    await user.click(panel.getByRole("button", { name: "Create wallet" }));
 
     expect(
       await screen.findByRole("region", { name: "Savings: recent operations" }),
     ).toBeInTheDocument();
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     const body = backend.requests.find((r) => r.method === "POST" && r.path === "/api/v1/wallets");
 
@@ -163,9 +189,11 @@ describe("wallets screen", () => {
   it("validates the name before sending", async () => {
     const user = renderApp();
 
-    const panel = within(await screen.findByRole("region", { name: "New wallet" }));
+    await user.click(await screen.findByRole("button", { name: "+ New wallet" }));
 
-    await user.click(panel.getByRole("button", { name: "Create" }));
+    const panel = within(await screen.findByRole("dialog"));
+
+    await user.click(panel.getByRole("button", { name: "Create wallet" }));
 
     expect(await panel.findByRole("alert")).toBeInTheDocument();
 
@@ -229,7 +257,7 @@ describe("wallets screen", () => {
     expect(screen.getByRole("button", { name: "Create wallet" })).toBeInTheDocument();
   });
 
-  it("opens the add dialog instead of the inline panel on a tablet", async () => {
+  it("opens the add dialog from the tile on a tablet", async () => {
     setWidth("tablet");
 
     const user = renderApp();

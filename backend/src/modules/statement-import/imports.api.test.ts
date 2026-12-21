@@ -136,6 +136,24 @@ const november = () =>
   ]);
 
 describe("POST /transactions/import", () => {
+  it("tells the user when the import is done", async () => {
+    const walletId = await wallet(alice);
+
+    await importFile(alice, walletId, xlsxFile(november()));
+
+    const res = await alice.get("/notifications");
+
+    expect(res.json()).toMatchObject({
+      notifications: [
+        {
+          kind: "import_finished",
+          params: { filename: "statement.xlsx", imported: 3, duplicates: 0, errors: 0 },
+          read: false,
+        },
+      ],
+    });
+  });
+
   it("accepts the upload as pending and imports it in the background", async () => {
     const walletId = await wallet(alice);
 

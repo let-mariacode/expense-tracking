@@ -39,6 +39,8 @@ import type {
   CurrentRateProvider,
   HistoricalRateProvider,
 } from "../modules/currencies/rates.types.js";
+import { createNotificationsRepository } from "../modules/notifications/notifications.repository.js";
+import { notificationsRoutes } from "../modules/notifications/notifications.routes.js";
 import { importsRoutes } from "../modules/statement-import/imports.routes.js";
 import {
   createImportsService,
@@ -194,6 +196,9 @@ export async function buildApp(
       await api.register(categorizationRoutes, { service: categorizationService });
       await api.register(analyticsRoutes, { analyticsService });
       await api.register(importsRoutes, { importsService });
+      await api.register(notificationsRoutes, {
+        repository: createNotificationsRepository(deps.db),
+      });
 
       await api.register(monobankRoutes, {
         service: monobankService,

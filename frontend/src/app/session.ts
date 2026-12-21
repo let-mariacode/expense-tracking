@@ -16,7 +16,7 @@ export function createSession(api: ApiClient) {
 
 export type Session = ReturnType<typeof createSession>;
 
-export function safeRedirect(target: string | undefined, fallback = "/transactions"): string {
+export function safeRedirect(target: string | undefined, fallback = "/"): string {
   if (!target || !target.startsWith("/") || target.startsWith("//") || target.includes("\\")) {
     return fallback;
   }

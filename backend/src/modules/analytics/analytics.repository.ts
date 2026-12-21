@@ -18,6 +18,7 @@ export interface AnalyticsQuery {
   to: string;
   timezone: string;
   excludeTransfers: boolean;
+  walletId?: string | undefined;
 }
 
 const PAGE_SIZE = 5_000;
@@ -27,10 +28,11 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
 
   return {
     async findInRange(userId: string, query: AnalyticsQuery): Promise<AnalyticsRow[]> {
-      const { from, to, timezone, excludeTransfers } = query;
+      const { from, to, timezone, excludeTransfers, walletId } = query;
 
       const inRange = and(
         eq(transactions.userId, userId),
+        walletId ? eq(transactions.walletId, walletId) : undefined,
         isNull(transactions.deletedAt),
         ne(transactions.settlementAmount, "0"),
         gte(transactions.occurredAt, sql`(${from}::date)::timestamp AT TIME ZONE ${timezone}`),

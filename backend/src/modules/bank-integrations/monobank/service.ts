@@ -13,6 +13,10 @@ import {
 import { AppError, notFound } from "../../../shared/errors/app-error.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import { serializeMoney } from "../../../shared/money/money.js";
+import {
+  createNotificationsRepository,
+  notifySafely,
+} from "../../notifications/notifications.repository.js";
 
 import {
   MonobankError,
@@ -378,7 +382,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
     },
 
     async receive(userId: string, providerAccountId: string, item: StatementItem): Promise<void> {
-      await db.transaction(async (tx) => {
+      const added = await db.transaction(async (tx) => {
         const [found] = await tx
           .select({ account: monobankAccounts, currency: wallets.currency })
           .from(monobankAccounts)
@@ -391,11 +395,11 @@ export function createMonobankService(deps: MonobankServiceDeps) {
             ),
           );
 
-        if (!found) return;
+        if (!found) return 0;
 
         const { account, currency } = found;
 
-        await ingestStatementItems(tx, account, currency, [item]);
+        const count = await ingestStatementItems(tx, account, currency, [item]);
 
         const movedAt = new Date(item.time * 1000);
 
@@ -405,7 +409,17 @@ export function createMonobankService(deps: MonobankServiceDeps) {
             .set({ bankBalance: fromMinorUnits(item.balance, currency), bankBalanceAt: movedAt })
             .where(eq(monobankAccounts.id, account.id));
         }
+
+        return count;
       });
+
+      if (added > 0) {
+        await notifySafely(logger, () =>
+          createNotificationsRepository(db).addOrMerge(userId, "sync_done", (previous) => ({
+            imported: Number(previous?.imported ?? 0) + added,
+          })),
+        );
+      }
     },
   };
 }

@@ -43,6 +43,30 @@ function renderApp(path = "/wallets") {
 }
 
 describe("notifications (desktop panel)", () => {
+  it("words the server's notifications and marks them read there", async () => {
+    backend.notifications = [
+      {
+        id: "n1",
+        kind: "sync_done",
+        params: { imported: 12 },
+        created_at: new Date().toISOString(),
+        read: false,
+      },
+    ];
+
+    const user = renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 1 unread" }));
+
+    const panel = await screen.findByRole("dialog");
+
+    expect(within(panel).getByText("12 new transactions added.")).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole("button", { name: "Mark all as read" }));
+
+    await waitFor(() => expect(backend.notifications[0]?.read).toBe(true));
+  });
+
   it("is empty without a notifications source, with no unread dot", async () => {
     const user = renderApp();
 

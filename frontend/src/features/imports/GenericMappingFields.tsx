@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Field } from "@/components/Field.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import type { MappingForm } from "./mapping.ts";
 
@@ -18,6 +19,12 @@ const DATE_FORMAT_KEY = {
 const SELECT = "h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
 const SEPARATORS = ["auto", ".", ","] as const;
+
+// Label, input and hint are rows shared by the fields side by side, so a label that wraps
+// makes its whole row taller instead of pushing only its own input down.
+const ALIGNED_ROW = "-mb-2.5 grid gap-x-3 gap-y-1.5";
+
+const ALIGNED_FIELD = "row-span-3 mb-2.5 grid-rows-subgrid *:first:self-end";
 
 export function GenericMappingFields(props: {
   value: MappingForm;
@@ -36,7 +43,12 @@ export function GenericMappingFields(props: {
     hint?: string,
     placeholder?: string,
   ) => (
-    <Field id={`mapping-${key}`} label={label} {...(hint ? { hint } : {})}>
+    <Field
+      id={`mapping-${key}`}
+      label={label}
+      className={ALIGNED_FIELD}
+      {...(hint ? { hint } : {})}
+    >
       <Input
         id={`mapping-${key}`}
         className="h-11.5"
@@ -53,7 +65,7 @@ export function GenericMappingFields(props: {
 
       <p className="text-13 leading-normal text-muted-soft">{t("imports.mapping.intro")}</p>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={cn(ALIGNED_ROW, "sm:grid-cols-3")}>
         {text("date", t("imports.mapping.date"), undefined, t("imports.placeholders.date"))}
 
         {text(
@@ -84,10 +96,14 @@ export function GenericMappingFields(props: {
           {t("imports.mappingMore")}
         </summary>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className={cn(ALIGNED_ROW, "mt-4 sm:grid-cols-2")}>
           {text("headerRow", t("imports.mapping.headerRow"), t("imports.mapping.headerRowHint"))}
 
-          <Field id="mapping-dateFormat" label={t("imports.mapping.dateFormat")}>
+          <Field
+            id="mapping-dateFormat"
+            label={t("imports.mapping.dateFormat")}
+            className={ALIGNED_FIELD}
+          >
             <NativeSelect
               id="mapping-dateFormat"
               className="w-full"
@@ -109,7 +125,11 @@ export function GenericMappingFields(props: {
 
           {text("timeZone", t("imports.mapping.timeZone"), t("imports.mapping.timeZoneHint"))}
 
-          <Field id="mapping-amountMode" label={t("imports.mapping.amountMode")}>
+          <Field
+            id="mapping-amountMode"
+            label={t("imports.mapping.amountMode")}
+            className={ALIGNED_FIELD}
+          >
             <NativeSelect
               id="mapping-amountMode"
               className="w-full"
@@ -129,13 +149,15 @@ export function GenericMappingFields(props: {
           </Field>
 
           {value.amountMode === "single" ? (
-            <label className="flex items-center gap-2 self-end pb-2 text-14">
-              <input
-                type="checkbox"
-                checked={value.invertSign}
-                onChange={(event) => set("invertSign", event.target.checked)}
-              />
-              {t("imports.mapping.invertSign")}
+            <label className="row-span-3 mb-2.5 grid grid-rows-subgrid text-14">
+              <span className="flex items-center gap-2 sm:row-start-2">
+                <input
+                  type="checkbox"
+                  checked={value.invertSign}
+                  onChange={(event) => set("invertSign", event.target.checked)}
+                />
+                {t("imports.mapping.invertSign")}
+              </span>
             </label>
           ) : null}
 
@@ -145,7 +167,11 @@ export function GenericMappingFields(props: {
 
           {text("externalId", t("imports.mapping.externalId"), t("imports.mapping.externalIdHint"))}
 
-          <Field id="mapping-decimalSeparator" label={t("imports.mapping.decimalSeparator")}>
+          <Field
+            id="mapping-decimalSeparator"
+            label={t("imports.mapping.decimalSeparator")}
+            className={ALIGNED_FIELD}
+          >
             <NativeSelect
               id="mapping-decimalSeparator"
               className="w-full"

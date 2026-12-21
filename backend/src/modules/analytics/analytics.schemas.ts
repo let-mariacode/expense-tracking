@@ -35,6 +35,7 @@ const rangeFields = {
   display_currency: currencyCodeSchema
     .optional()
     .describe("Currency of every amount in the answer. Defaults to the user's base currency."),
+  wallet_id: z.uuid().optional().describe("Count only the transactions of this wallet"),
   exclude_transfers: booleanFlag.describe(
     "Leave out transactions marked as internal transfers between the user's wallets",
   ),
