@@ -46,6 +46,7 @@ export async function registerClient(app: FastifyInstance, email: string) {
 
   return {
     userId: body.user.id,
+    headers,
     get: (url: string) => app.inject({ method: "GET", url: `/api/v1${url}`, headers }),
     post: (url: string, payload: object) =>
       app.inject({ method: "POST", url: `/api/v1${url}`, headers, payload }),

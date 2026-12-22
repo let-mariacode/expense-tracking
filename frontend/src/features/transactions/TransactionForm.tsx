@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -22,12 +22,13 @@ import { merchantRulesQueryKey } from "@/features/categories/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { currenciesQueryOptions } from "@/features/currencies/queries.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
-import { parseAmountInput, withoutSign } from "@/lib/amount-input.ts";
+import { isAmountTooLarge, parseAmountInput, withoutSign } from "@/lib/amount-input.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { fromLocalInput, toLocalInput } from "@/lib/dates.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
+import { newKey } from "./idempotency.ts";
 import { invalidateMoney } from "./queries.ts";
 import { TransferPicker } from "./TransferPicker.tsx";
 
@@ -60,6 +61,11 @@ export function TransactionForm({
   const editing = transaction !== undefined;
   const locked = editing && transaction.source !== "manual";
   const initialDate = transaction ? toLocalInput(transaction.occurred_at) : "";
+
+  // The server takes dates up to tomorrow.
+  const [latestDate] = useState(
+    () => `${toLocalInput(new Date(Date.now() + 86_400_000).toISOString()).slice(0, 10)}T23:59`,
+  );
 
   const [mode, setMode] = useState<Mode>(
     transaction ? (transaction.amount.startsWith("-") ? "expense" : "income") : initialMode,
@@ -108,6 +114,8 @@ export function TransactionForm({
   const minorUnits = (code: string) =>
     currencies.data?.find((c) => c.code === code)?.minor_units ?? 2;
 
+  const keys = useRef({ signature: "", out: "", in: "" });
+
   const save = useMutation({
     mutationFn: async (
       input: TransactionInput | CategoryOnlyInput,
@@ -116,7 +124,14 @@ export function TransactionForm({
 
       if (!("wallet_id" in input)) return undefined;
 
-      if (mode !== "transfer") return api.createTransaction(input);
+      // Sending the same entry again after a lost answer must not add it twice.
+      const signature = JSON.stringify([input, received, toWallet?.id]);
+
+      if (keys.current.signature !== signature) {
+        keys.current = { signature, out: newKey(), in: newKey() };
+      }
+
+      if (mode !== "transfer") return api.createTransaction(input, keys.current.out);
 
       const created: string[] = [];
 
@@ -126,16 +141,19 @@ export function TransactionForm({
           : undefined;
 
       try {
-        const out = await api.createTransaction(input);
+        const out = await api.createTransaction(input, keys.current.out);
 
         created.push(out.id);
 
-        const incoming = await api.createTransaction({
-          wallet_id: toWallet?.id ?? "",
-          amount: receivedAmount ?? input.amount.replace("-", ""),
-          currency: toWallet?.currency ?? input.currency,
-          description: input.description,
-        });
+        const incoming = await api.createTransaction(
+          {
+            wallet_id: toWallet?.id ?? "",
+            amount: receivedAmount ?? input.amount.replace("-", ""),
+            currency: toWallet?.currency ?? input.currency,
+            description: input.description,
+          },
+          keys.current.in,
+        );
 
         created.push(incoming.id);
 
@@ -145,11 +163,16 @@ export function TransactionForm({
       } catch (error) {
         await Promise.allSettled(created.map((id) => api.deleteTransaction(id)));
 
+        // A key whose row was just removed would answer with that removed row.
+        if (created.length > 0) keys.current.signature = "";
+
         throw error;
       }
     },
 
     onSuccess: async (updated, input) => {
+      keys.current.signature = "";
+
       await invalidateMoney(queryClient);
 
       const category = categories.find((c) => c.id === input.category_id && c.kind === kind);
@@ -217,6 +240,8 @@ export function TransactionForm({
     }
 
     const sign = mode === "income" ? "" : "-";
+
+    if ([amount, charged, received].some(isAmountTooLarge)) return "validation.amountTooLarge";
 
     const parsed = parseAmountInput(amount, { minorUnits: minorUnits(currency) });
 
@@ -504,6 +529,7 @@ export function TransactionForm({
             <Input
               id="tx-date"
               type="datetime-local"
+              max={latestDate}
               value={date}
               onChange={(event) => setDate(event.target.value)}
             />

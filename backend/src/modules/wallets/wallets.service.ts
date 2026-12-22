@@ -3,6 +3,7 @@ import type { WalletRow } from "../../infrastructure/database/schema/index.js";
 import { invalidField, notFound } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { hasValidMinorUnits } from "../../shared/money/money.js";
+import { assertBalanceInRange } from "../transactions/limits.js";
 
 import { createWalletsRepository, type WalletWithBalance } from "./wallets.repository.js";
 
@@ -15,7 +16,9 @@ function assertFitsCurrency(amount: string, currency: string): void {
 }
 
 export function createWalletsService(deps: { db: Database }) {
-  const repo = createWalletsRepository(deps.db);
+  const { db } = deps;
+
+  const repo = createWalletsRepository(db);
 
   async function getWithBalance(userId: string, id: string): Promise<WalletWithBalance> {
     const [wallet] = await repo.listWithBalance(userId, { id, includeArchived: true });
@@ -71,7 +74,11 @@ export function createWalletsService(deps: { db: Database }) {
         values.archivedAt = archived ? (wallet.archivedAt ?? new Date()) : null;
       }
 
-      await repo.update(userId, id, values);
+      await db.transaction(async (tx) => {
+        await createWalletsRepository(tx).update(userId, id, values);
+
+        if (initialBalance !== undefined) await assertBalanceInRange(tx, id);
+      });
 
       return getWithBalance(userId, id);
     },

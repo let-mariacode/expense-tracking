@@ -16,7 +16,7 @@ import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { currenciesQueryOptions } from "@/features/currencies/queries.ts";
 import { walletsQueryKey } from "@/features/wallets/queries.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
-import { parseAmountInput } from "@/lib/amount-input.ts";
+import { isAmountTooLarge, parseAmountInput } from "@/lib/amount-input.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { cn } from "@/lib/utils.ts";
 
@@ -119,6 +119,12 @@ export function OnboardingPage() {
     }
 
     const minorUnits = currencies.data?.find((c) => c.code === currency)?.minor_units ?? 2;
+
+    if (isAmountTooLarge(balance)) {
+      setInvalid("validation.amountTooLarge");
+
+      return;
+    }
 
     const initial = parseAmountInput(balance, { minorUnits, allowNegative: true, allowZero: true });
 

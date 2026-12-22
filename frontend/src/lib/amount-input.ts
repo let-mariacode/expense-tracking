@@ -22,4 +22,11 @@ export function parseAmountInput(
   return `${isZero ? "" : sign}${integer}${fraction ? `.${fraction}` : ""}`;
 }
 
+/** More than twelve digits before the point: more than the server can store. */
+export function isAmountTooLarge(input: string): boolean {
+  const match = /^-?0*(\d+)(?:\.\d*)?$/.exec(input.replace(/\s/g, "").replace(",", "."));
+
+  return (match?.[1]?.length ?? 0) > 12;
+}
+
 export const withoutSign = (amount: string) => amount.replace(/^-/, "");

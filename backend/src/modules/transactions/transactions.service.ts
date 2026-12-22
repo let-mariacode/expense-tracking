@@ -21,6 +21,7 @@ import { walletNotFound } from "../wallets/wallets.service.js";
 import { resolveAmounts } from "./amounts.js";
 import { assertCategoryFits } from "./category-kind.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
+import { assertBalanceInRange, assertNotTooFarAhead, claimKey, completeKey } from "./limits.js";
 import { createSplitsRepository } from "./splits.repository.js";
 import { sumOf } from "./splits.service.js";
 import {
@@ -249,7 +250,8 @@ async function lockWallet(
   walletId: string,
   options: { mustBeActive: boolean },
 ): Promise<WalletRow> {
-  const wallet = await createWalletsRepository(tx).findOwned(userId, walletId, "share");
+  // Writers of one wallet take turns, so that its balance limit is checked against all of them.
+  const wallet = await createWalletsRepository(tx).findOwned(userId, walletId, "no key update");
 
   if (!wallet) throw walletNotFound();
 
@@ -308,8 +310,25 @@ export function createTransactionsService(deps: { db: Database }) {
       return { rows, nextCursor };
     },
 
-    async createManual(userId: string, input: NewTransactionInput): Promise<TransactionRow> {
+    async createManual(
+      userId: string,
+      input: NewTransactionInput,
+      idempotencyKey?: string,
+    ): Promise<TransactionRow> {
       return db.transaction(async (tx) => {
+        if (idempotencyKey !== undefined) {
+          const known = await claimKey(tx, userId, idempotencyKey, input);
+
+          // The row of the first request is returned even if it has been deleted since.
+          if (known) {
+            const [row] = await createTransactionsRepository(tx).findAnyForUpdate(userId, [known]);
+
+            if (row) return row;
+          }
+        }
+
+        if (input.occurredAt) await assertNotTooFarAhead(tx, userId, input.occurredAt);
+
         const category = input.categoryId
           ? await lockCategory(tx, userId, input.categoryId)
           : undefined;
@@ -350,6 +369,10 @@ export function createTransactionsService(deps: { db: Database }) {
           action: "create",
           changes: diff(null, row),
         });
+
+        await assertBalanceInRange(tx, wallet.id);
+
+        if (idempotencyKey !== undefined) await completeKey(tx, userId, idempotencyKey, row.id);
 
         await applyCategories(tx, [row]);
 
@@ -455,7 +478,14 @@ export function createTransactionsService(deps: { db: Database }) {
             settlementCurrency: wallet.currency,
           });
 
-          if (changes.occurredAt) values.occurredAt = changes.occurredAt;
+          if (changes.occurredAt) {
+            // A row that already lies further ahead can still be edited without moving it.
+            if (changes.occurredAt.getTime() !== before.occurredAt.getTime()) {
+              await assertNotTooFarAhead(tx, userId, changes.occurredAt);
+            }
+
+            values.occurredAt = changes.occurredAt;
+          }
 
           if (changes.description !== undefined) {
             values.description = changes.description;
@@ -498,6 +528,10 @@ export function createTransactionsService(deps: { db: Database }) {
         }
 
         let after = await repo.update(userId, id, values);
+
+        if (moneyDiffers || next.walletId !== before.walletId) {
+          await assertBalanceInRange(tx, next.walletId);
+        }
 
         if (editsSourceData) {
           await applyCategories(tx, [after]);
@@ -579,6 +613,10 @@ export function createTransactionsService(deps: { db: Database }) {
             action: "update",
             changes: { deleted_at: { from: row.deletedAt.toISOString(), to: null } },
           });
+        }
+
+        for (const walletId of new Set(restored.map((row) => row.walletId))) {
+          await assertBalanceInRange(tx, walletId);
         }
 
         const [first, second] = restored;

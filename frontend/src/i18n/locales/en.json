@@ -83,6 +83,8 @@
     "passwordTooLong": "Use at most 128 characters",
     "passwordInvalid": "Use 8 to 128 characters",
     "passwordTooWeak": "This password is too easy to guess: avoid spaces only, one repeated character and common passwords",
+    "amountTooLarge": "The amount is too large",
+    "dateTooLate": "The date cannot be later than tomorrow",
     "currencyRequired": "Choose a currency",
     "currencyUnsupported": "Choose a supported currency",
     "nameRequired": "Enter a name",
@@ -175,6 +177,7 @@
     "refund_must_be_income": "Only money coming in, and not a transfer, can be a refund.",
     "refund_target_must_be_purchase": "A refund can only refer to a purchase: money out, not a transfer.",
     "category_kind_mismatch": "Money out needs an expense category, money in an income one.",
+    "balance_out_of_range": "The wallet balance would be larger than can be stored.",
     "refund_currency_mismatch": "A refund and its purchase must be in the same wallet currency.",
     "refund_exceeds_purchase": "The refunds of a purchase cannot add up to more than the purchase.",
     "invalid_password": "The password is not correct."

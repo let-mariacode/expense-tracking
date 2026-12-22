@@ -634,3 +634,65 @@ describe("OpenAPI", () => {
     );
   });
 });
+
+describe("limits of manual entry", () => {
+  const code = (res: { json: () => unknown }) =>
+    (res.json() as { error: { code: string } }).error.code;
+
+  const quick = (walletId: string, extra: object = {}, key?: string) =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/transactions/quick",
+      headers: { ...alice.headers, ...(key ? { "idempotency-key": key } : {}) },
+      payload: { wallet_id: walletId, amount: "-10.00", description: "x", ...extra },
+    });
+
+  it("creates one row for a repeated Idempotency-Key, and refuses it for another request", async () => {
+    const wallet = await createWallet(alice);
+
+    const first = await quick(wallet.id, {}, "key-00000001");
+    const again = await quick(wallet.id, {}, "key-00000001");
+
+    expect([first.statusCode, again.statusCode]).toEqual([201, 201]);
+    expect(again.json().id).toBe(first.json().id);
+    expect(await db.select().from(transactions)).toHaveLength(1);
+
+    const other = await quick(wallet.id, { amount: "-11.00" }, "key-00000001");
+
+    expect(other.statusCode).toBe(409);
+    expect(code(other)).toBe("idempotency_key_reused");
+
+    expect((await quick(wallet.id)).statusCode).toBe(201);
+    expect(await db.select().from(transactions)).toHaveLength(2);
+  });
+
+  it("keeps the balance within what can be stored", async () => {
+    const wallet = await createWallet(alice);
+
+    expect((await quick(wallet.id, { amount: "999999999999.99" })).statusCode).toBe(201);
+
+    const over = await quick(wallet.id, { amount: "999999999999.99" });
+
+    expect(over.statusCode).toBe(400);
+    expect(code(over)).toBe("balance_out_of_range");
+    expect(await db.select().from(transactions)).toHaveLength(1);
+
+    const patched = await alice.patch(`/wallets/${wallet.id}`, {
+      initial_balance: "999999999999.99",
+    });
+
+    expect(code(patched)).toBe("balance_out_of_range");
+  });
+
+  it("takes dates up to tomorrow", async () => {
+    const wallet = await createWallet(alice);
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+    expect((await quick(wallet.id, { occurred_at: inDays(1) })).statusCode).toBe(201);
+
+    const later = await quick(wallet.id, { occurred_at: inDays(3) });
+
+    expect(later.statusCode).toBe(400);
+    expect(later.json().error.details).toMatchObject([{ path: "body.occurred_at" }]);
+  });
+});

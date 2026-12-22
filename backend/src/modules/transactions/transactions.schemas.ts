@@ -57,6 +57,14 @@ export const quickTransactionBodySchema = z
   })
   .strict();
 
+export const quickTransactionHeadersSchema = z.object({
+  "idempotency-key": z
+    .string()
+    .regex(/^[\x21-\x7e]{8,100}$/, "8 to 100 visible ASCII characters")
+    .optional()
+    .describe("Repeating a request with the same key returns the first result, for 24 hours"),
+});
+
 export const updateTransactionBodySchema = z
   .object({
     wallet_id: z.uuid().optional(),

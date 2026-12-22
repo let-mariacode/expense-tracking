@@ -10,6 +10,7 @@ import {
   listTransactionsQuerySchema,
   markTransferBodySchema,
   quickTransactionBodySchema,
+  quickTransactionHeadersSchema,
   toTransactionResponse,
   transactionResponseSchema,
   transferResponseSchema,
@@ -116,21 +117,26 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         ...common,
         summary: "Add a transaction by hand",
         body: quickTransactionBodySchema,
+        headers: quickTransactionHeadersSchema,
         response: { 201: transactionResponseSchema, ...errors },
       },
     },
     async (request, reply) => {
       const body = request.body;
 
-      const row = await transactionsService.createManual(request.userId, {
-        walletId: body.wallet_id,
-        amount: body.amount,
-        currency: body.currency,
-        settlementAmount: body.settlement_amount,
-        description: body.description,
-        categoryId: body.category_id,
-        occurredAt: toDate(body.occurred_at),
-      });
+      const row = await transactionsService.createManual(
+        request.userId,
+        {
+          walletId: body.wallet_id,
+          amount: body.amount,
+          currency: body.currency,
+          settlementAmount: body.settlement_amount,
+          description: body.description,
+          categoryId: body.category_id,
+          occurredAt: toDate(body.occurred_at),
+        },
+        request.headers["idempotency-key"],
+      );
 
       return reply.status(201).send(toTransactionResponse(row));
     },

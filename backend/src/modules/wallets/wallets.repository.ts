@@ -22,7 +22,11 @@ export function createWalletsRepository(db: Database) {
       return row;
     },
 
-    async findOwned(userId: string, id: string, lock?: "share"): Promise<WalletRow | undefined> {
+    async findOwned(
+      userId: string,
+      id: string,
+      lock?: "share" | "no key update",
+    ): Promise<WalletRow | undefined> {
       const query = db.select().from(wallets).where(owned(userId, id)).limit(1);
 
       const [row] = await (lock ? query.for(lock) : query);

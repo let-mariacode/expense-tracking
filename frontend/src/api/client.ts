@@ -71,6 +71,7 @@ interface RequestOptions<T> {
   body?: unknown;
   schema: z.ZodType<T>;
   auth?: boolean;
+  headers?: Record<string, string>;
 }
 
 const REFRESH_LOCK = "expense-tracking:auth-refresh";
@@ -196,7 +197,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     const useAuth = opts.auth ?? true;
 
     const call = (token: string | null) => {
-      const headers: Record<string, string> = { accept: "application/json" };
+      const headers: Record<string, string> = { accept: "application/json", ...opts.headers };
 
       if (useAuth && token) headers.authorization = `Bearer ${token}`;
 
@@ -375,8 +376,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       });
     },
 
-    createTransaction: (body: TransactionInput) =>
-      request("/api/v1/transactions/quick", { method: "POST", body, schema: transactionSchema }),
+    createTransaction: (body: TransactionInput, idempotencyKey?: string) =>
+      request("/api/v1/transactions/quick", {
+        method: "POST",
+        body,
+        schema: transactionSchema,
+        ...(idempotencyKey ? { headers: { "idempotency-key": idempotencyKey } } : {}),
+      }),
 
     updateTransaction: (id: string, body: Partial<TransactionInput>) =>
       request(resource("transactions", id), { method: "PATCH", body, schema: transactionSchema }),
