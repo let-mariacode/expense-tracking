@@ -14,6 +14,9 @@ const isTokenKeys = (text: string) => {
   }
 };
 
+// Placeholders that have stood in examples, documentation or tests: public, so no secret at all.
+const EXAMPLE_SECRET = /replace[_-]?me|change[_-]?me|your[_-]secret|example|test-secret/i;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -44,6 +47,10 @@ const envSchema = z
     TRUST_PROXY: optional(z.stringbool()),
     LOG_LEVEL: optional(z.enum(["fatal", "error", "warn", "info", "debug", "trace"])),
     ALERT_WEBHOOK_URL: optional(z.url({ protocol: /^https?$/ })),
+  })
+  .refine((env) => env.NODE_ENV !== "production" || !EXAMPLE_SECRET.test(env.JWT_ACCESS_SECRET), {
+    path: ["JWT_ACCESS_SECRET"],
+    message: "This is a placeholder from an example or a test; generate a random secret",
   })
   .refine((env) => env.NODE_ENV !== "production" || env.MONOBANK_MODE !== "fake", {
     path: ["MONOBANK_MODE"],

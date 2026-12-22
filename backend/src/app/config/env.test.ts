@@ -39,6 +39,23 @@ describe("loadConfig", () => {
     );
   });
 
+  it("refuses the example JWT secret in production, without echoing it", () => {
+    const production = { ...valid, NODE_ENV: "production", REDIS_URL: "redis://127.0.0.1:6379" };
+
+    const placeholder = "replace_me_with_a_random_secret_of_32_plus_chars";
+
+    expect(() => loadConfig({ ...production, JWT_ACCESS_SECRET: placeholder })).toThrow(
+      /JWT_ACCESS_SECRET/,
+    );
+
+    expect(() => loadConfig({ ...production, JWT_ACCESS_SECRET: placeholder })).not.toThrow(
+      new RegExp(placeholder),
+    );
+
+    expect(() => loadConfig(production)).not.toThrow();
+    expect(() => loadConfig({ ...valid, JWT_ACCESS_SECRET: placeholder })).not.toThrow();
+  });
+
   it("requires DATABASE_URL", () => {
     expect(() => loadConfig({ JWT_ACCESS_SECRET: valid.JWT_ACCESS_SECRET })).toThrow(
       /DATABASE_URL/,
