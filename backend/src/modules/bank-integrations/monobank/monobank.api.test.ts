@@ -563,9 +563,9 @@ describe("holds", () => {
     bank.items = [movement("final", "2026-12-08T11:05:00Z", -5_400)];
     await sync();
 
-    expect((await stored()).map((t) => [t.providerTransactionId, t.status])).toEqual([
-      ["final", "posted"],
-    ]);
+    const live = (await stored()).filter((t) => !t.deletedAt);
+
+    expect(live.map((t) => [t.providerTransactionId, t.status])).toEqual([["final", "posted"]]);
 
     expect((await wallet()).balance).toBe("9946.00");
   });
@@ -874,5 +874,83 @@ describe("jars", () => {
       "Movement c1": false,
       "Movement j1": true,
     });
+  });
+});
+
+describe("what the user added to a hold", () => {
+  const hold = (id: string, iso: string, amount: number): StatementItem => ({
+    ...movement(id, iso, amount),
+    description: "Cafe",
+    hold: true,
+  });
+
+  const final = (amount: number): StatementItem => ({
+    ...movement("final", "2026-12-08T11:05:00Z", amount),
+    description: "Cafe",
+  });
+
+  beforeEach(async () => {
+    await connect();
+    clock = new Date("2026-12-08T12:00:00Z");
+  });
+
+  async function replaceWith(items: StatementItem[]) {
+    clock = new Date("2026-12-08T13:00:00Z");
+    bank.items = items;
+    await sync();
+  }
+
+  const live = async () => (await alice.get("/transactions")).json().transactions;
+
+  it("moves the chosen category and the parts onto the confirmed movement", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    const [pending] = await live();
+
+    await alice.put(`/transactions/${pending.id}/splits`, {
+      splits: [{ amount: "-20.00" }, { amount: "-30.00" }],
+    });
+
+    await db.update(transactions).set({ categoryId: null, categoryOverridden: true });
+
+    await replaceWith([final(-6_000)]);
+
+    const [confirmed, ...rest] = await live();
+
+    expect(rest).toEqual([]);
+    expect(confirmed).toMatchObject({ settlement_amount: "-60.00", category_id: null });
+    expect(confirmed.splits.map((p: { amount: string }) => p.amount)).toEqual(["-24.00", "-36.00"]);
+
+    const rows = await stored();
+
+    expect(rows.find((r) => r.providerTransactionId === "final")?.categoryOverridden).toBe(true);
+    expect(rows.find((r) => r.providerTransactionId === "h1")?.deletedAt).not.toBeNull();
+
+    const restore = await alice.post(`/transactions/${pending.id}/restore`, {});
+
+    expect(restore.statusCode).toBe(409);
+  });
+
+  it("removes nothing on an empty answer", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    await replaceWith([]);
+
+    expect(await live()).toHaveLength(1);
+  });
+
+  it("brings back a removed hold that the bank lists again", async () => {
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    const other = movement("o1", "2026-12-08T11:30:00Z", -1_000);
+
+    await replaceWith([other]);
+
+    expect(await live()).toHaveLength(1);
+
+    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+
+    expect(await live()).toHaveLength(2);
+    expect((await wallet()).balance).toBe("9940.00");
   });
 });

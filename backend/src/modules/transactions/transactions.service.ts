@@ -595,6 +595,15 @@ export function createTransactionsService(deps: { db: Database }) {
 
         if (!seen.deletedAt) return { transaction: seen };
 
+        // Bringing back a hold the bank took away would count the money twice.
+        if ((await repo.lastDeletion(userId, id))?.["removed_by_bank"]) {
+          throw new AppError(
+            409,
+            "removed_by_bank",
+            "The bank no longer lists this hold, so it cannot be restored",
+          );
+        }
+
         // The other side of a transfer was deleted together with this one.
         const pairedWith = (await repo.lastDeletion(userId, id))?.["transfer_transaction_id"]?.from;
 

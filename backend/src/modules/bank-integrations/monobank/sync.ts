@@ -21,7 +21,8 @@ import {
   type MonobankClient,
   type StatementItem,
 } from "./client.js";
-import { dropReplacedHolds, ingestStatementItems } from "./ingest-items.js";
+import { dropReplacedHolds } from "./holds.js";
+import { ingestStatementItems } from "./ingest-items.js";
 import type { TokenCipher } from "./token-cipher.js";
 
 export const SCHEDULED_SYNC_MS = 60 * 60 * 1000;

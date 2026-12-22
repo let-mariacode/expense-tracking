@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
@@ -12,22 +12,9 @@ import { Decimal } from "../../../shared/money/decimal.js";
 import { dedupFingerprint } from "../../statement-import/fingerprint.js";
 import { ingestTransactions } from "../../statement-import/ingest.js";
 
-import { STATEMENT_PAGE_SIZE, type StatementItem } from "./client.js";
+import type { StatementItem } from "./client.js";
+import { offsetInitialBalance, reviveRemoved } from "./holds.js";
 import { toDetails, toTransaction } from "./mapping.js";
-
-type Mutation = Pick<MonobankAccountRow, "walletId" | "userId" | "connectedAt">;
-
-async function offsetInitialBalance(tx: Database, account: Mutation, delta: Decimal) {
-  if (delta.isZero()) return;
-
-  await tx
-    .update(wallets)
-    .set({
-      initialBalance: sql`${wallets.initialBalance} - ${delta.toFixed()}::numeric`,
-      updatedAt: sql`now()`,
-    })
-    .where(and(eq(wallets.id, account.walletId), eq(wallets.userId, account.userId)));
-}
 
 async function settleKnownItems(
   tx: Database,
@@ -47,6 +34,8 @@ async function settleKnownItems(
         ),
       ),
     );
+
+  await reviveRemoved(tx, account, known);
 
   const byId = new Map(known.map((row) => [row.providerTransactionId as string, row]));
 
@@ -107,57 +96,6 @@ async function settleKnownItems(
   await offsetInitialBalance(tx, account, offset);
 
   return new Set(known.map((row) => row.providerTransactionId as string));
-}
-
-export async function dropReplacedHolds(
-  tx: Database,
-  account: MonobankAccountRow,
-  window: { from: Date; to: Date },
-  items: StatementItem[],
-): Promise<number> {
-  const oldest =
-    items.length >= STATEMENT_PAGE_SIZE ? Math.min(...items.map((i) => i.time)) : undefined;
-
-  const from = oldest === undefined ? window.from : new Date((oldest + 1) * 1000);
-
-  const gone = await tx
-    .select()
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.walletId, account.walletId),
-        eq(transactions.source, "monobank"),
-        eq(transactions.status, "pending"),
-        isNull(transactions.deletedAt),
-        gte(transactions.occurredAt, from),
-        lte(transactions.occurredAt, window.to),
-        items.length > 0
-          ? notInArray(
-              transactions.providerTransactionId,
-              items.map((item) => item.id),
-            )
-          : undefined,
-      ),
-    );
-
-  if (gone.length === 0) return 0;
-
-  await tx.delete(transactions).where(
-    inArray(
-      transactions.id,
-      gone.map((row) => row.id),
-    ),
-  );
-
-  await offsetInitialBalance(
-    tx,
-    account,
-    gone
-      .filter((row) => row.occurredAt <= account.connectedAt)
-      .reduce((sum, row) => sum.sub(row.settlementAmount), new Decimal(0)),
-  );
-
-  return gone.length;
 }
 
 export async function ingestStatementItems(
