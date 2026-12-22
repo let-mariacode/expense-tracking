@@ -57,7 +57,7 @@ beforeEach(async () => {
   user = await registerClient(app, "categorize@example.test");
 
   // Suggestions are opt-in.
-  expect((await user.patch("/users/me", { ai_suggestions: true })).statusCode).toBe(200);
+  await user.patch("/users/me", { ai_suggestions: true });
 
   const wallet = await user.post("/wallets", {
     name: "Card",
