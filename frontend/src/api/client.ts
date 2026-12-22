@@ -284,8 +284,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       timezone?: string;
       ai_suggestions?: boolean;
       name?: string | null;
-    }) =>
-      request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
+    }) => request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
 
     changeEmail: (input: { email: string; current_password: string }) =>
       request("/api/v1/users/me/email", { method: "POST", body: input, schema: userSchema }),
@@ -498,8 +497,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     disconnectMonobank: () =>
       request("/api/v1/integrations/monobank", { method: "DELETE", schema: noContent }),
 
-    getNotifications: () =>
-      request("/api/v1/notifications", { schema: notificationListSchema }),
+    getNotifications: () => request("/api/v1/notifications", { schema: notificationListSchema }),
 
     markNotificationRead: (id: string) =>
       request(`${resource("notifications", id)}/read`, { method: "POST", schema: noContent }),

@@ -3,7 +3,6 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
-  Link,
   Outlet,
   redirect,
   type RouterHistory,
@@ -30,6 +29,7 @@ import { walletsQueryOptions } from "../features/wallets/queries.ts";
 import { WalletsPage } from "../features/wallets/WalletsPage.tsx";
 
 import { AppLayout } from "./layouts/AppLayout.tsx";
+import { NotFoundPage } from "./NotFoundPage.tsx";
 import type { Session } from "./session.ts";
 
 export interface RouterContext {
@@ -40,7 +40,7 @@ export interface RouterContext {
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Outlet,
-  notFoundComponent: NotFound,
+  notFoundComponent: NotFoundPage,
 });
 
 const redirectToApp = async ({ context }: { context: RouterContext }) => {
@@ -178,6 +178,8 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
   return createRouter({
     routeTree,
     context,
+    // Always the root page: it brings its own navigation, which would otherwise be drawn twice.
+    notFoundMode: "root",
     ...(history ? { history } : {}),
     defaultPendingComponent: Loading,
     defaultErrorComponent: RouteError,
@@ -205,18 +207,5 @@ function RouteError() {
     <div role="alert" className="p-6 text-sm">
       {t("routes.error")} <a href="/">{t("routes.reload")}</a>
     </div>
-  );
-}
-
-function NotFound() {
-  const { t } = useTranslation();
-
-  return (
-    <main className="p-6 text-sm">
-      <h1 className="mb-2 text-lg font-semibold">{t("routes.notFoundTitle")}</h1>
-      <Link to="/profile" className="underline underline-offset-4">
-        {t("routes.notFoundLink")}
-      </Link>
-    </main>
   );
 }

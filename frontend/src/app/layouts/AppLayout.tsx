@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
 
@@ -12,7 +14,7 @@ import { useApi } from "../api-context.ts";
 import { AppShell } from "./AppShell.tsx";
 import { useLayout } from "./use-layout.ts";
 
-export function AppLayout() {
+export function AppLayout({ children }: { children?: ReactNode }) {
   const api = useApi();
   const me = useQuery(meQueryOptions(api));
   const layout = useLayout();
@@ -28,7 +30,7 @@ export function AppLayout() {
       <NotificationsProvider>
         <TransactionDialogProvider>
           <AppShell layout={layout} user={user}>
-            <Outlet />
+            {children ?? <Outlet />}
           </AppShell>
 
           <SyncToast />

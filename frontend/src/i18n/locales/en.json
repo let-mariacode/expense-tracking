@@ -130,8 +130,11 @@
     "display": "Show in"
   },
   "routes": {
+    "notFoundEyebrow": "Error 404",
     "notFoundTitle": "Page not found",
-    "notFoundLink": "Go to your profile",
+    "notFoundText": "This page doesn't exist or its address has changed. Your wallets and transactions are safe.",
+    "notFoundHome": "Go to Home",
+    "notFoundBack": "Back",
     "error": "Something went wrong.",
     "reload": "Reload the app"
   },

@@ -65,10 +65,45 @@ describe("route guards and session restore", () => {
     expect(router.state.location.pathname).toBe("/");
   });
 
-  it("shows a not-found page for unknown paths", async () => {
+  it("shows a not-found page without navigation to a visitor", async () => {
     renderApp("/nope");
 
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+
+  it.each(["/nope", "/transactions/nope"])(
+    "shows the not-found page inside one app shell at %s",
+    async (path) => {
+      backend.hasRefreshCookie = true;
+
+      renderApp(path);
+
+      expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+      expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    },
+  );
+
+  it("goes home from a directly opened unknown path with the Back button", async () => {
+    backend.hasRefreshCookie = true;
+
+    const { router } = renderApp("/nope");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Back" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("goes back to the previous page with the Back button", async () => {
+    backend.hasRefreshCookie = true;
+
+    const { router } = renderApp("/profile");
+
+    await screen.findByRole("heading", { name: "Settings" });
+    await act(() => router.navigate({ href: "/nope" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Back" }));
+
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
   });
 });
 

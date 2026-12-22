@@ -178,3 +178,8 @@
 @utility max-h-list {
   max-height: max(20rem, calc(100svh - 24rem));
 }
+
+/* Fills the signed-in page below its chrome, so a short message sits mid-screen. */
+@utility min-h-page {
+  min-height: calc(100svh - 11rem);
+}

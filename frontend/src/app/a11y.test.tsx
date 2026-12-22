@@ -51,6 +51,7 @@ const SCREENS: [string, string | RegExp][] = [
   ["/monobank", "Monobank"],
   ["/notifications", "Notifications"],
   ["/profile", "Settings"],
+  ["/nope", "Page not found"],
 ];
 
 describe.each(["dark", "light"] as const)("axe, %s theme", (theme) => {
