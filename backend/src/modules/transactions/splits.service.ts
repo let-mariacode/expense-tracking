@@ -1,5 +1,6 @@
 import type { Database } from "../../infrastructure/database/client.js";
 import type {
+  CategoryRow,
   TransactionRow,
   TransactionSplitRow,
 } from "../../infrastructure/database/schema/index.js";
@@ -8,7 +9,9 @@ import { Decimal } from "../../shared/money/decimal.js";
 import { hasValidMinorUnits, serializeMoney } from "../../shared/money/money.js";
 import { createCategoriesRepository } from "../categories/categories.repository.js";
 import { categoryNotFound } from "../categories/categories.service.js";
+import { kindOf } from "../categorization/apply.js";
 
+import { assertCategoryFits } from "./category-kind.js";
 import { createSplitsRepository } from "./splits.repository.js";
 import { createTransactionsRepository } from "./transactions.repository.js";
 
@@ -76,6 +79,8 @@ export function createSplitsService(deps: { db: Database }) {
           ...new Set(parts.flatMap((part) => (part.categoryId ? [part.categoryId] : []))),
         ].toSorted();
 
+        const chosen: CategoryRow[] = [];
+
         for (const categoryId of categoryIds) {
           const category = await createCategoriesRepository(tx).findVisible(
             userId,
@@ -84,6 +89,8 @@ export function createSplitsService(deps: { db: Database }) {
           );
 
           if (!category) throw categoryNotFound();
+
+          chosen.push(category);
         }
 
         const transactions = createTransactionsRepository(tx);
@@ -102,6 +109,10 @@ export function createSplitsService(deps: { db: Database }) {
         }
 
         const total = new Decimal(row.settlementAmount);
+
+        for (const category of chosen) {
+          assertCategoryFits(category, kindOf(row), row.refundOfTransactionId !== null);
+        }
 
         for (const [index, part] of parts.entries()) {
           const amount = new Decimal(part.amount);

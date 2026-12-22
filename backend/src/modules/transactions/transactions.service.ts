@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
 import type {
   AuditChanges,
+  CategoryRow,
   TransactionRow,
   WalletRow,
 } from "../../infrastructure/database/schema/index.js";
@@ -13,11 +14,12 @@ import { serializeMoney } from "../../shared/money/money.js";
 import { normalizeText } from "../../shared/text/normalize.js";
 import { createCategoriesRepository } from "../categories/categories.repository.js";
 import { categoryNotFound } from "../categories/categories.service.js";
-import { applyCategories } from "../categorization/apply.js";
+import { applyCategories, kindOf } from "../categorization/apply.js";
 import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
 
 import { resolveAmounts } from "./amounts.js";
+import { assertCategoryFits } from "./category-kind.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
 import { createSplitsRepository } from "./splits.repository.js";
 import { sumOf } from "./splits.service.js";
@@ -258,10 +260,16 @@ async function lockWallet(
   return wallet;
 }
 
-async function lockCategory(tx: Database, userId: string, categoryId: string): Promise<void> {
+async function lockCategory(
+  tx: Database,
+  userId: string,
+  categoryId: string,
+): Promise<CategoryRow> {
   const category = await createCategoriesRepository(tx).findVisible(userId, categoryId, "share");
 
   if (!category) throw categoryNotFound();
+
+  return category;
 }
 
 export function createTransactionsService(deps: { db: Database }) {
@@ -302,7 +310,9 @@ export function createTransactionsService(deps: { db: Database }) {
 
     async createManual(userId: string, input: NewTransactionInput): Promise<TransactionRow> {
       return db.transaction(async (tx) => {
-        if (input.categoryId) await lockCategory(tx, userId, input.categoryId);
+        const category = input.categoryId
+          ? await lockCategory(tx, userId, input.categoryId)
+          : undefined;
 
         const wallet = await lockWallet(tx, userId, input.walletId, { mustBeActive: true });
 
@@ -316,6 +326,8 @@ export function createTransactionsService(deps: { db: Database }) {
         });
 
         const repo = createTransactionsRepository(tx);
+
+        if (category) assertCategoryFits(category, kindOf(amounts), false);
 
         const row = await repo.insert({
           userId,
@@ -454,6 +466,21 @@ export function createTransactionsService(deps: { db: Database }) {
         if (Object.keys(values).length === 0) return before;
 
         const next = { ...before, ...values } as TransactionRow;
+
+        // A category the user chose must still suit the direction; automatic ones are redone below.
+        const directionChanges = kindOf(next) !== kindOf(before);
+
+        if (
+          next.categoryId &&
+          next.categoryOverridden &&
+          (categoryId !== undefined || directionChanges)
+        ) {
+          assertCategoryFits(
+            await lockCategory(tx, userId, next.categoryId),
+            kindOf(next),
+            next.refundOfTransactionId !== null,
+          );
+        }
 
         const moneyDiffers =
           next.settlementCurrency !== before.settlementCurrency ||

@@ -352,3 +352,67 @@ describe("deleting and restoring", () => {
     expect((await bob.post(`/transactions/${purchase.id}/restore`, {})).statusCode).toBe(404);
   });
 });
+
+describe("category and direction", () => {
+  const categoryOf = async (kind: string) =>
+    (await alice.get("/categories"))
+      .json<{ categories: { id: string; kind: string }[] }>()
+      .categories.find((category) => category.kind === kind)!.id;
+
+  const code = (res: { json: () => unknown }) =>
+    (res.json() as { error: { code: string } }).error.code;
+
+  it("refuses a category of the other kind on create, update and split", async () => {
+    const income = await categoryOf("income");
+    const expense = await categoryOf("expense");
+
+    const created = await alice.post("/transactions/quick", {
+      wallet_id: walletId,
+      amount: "-10.00",
+      description: "x",
+      category_id: income,
+    });
+
+    expect(created.statusCode).toBe(400);
+    expect(code(created)).toBe("category_kind_mismatch");
+
+    const spent = await add("-100.00");
+
+    expect(code(await alice.patch(`/transactions/${spent.id}`, { category_id: income }))).toBe(
+      "category_kind_mismatch",
+    );
+
+    const split = await alice.put(`/transactions/${spent.id}/splits`, {
+      splits: [
+        { amount: "-50.00", category_id: expense },
+        { amount: "-50.00", category_id: income },
+      ],
+    });
+
+    expect(code(split)).toBe("category_kind_mismatch");
+
+    await alice.patch(`/transactions/${spent.id}`, { category_id: expense });
+
+    const turned = await alice.patch(`/transactions/${spent.id}`, { amount: "100.00" });
+
+    expect(code(turned)).toBe("category_kind_mismatch");
+  });
+
+  it("lets a linked refund take an expense category", async () => {
+    const expense = await categoryOf("expense");
+
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    expect(
+      (await alice.patch(`/transactions/${refund.id}`, { category_id: expense })).statusCode,
+    ).toBe(400);
+
+    const linked = await alice.patch(`/transactions/${refund.id}`, {
+      category_id: expense,
+      refund_of: purchase.id,
+    });
+
+    expect(linked.statusCode).toBe(200);
+  });
+});

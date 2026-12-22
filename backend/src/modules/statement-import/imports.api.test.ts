@@ -407,8 +407,11 @@ describe("POST /transactions/import", () => {
 
     const [first] = await db.select().from(transactions);
 
-    const category = (await alice.get("/categories")).json<{ categories: { id: string }[] }>()
-      .categories[0];
+    const kind = first?.settlementAmount.startsWith("-") ? "expense" : "income";
+
+    const category = (await alice.get("/categories"))
+      .json<{ categories: { id: string; kind: string }[] }>()
+      .categories.find((candidate) => candidate.kind === kind);
 
     await alice.patch(`/transactions/${first?.id}`, { category_id: category?.id });
 
