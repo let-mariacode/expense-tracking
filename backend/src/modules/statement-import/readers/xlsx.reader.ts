@@ -1,120 +1,149 @@
+import { SaxesParser, type SaxesTagPlain } from "saxes";
+
 import { StatementFileError, type Cell, type Grid } from "../types.js";
 
-import { MAX_COLUMNS, MAX_ROWS } from "./limits.js";
+import { MAX_CELLS, MAX_COLUMNS, MAX_ROWS, MAX_SHARED_STRINGS, MAX_XML_DEPTH } from "./limits.js";
 import { openZip, type Zip } from "./zip.js";
 
 const bad = (message: string) => new StatementFileError("invalid_xlsx", message);
 
-const NS = String.raw`(?:[A-Za-z_][\w.-]*:)?`;
+const tooManyRows = () =>
+  new StatementFileError("too_many_rows", `The file has more than ${MAX_ROWS} rows`);
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+interface XmlHandlers {
+  open?(name: string, attributes: Record<string, string>): void;
+  text?(text: string): void;
+  close?(name: string): void;
+}
 
-function decodeXml(text: string): string {
-  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-z]+);/g, (whole, entity: string) => {
-    if (entity.startsWith("#x"))
-      return safeCodePoint(Number.parseInt(entity.slice(2), 16)) ?? whole;
+const localName = (name: string) => name.slice(name.indexOf(":") + 1);
 
-    if (entity.startsWith("#")) return safeCodePoint(Number.parseInt(entity.slice(1), 10)) ?? whole;
+/** Streams one part of the workbook through a strict XML parser; element names lose their prefix. */
+function parseXml(zip: Zip, part: string, handlers: XmlHandlers): boolean {
+  const bytes = zip.read(part);
 
-    return ENTITIES[entity] ?? whole;
+  if (!bytes) return false;
+
+  const parser = new SaxesParser({ xmlns: false });
+
+  let depth = 0;
+
+  // A DTD is how entity bombs are built, and no workbook needs one.
+  parser.on("doctype", () => {
+    throw bad("The file has an unsafe XML declaration");
   });
+
+  parser.on("error", () => {
+    throw bad("The file has damaged XML");
+  });
+
+  parser.on("opentag", (tag: SaxesTagPlain) => {
+    if (++depth > MAX_XML_DEPTH) throw bad("The file has damaged XML");
+
+    handlers.open?.(localName(tag.name), tag.attributes);
+  });
+
+  parser.on("closetag", (tag: SaxesTagPlain) => {
+    depth -= 1;
+
+    handlers.close?.(localName(tag.name));
+  });
+
+  parser.on("text", (text) => handlers.text?.(text));
+  parser.on("cdata", (text) => handlers.text?.(text));
+
+  parser.write(bytes.toString("utf8")).close();
+
+  return true;
 }
 
-function safeCodePoint(code: number): string | undefined {
-  return Number.isInteger(code) &&
-    code >= 0 &&
-    code <= 0x10ffff &&
-    !(code >= 0xd800 && code <= 0xdfff)
-    ? String.fromCodePoint(code)
-    : undefined;
-}
+/** Collects the text of <t> elements, leaving out the phonetic hints of <rPh>. */
+function createTextCollector() {
+  let value = "";
+  let inText = false;
+  let phonetic = 0;
 
-function attribute(tag: string, name: string): string | undefined {
-  const match = new RegExp(String.raw`(?:^|\s)${name}\s*=\s*("([^"]*)"|'([^']*)')`).exec(tag);
+  return {
+    open(name: string) {
+      if (name === "rPh") phonetic += 1;
+      else if (name === "t" && phonetic === 0) inText = true;
+    },
 
-  return match ? decodeXml(match[2] ?? match[3] ?? "") : undefined;
-}
+    close(name: string) {
+      if (name === "rPh") phonetic -= 1;
+      else if (name === "t") inText = false;
+    },
 
-function textOf(xml: string): string {
-  const withoutPhonetic = xml.replace(
-    new RegExp(String.raw`<${NS}rPh\b[\s\S]*?</${NS}rPh>`, "g"),
-    "",
-  );
+    text(text: string) {
+      if (inText) value += text;
+    },
 
-  let text = "";
+    take(): string {
+      const taken = value;
 
-  for (const match of withoutPhonetic.matchAll(
-    new RegExp(String.raw`<${NS}t\b[^>]*?(?:/>|>([\s\S]*?)</${NS}t>)`, "g"),
-  )) {
-    text += decodeXml(match[1] ?? "");
-  }
+      value = "";
 
-  return text;
-}
-
-function utf8(zip: Zip, name: string): string | undefined {
-  const bytes = zip.read(name);
-
-  if (!bytes) return undefined;
-
-  const text = bytes.toString("utf8");
-
-  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw bad("The file has an unsafe XML declaration");
-
-  return text;
+      return taken;
+    },
+  };
 }
 
 function sharedStrings(zip: Zip): string[] {
-  const xml = utf8(zip, "xl/sharedStrings.xml");
-
-  if (!xml) return [];
-
   const items: string[] = [];
+  const collector = createTextCollector();
 
-  for (const match of xml.matchAll(
-    new RegExp(String.raw`<${NS}si\b[^>]*?(?:/>|>([\s\S]*?)</${NS}si>)`, "g"),
-  )) {
-    items.push(textOf(match[1] ?? ""));
-  }
+  parseXml(zip, "xl/sharedStrings.xml", {
+    open: collector.open,
+    text: collector.text,
+
+    close(name) {
+      collector.close(name);
+
+      if (name !== "si") return;
+
+      if (items.length >= MAX_SHARED_STRINGS) throw bad("The file has too many text values");
+
+      items.push(collector.take());
+    },
+  });
 
   return items;
 }
 
 function firstSheetPart(zip: Zip): string {
-  const workbook = utf8(zip, "xl/workbook.xml");
-
-  if (!workbook) throw bad("The file is not an XLSX workbook");
-
   const relationships = new Map<string, string>();
 
-  const rels = utf8(zip, "xl/_rels/workbook.xml.rels") ?? "";
+  parseXml(zip, "xl/_rels/workbook.xml.rels", {
+    open(name, { Id: id, Target: target }) {
+      if (name === "Relationship" && id && target) relationships.set(id, target);
+    },
+  });
 
-  for (const match of rels.matchAll(new RegExp(String.raw`<${NS}Relationship\b([^>]*?)/?>`, "g"))) {
-    const id = attribute(match[1] ?? "", "Id");
-    const target = attribute(match[1] ?? "", "Target");
+  let part: string | undefined;
 
-    if (id && target) relationships.set(id, target);
-  }
+  const found = parseXml(zip, "xl/workbook.xml", {
+    open(name, attributes) {
+      if (part !== undefined || name !== "sheet") return;
 
-  for (const match of workbook.matchAll(new RegExp(String.raw`<${NS}sheet\b([^>]*?)/?>`, "g"))) {
-    const tag = match[1] ?? "";
+      if (attributes.state === "hidden" || attributes.state === "veryHidden") return;
 
-    const state = attribute(tag, "state");
+      const id = Object.entries(attributes).find(([key]) => localName(key) === "id")?.[1];
 
-    if (state === "hidden" || state === "veryHidden") continue;
+      const target = id ? relationships.get(id) : undefined;
 
-    const id = attribute(tag, String.raw`(?:[A-Za-z_][\w.-]*:)?id`);
+      if (!target) return;
 
-    const target = id ? relationships.get(id) : undefined;
+      part = target.startsWith("/")
+        ? target.replace(/^\/+/, "")
+        : `xl/${target.replace(/^\.\//, "")}`;
+    },
+  });
 
-    if (!target) continue;
+  if (!found) throw bad("The file is not an XLSX workbook");
 
-    return target.startsWith("/")
-      ? target.replace(/^\/+/, "")
-      : `xl/${target.replace(/^\.\//, "")}`;
-  }
+  if (part === undefined) throw bad("The workbook has no visible sheet");
 
-  throw bad("The workbook has no visible sheet");
+  return part;
 }
 
 function columnIndex(reference: string): number | undefined {
@@ -129,6 +158,107 @@ function columnIndex(reference: string): number | undefined {
   return index - 1;
 }
 
+function cellValue(type: string, text: string, strings: string[]): Cell {
+  if (type === "s") return strings[Number(text)] ?? null;
+
+  if (type === "str" || type === "d") return text;
+
+  if (type === "b") return text === "1";
+
+  if (type === "e") return null;
+
+  const number = Number(text);
+
+  return text.trim() !== "" && Number.isFinite(number) ? number : null;
+}
+
+function readSheet(zip: Zip, part: string, strings: string[]): Grid {
+  const grid: Grid = [];
+  const collector = createTextCollector();
+
+  let cells: Cell[] | undefined;
+  let rowIndex = 0;
+  let nextRow = 0;
+  let nextColumn = 0;
+  let cellCount = 0;
+
+  let cell: { column: number; type: string; value: string | undefined } | undefined;
+  let inValue = false;
+  let inInline = false;
+
+  const found = parseXml(zip, part, {
+    open(name, attributes) {
+      if (name === "row") {
+        const declared = Number(attributes.r);
+
+        rowIndex = Number.isInteger(declared) && declared >= 1 ? declared - 1 : nextRow;
+        nextRow = rowIndex + 1;
+        nextColumn = 0;
+
+        if (rowIndex >= MAX_ROWS) throw tooManyRows();
+
+        cells = [];
+      } else if (name === "c" && cells) {
+        const column = columnIndex(attributes.r ?? "") ?? nextColumn;
+
+        nextColumn = column + 1;
+        cell = { column, type: attributes.t ?? "n", value: undefined };
+      } else if (name === "v" && cell) {
+        inValue = true;
+        cell.value = "";
+      } else if (name === "is" && cell) {
+        inInline = true;
+      } else if (inInline) {
+        collector.open(name);
+      }
+    },
+
+    text(text) {
+      if (inValue && cell) cell.value += text;
+      else if (inInline) collector.text(text);
+    },
+
+    close(name) {
+      if (name === "v") {
+        inValue = false;
+      } else if (name === "is") {
+        inInline = false;
+      } else if (name === "c" && cell && cells) {
+        const inline = collector.take();
+        const { column, type, value } = cell;
+
+        cell = undefined;
+
+        if (column >= MAX_COLUMNS) return;
+
+        cellCount += Math.max(1, column + 1 - cells.length);
+
+        if (cellCount > MAX_CELLS) throw bad("The sheet has too many cells");
+
+        while (cells.length < column) cells.push(null);
+
+        cells[column] =
+          type === "inlineStr"
+            ? inline
+            : value === undefined
+              ? null
+              : cellValue(type, value, strings);
+      } else if (name === "row" && cells) {
+        while (grid.length < rowIndex) grid.push([]);
+
+        grid[rowIndex] = cells;
+        cells = undefined;
+      } else if (inInline) {
+        collector.close(name);
+      }
+    },
+  });
+
+  if (!found) throw bad("The sheet is missing from the workbook");
+
+  return grid;
+}
+
 export function looksLikeXlsx(bytes: Uint8Array): boolean {
   try {
     const zip = openZip(bytes);
@@ -139,81 +269,13 @@ export function looksLikeXlsx(bytes: Uint8Array): boolean {
   }
 }
 
+/** Parses on the calling thread. Uploaded files go through `readXlsxIsolated`. */
 export function readXlsx(bytes: Uint8Array): Grid {
   const zip = openZip(bytes);
 
   if (!zip.has("xl/workbook.xml")) throw bad("The file is not an XLSX workbook");
 
   const strings = sharedStrings(zip);
-  const sheetName = firstSheetPart(zip);
-  const sheet = utf8(zip, sheetName);
 
-  if (!sheet) throw bad("The sheet is missing from the workbook");
-
-  const grid: Grid = [];
-
-  let nextRow = 0;
-
-  for (const rowMatch of sheet.matchAll(
-    new RegExp(String.raw`<${NS}row\b([^>]*?)(?:/>|>([\s\S]*?)</${NS}row>)`, "g"),
-  )) {
-    const declared = Number(attribute(rowMatch[1] ?? "", "r"));
-
-    const rowIndex = Number.isInteger(declared) && declared >= 1 ? declared - 1 : nextRow;
-
-    nextRow = rowIndex + 1;
-
-    if (rowIndex >= MAX_ROWS)
-      throw new StatementFileError("too_many_rows", `The file has more than ${MAX_ROWS} rows`);
-
-    const cells: Cell[] = [];
-
-    let nextColumn = 0;
-
-    for (const cellMatch of (rowMatch[2] ?? "").matchAll(
-      new RegExp(String.raw`<${NS}c\b([^>]*?)(?:/>|>([\s\S]*?)</${NS}c>)`, "g"),
-    )) {
-      const tag = cellMatch[1] ?? "";
-      const body = cellMatch[2] ?? "";
-
-      const column = columnIndex(attribute(tag, "r") ?? "") ?? nextColumn;
-
-      nextColumn = column + 1;
-
-      if (column >= MAX_COLUMNS) continue;
-
-      const type = attribute(tag, "t") ?? "n";
-      const rawValue = new RegExp(String.raw`<${NS}v\b[^>]*?>([\s\S]*?)</${NS}v>`).exec(body)?.[1];
-
-      let value: Cell = null;
-
-      if (type === "inlineStr") {
-        value = textOf(
-          new RegExp(String.raw`<${NS}is\b[^>]*?>([\s\S]*?)</${NS}is>`).exec(body)?.[1] ?? "",
-        );
-      } else if (rawValue !== undefined) {
-        const text = decodeXml(rawValue);
-
-        if (type === "s") value = strings[Number(text)] ?? null;
-        else if (type === "str" || type === "d") value = text;
-        else if (type === "b") value = text === "1";
-        else if (type === "e") value = null;
-        else {
-          const number = Number(text);
-
-          value = text.trim() !== "" && Number.isFinite(number) ? number : null;
-        }
-      }
-
-      while (cells.length < column) cells.push(null);
-
-      cells[column] = value;
-    }
-
-    while (grid.length < rowIndex) grid.push([]);
-
-    grid[rowIndex] = cells;
-  }
-
-  return grid;
+  return readSheet(zip, firstSheetPart(zip), strings);
 }

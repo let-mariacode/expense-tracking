@@ -20,7 +20,7 @@ import { inferOpeningBalance } from "./opening-balance.js";
 import { getParser } from "./parsers/index.js";
 import { readCsv } from "./readers/csv.reader.js";
 import { readPdf } from "./readers/pdf.reader.js";
-import { readXlsx } from "./readers/xlsx.reader.js";
+import { readXlsxIsolated } from "./readers/xlsx.isolated.js";
 import {
   StatementFileError,
   type ParseContext,
@@ -49,7 +49,7 @@ async function readOutcomes(
     return parser.parsePdf(await readPdf(bytes), context);
   }
 
-  return parser.parse(kind === "xlsx" ? readXlsx(bytes) : readCsv(bytes), context);
+  return parser.parse(kind === "xlsx" ? await readXlsxIsolated(bytes) : readCsv(bytes), context);
 }
 
 async function openingBalanceToApply(

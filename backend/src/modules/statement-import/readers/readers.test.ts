@@ -7,6 +7,7 @@ import { StatementFileError } from "../types.js";
 
 import { decodeCsv, detectDelimiter, parseCsv, readCsv } from "./csv.reader.js";
 import { detectFile } from "./sniff.js";
+import { readXlsxIsolated } from "./xlsx.isolated.js";
 import { readXlsx } from "./xlsx.reader.js";
 import { openZip } from "./zip.js";
 
@@ -244,3 +245,36 @@ function zipWithRaw(name: string, packed: Buffer, declaredSize: number): Buffer 
 
   return Buffer.concat([local, nameBytes, packed, entry, nameBytes, end]);
 }
+
+describe("hostile XLSX files", () => {
+  const sheetOf = (body: string) =>
+    zipOf(workbookParts(`<worksheet><sheetData>${body}</sheetData></worksheet>`));
+
+  // Megabytes of opening tags that are never closed took the regular expressions minutes.
+  it.each([
+    ["rows", "<row>"],
+    ["cells", '<row r="1"><c r="A1">'],
+    ["rows with attributes", '<row r="1" '],
+  ])("rejects unclosed %s quickly", async (_name, tag) => {
+    const hostile = sheetOf(tag.repeat(200_000));
+    const started = Date.now();
+
+    await expect(readXlsxIsolated(hostile)).rejects.toThrowError(StatementFileError);
+
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("reads an ordinary workbook on its own thread", async () => {
+    await expect(readXlsxIsolated(buildXlsx([["a", 1]]))).resolves.toEqual([["a", 1]]);
+  });
+
+  it("passes the reason of a refusal back from the thread", async () => {
+    await expect(readXlsxIsolated(Buffer.from("PK not a zip"))).rejects.toMatchObject({
+      code: "invalid_xlsx",
+    });
+  });
+
+  it("gives up on a file that takes too long", async () => {
+    await expect(readXlsxIsolated(buildXlsx([["a"]]), 1)).rejects.toThrowError(/too long/);
+  });
+});
