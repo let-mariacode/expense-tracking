@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { currencyCodeSchema, DEFAULT_BASE_CURRENCY } from "../../shared/validation/currency.js";
 import { emailSchema } from "../../shared/validation/email.js";
+import { weakPasswordReason } from "../../shared/validation/password-rules.js";
 import { userResponseSchema } from "../users/users.schemas.js";
 
 import type { IssuedTokens } from "./auth.service.js";
@@ -9,7 +10,12 @@ import type { IssuedTokens } from "./auth.service.js";
 export const passwordSchema = z
   .string()
   .min(8, "Must be at least 8 characters")
-  .max(128, "Must be at most 128 characters");
+  .max(128, "Must be at most 128 characters")
+  .superRefine((password, context) => {
+    const reason = weakPasswordReason(password);
+
+    if (reason) context.addIssue({ code: "custom", message: reason });
+  });
 
 export const registerBodySchema = z
   .object({

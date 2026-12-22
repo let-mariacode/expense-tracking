@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import type { TranslationKey } from "@/i18n/index.ts";
 
+import { isWeakPassword } from "./password-rules.ts";
+
 const message = (key: TranslationKey) => key;
 
 export const emailSchema = z
@@ -13,7 +15,8 @@ export const emailSchema = z
 export const newPasswordSchema = z
   .string()
   .min(8, message("validation.passwordTooShort"))
-  .max(128, message("validation.passwordTooLong"));
+  .max(128, message("validation.passwordTooLong"))
+  .refine((password) => !isWeakPassword(password), message("validation.passwordTooWeak"));
 
 export const loginFormSchema = z.object({
   email: emailSchema,

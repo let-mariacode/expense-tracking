@@ -82,6 +82,7 @@
     "passwordTooShort": "Use at least 8 characters",
     "passwordTooLong": "Use at most 128 characters",
     "passwordInvalid": "Use 8 to 128 characters",
+    "passwordTooWeak": "This password is too easy to guess: avoid spaces only, one repeated character and common passwords",
     "currencyRequired": "Choose a currency",
     "currencyUnsupported": "Choose a supported currency",
     "nameRequired": "Enter a name",
