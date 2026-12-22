@@ -33,6 +33,8 @@ const envSchema = z
     REFRESH_COOKIE_SECURE: z.stringbool().default(true),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+    USER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+    USER_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
     MONOBANK_MODE: optional(z.enum(["disabled", "fake", "live"])),
     MONOBANK_TOKEN_KEYS: optional(
       z.string().refine(isTokenKeys, "Expected version:base64 pairs with 32-byte keys"),
@@ -117,6 +119,8 @@ export interface AuthConfig {
   refreshTokenTtlDays: number;
   refreshCookieSecure: boolean;
   rateLimit: { max: number; windowSeconds: number } | false;
+  /** All authenticated requests of one account; absent or false means no limit. */
+  userRateLimit?: { max: number; windowSeconds: number } | false;
 }
 
 function resolveDocs(env: Env): DocsConfig {
@@ -170,6 +174,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       rateLimit: {
         max: env.AUTH_RATE_LIMIT_MAX,
         windowSeconds: env.AUTH_RATE_LIMIT_WINDOW_SECONDS,
+      },
+      userRateLimit: {
+        max: env.USER_RATE_LIMIT_MAX,
+        windowSeconds: env.USER_RATE_LIMIT_WINDOW_SECONDS,
       },
     },
   };

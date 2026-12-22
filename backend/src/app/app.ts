@@ -67,6 +67,7 @@ export interface AppDependencies {
   redis?: RedisClient | undefined;
   rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
   enqueueImport?: EnqueueImport | undefined;
+  enqueueRateBackfill?: ((dates: string[]) => Promise<void>) | undefined;
   monobank?: MonobankSetup | undefined;
   enqueueMonobankSync?: (() => Promise<void>) | undefined;
   enqueueCategorization?: (() => Promise<void>) | undefined;
@@ -170,6 +171,7 @@ export async function buildApp(
     cache: createRateCache(deps.redis ? redisRateStore(deps.redis) : undefined, app.log),
     logger: app.log,
     ...(deps.now ? { now: deps.now } : {}),
+    requestBackfill: deps.enqueueRateBackfill,
   });
 
   const analyticsService = createAnalyticsService({ db: deps.db, ratesService });

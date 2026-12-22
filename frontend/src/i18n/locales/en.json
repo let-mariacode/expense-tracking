@@ -322,7 +322,8 @@
       "pdf_not_supported": "A PDF can only be imported in the Wise, PrivatBank or Revolut format. For other banks, export the statement as CSV or XLSX.",
       "mapping_invalid": "The column settings are not valid. Check them and try again.",
       "queue_unavailable": "The import could not be started. Try again in a few minutes.",
-      "invalid_upload": "The upload was not understood. Choose the file again and retry."
+      "invalid_upload": "The upload was not understood. Choose the file again and retry.",
+      "import_quota": "Too many files uploaded. Wait until the earlier ones have been imported; the daily limit is 50 files."
     },
     "failure": {
       "layout_not_recognized": "The file does not look like a statement in the chosen format. Check the bank format.",

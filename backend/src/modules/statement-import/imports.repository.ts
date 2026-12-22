@@ -1,9 +1,22 @@
-import { and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   importRows,
   imports,
+  users,
   type ImportRow,
   type ImportRowRecord,
   type NewImportRow,
@@ -103,6 +116,30 @@ export function createImportsRepository(db: Database) {
           currency: row.currency,
         })),
       };
+    },
+
+    /** Holds the account until the transaction ends, so that its uploads are counted in turn. */
+    async lockUser(userId: string): Promise<void> {
+      await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    },
+
+    /** What an account has uploaded since `since`, and what is still waiting to be read. */
+    async usage(
+      userId: string,
+      since: Date,
+    ): Promise<{ recent: number; unfinished: number; storedBytes: number }> {
+      const unfinished = sql`${imports.status} IN ('pending', 'processing')`;
+
+      const [row] = await db
+        .select({
+          recent: sql<number>`count(*) FILTER (WHERE ${gte(imports.createdAt, since)})::int`,
+          unfinished: sql<number>`count(*) FILTER (WHERE ${unfinished})::int`,
+          storedBytes: sql<number>`coalesce(sum(${imports.fileSize}) FILTER (WHERE ${imports.fileContent} IS NOT NULL), 0)::int`,
+        })
+        .from(imports)
+        .where(eq(imports.userId, userId));
+
+      return row ?? { recent: 0, unfinished: 0, storedBytes: 0 };
     },
 
     async insert(values: NewImportRow): Promise<ImportRow> {

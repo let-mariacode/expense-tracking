@@ -2,6 +2,13 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export const MAX_ROWS = 100_000;
 
+// Per account: how many uploads a day, and how many files may wait to be read at once.
+export const MAX_IMPORTS_PER_DAY = 50;
+
+export const MAX_UNFINISHED_IMPORTS = 10;
+
+export const MAX_STORED_FILE_BYTES = 30 * 1024 * 1024;
+
 export const MAX_COLUMNS = 100;
 
 // A sheet of 100,000 statement rows unpacks to a few tens of megabytes.

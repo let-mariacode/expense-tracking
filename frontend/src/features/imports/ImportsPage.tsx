@@ -407,6 +407,7 @@ const UPLOAD_ERRORS: Record<string, TranslationKey> = {
   mapping_not_allowed: "imports.errors.mapping_invalid",
   queue_unavailable: "imports.errors.queue_unavailable",
   invalid_upload: "imports.errors.invalid_upload",
+  import_quota: "imports.errors.import_quota",
 };
 
 function uploadErrorKey(error: unknown): TranslationKey {

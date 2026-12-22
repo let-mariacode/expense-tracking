@@ -6,7 +6,12 @@ import { walletNotFound } from "../wallets/wallets.service.js";
 
 import { createImportsRepository, type ImportsRepository } from "./imports.repository.js";
 import { genericMappingSchema } from "./parsers/generic.mapping.js";
-import { MAX_UPLOAD_BYTES } from "./readers/limits.js";
+import {
+  MAX_IMPORTS_PER_DAY,
+  MAX_STORED_FILE_BYTES,
+  MAX_UNFINISHED_IMPORTS,
+  MAX_UPLOAD_BYTES,
+} from "./readers/limits.js";
 import { detectFile } from "./readers/sniff.js";
 
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
@@ -46,6 +51,10 @@ const unsupported = (code: string, message: string) => new AppError(415, code, m
 const invalidUpload = (code: string, message: string) => new AppError(400, code, message);
 
 export const importNotFound = () => notFound("import_not_found", "Import not found");
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const quotaExceeded = (message: string) => new AppError(429, "import_quota", message);
 
 function extensionOf(filename: string): string {
   const dot = filename.lastIndexOf(".");
@@ -139,15 +148,36 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
         );
       }
 
-      const row = await repo.insert({
-        userId,
-        walletId: wallet.id,
-        format: upload.format,
-        fileKind: extension,
-        originalFilename: cleanFilename(upload.filename),
-        fileSize: upload.content.length,
-        mapping,
-        fileContent: upload.content,
+      const row = await db.transaction(async (tx) => {
+        const imports = createImportsRepository(tx);
+
+        // Uploads sent at once must not all pass the quota before any of them is counted.
+        await imports.lockUser(userId);
+
+        const since = new Date(Date.now() - DAY_MS);
+        const usage = await imports.usage(userId, since);
+
+        if (usage.recent >= MAX_IMPORTS_PER_DAY) {
+          throw quotaExceeded(`No more than ${MAX_IMPORTS_PER_DAY} files can be imported a day`);
+        }
+
+        if (
+          usage.unfinished >= MAX_UNFINISHED_IMPORTS ||
+          usage.storedBytes + upload.content.length > MAX_STORED_FILE_BYTES
+        ) {
+          throw quotaExceeded("Wait until the files already uploaded have been imported");
+        }
+
+        return imports.insert({
+          userId,
+          walletId: wallet.id,
+          format: upload.format,
+          fileKind: extension,
+          originalFilename: cleanFilename(upload.filename),
+          fileSize: upload.content.length,
+          mapping,
+          fileContent: upload.content,
+        });
       });
 
       try {

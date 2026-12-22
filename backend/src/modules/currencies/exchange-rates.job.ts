@@ -15,6 +15,8 @@ export const SYNC_NBU_RATES_JOB = "currencies.sync-nbu-rates";
 
 export const MAX_DATES_PER_RUN = 50;
 
+export const MAX_REQUESTED_DATES = 5000;
+
 export const syncNbuRatesSchedule: RecurringJob = {
   schedulerId: "currencies.sync-nbu-rates.hourly",
   queue: QUEUES.rates,
@@ -34,12 +36,13 @@ export function syncNbuRatesJob(deps: {
 
   return defineJob({
     name: SYNC_NBU_RATES_JOB,
-    schema: z.object({}).strict(),
+    // `dates`: days a request left for the background; without them, the scheduled sweep.
+    schema: z.object({ dates: z.array(z.iso.date()).max(MAX_REQUESTED_DATES).optional() }).strict(),
 
-    async handle(_data, { logger }) {
+    async handle(data, { logger }) {
       const today = kyivDate(now());
 
-      const dates = [today, ...(await repo.datesMissingRates(MAX_DATES_PER_RUN))];
+      const dates = data.dates ?? [today, ...(await repo.datesMissingRates(MAX_DATES_PER_RUN))];
 
       let failed = 0;
       let todayFetched = false;
@@ -58,7 +61,7 @@ export function syncNbuRatesJob(deps: {
 
       const linked = await repo.linkTransactions();
 
-      if (todayFetched) {
+      if (todayFetched && !data.dates) {
         await notifySafely(logger, () =>
           createNotificationsRepository(deps.db).addRatesUpdated(today),
         );

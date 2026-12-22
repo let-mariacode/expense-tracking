@@ -66,6 +66,7 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
           409: errorResponseSchema,
           413: errorResponseSchema,
           415: errorResponseSchema,
+          429: errorResponseSchema,
           503: errorResponseSchema,
         },
       },

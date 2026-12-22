@@ -83,12 +83,12 @@ describe("historical rates", () => {
   it("marks a day the NBU publishes nothing for as not_published, and does not store that", async () => {
     const { service, nbu } = setup();
 
-    expect((await service.getHistorical("2030-01-01", ["USD"])).get("USD")).toEqual({
+    expect((await service.getHistorical("2026-11-29", ["USD"])).get("USD")).toEqual({
       ok: false,
       reason: "not_published",
     });
 
-    await service.getHistorical("2030-01-01", ["USD"]);
+    await service.getHistorical("2026-11-29", ["USD"]);
 
     expect(nbu.fetchRates).toHaveBeenCalledTimes(2);
   });

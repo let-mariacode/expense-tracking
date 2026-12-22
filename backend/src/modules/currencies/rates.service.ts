@@ -30,7 +30,14 @@ export interface RatesServiceDeps {
   cache: RateCache;
   logger: RateLogger;
   now?: () => Date;
+  /**
+   * Hands days to a background job. With it, one conversion asks the NBU for at most
+   * MAX_INLINE_DATES days and leaves the rest to the job.
+   */
+  requestBackfill?: ((dates: string[]) => Promise<void>) | undefined;
 }
+
+export const MAX_INLINE_DATES = 31;
 
 export type HistoricalConversion =
   | {
@@ -149,6 +156,9 @@ export function createRatesService(deps: RatesServiceDeps) {
   }
 
   async function ensureDay(date: string): Promise<boolean> {
+    // There is no official rate for a day that has not come.
+    if (date > kyivDate(now())) return false;
+
     if ((await repo.findByDate(date)).length > 0) return true;
 
     return once(`nbu:${date}`, async () => {
@@ -350,6 +360,25 @@ export function createRatesService(deps: RatesServiceDeps) {
         else storedByDate.set(row.rateDate, [row]);
       }
 
+      const deferred = new Set<string>();
+
+      if (deps.requestBackfill) {
+        const today = kyivDate(now());
+
+        const unfetched = [...byDate.keys()]
+          .filter((date) => date <= today && !storedByDate.has(date))
+          .toSorted()
+          .toReversed();
+
+        for (const date of unfetched.slice(MAX_INLINE_DATES)) deferred.add(date);
+
+        if (deferred.size > 0) {
+          await deps.requestBackfill([...deferred]).catch((err: unknown) => {
+            logger.warn({ err: { message: (err as Error).message } }, "Rate backfill not queued");
+          });
+        }
+      }
+
       await mapLimited([...byDate.entries()], DATE_LOOKUP_CONCURRENCY, async ([date, group]) => {
         const wanted = needingRates([target, ...group.map((item) => item.currency)]);
         const rows = (storedByDate.get(date) ?? []).filter((row) => wanted.includes(row.currency));
@@ -357,7 +386,9 @@ export function createRatesService(deps: RatesServiceDeps) {
         const rates =
           rows.length > 0
             ? storedResults(date, wanted, rows, false)
-            : await getHistorical(date, wanted);
+            : deferred.has(date)
+              ? storedResults(date, wanted, [], true)
+              : await getHistorical(date, wanted);
 
         const rateOf = (code: string) => {
           const result = rates.get(code);

@@ -5,6 +5,7 @@ import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { MONOBANK_SYNC_JOB } from "../modules/bank-integrations/monobank/jobs.js";
 import { CATEGORIZE_JOB } from "../modules/categorization/job.js";
+import { SYNC_NBU_RATES_JOB } from "../modules/currencies/exchange-rates.job.js";
 import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
 
 import { buildApp } from "./app.js";
@@ -29,6 +30,10 @@ if (!redis) logger.warn("REDIS_URL is not set: auth rate limits are kept in proc
 
 const importQueue = config.redisUrl
   ? createQueue(QUEUES.imports, { connection: bullmqConnection(config.redisUrl) })
+  : undefined;
+
+const ratesQueue = config.redisUrl
+  ? createQueue(QUEUES.rates, { connection: bullmqConnection(config.redisUrl) })
   : undefined;
 
 const monobank = createMonobankSetup(config.monobank);
@@ -60,6 +65,11 @@ const app = await buildApp(
           await categorizationQueue.add(CATEGORIZE_JOB, {});
         }
       : undefined,
+    enqueueRateBackfill: ratesQueue
+      ? async (dates) => {
+          await ratesQueue.add(SYNC_NBU_RATES_JOB, { dates });
+        }
+      : undefined,
     enqueueImport: importQueue
       ? async (importId) => {
           await importQueue.add(PROCESS_IMPORT_JOB, { importId }, { jobId: importId });
@@ -71,6 +81,7 @@ const app = await buildApp(
 
 app.addHook("onClose", async () => {
   await importQueue?.close();
+  await ratesQueue?.close();
   await monobankQueue?.close();
   await categorizationQueue?.close();
   await database.close();

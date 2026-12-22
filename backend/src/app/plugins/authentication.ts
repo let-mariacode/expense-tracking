@@ -1,10 +1,10 @@
 import fastifyJwt from "@fastify/jwt";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 
 import type { Database } from "../../infrastructure/database/client.js";
 import { createUsersRepository } from "../../modules/users/users.repository.js";
-import { unauthorized } from "../../shared/errors/app-error.js";
+import { AppError, unauthorized } from "../../shared/errors/app-error.js";
 import type { AuthConfig } from "../config/env.js";
 
 declare module "@fastify/jwt" {
@@ -16,7 +16,7 @@ declare module "@fastify/jwt" {
 
 declare module "fastify" {
   interface FastifyInstance {
-    authenticate(request: FastifyRequest): Promise<void>;
+    authenticate(request: FastifyRequest, reply?: FastifyReply): Promise<void>;
     signAccessToken(userId: string, sessionVersion: number): string;
   }
 
@@ -43,7 +43,17 @@ export const authenticationPlugin = fp(
 
     const invalid = () => unauthorized("Invalid or expired access token");
 
-    app.decorate("authenticate", async (request: FastifyRequest) => {
+    const limit = opts.config.userRateLimit;
+
+    const perUser = limit
+      ? app.createRateLimit({
+          max: limit.max,
+          timeWindow: limit.windowSeconds * 1000,
+          keyGenerator: (request: FastifyRequest) => `user:${request.userId}`,
+        })
+      : undefined;
+
+    app.decorate("authenticate", async (request: FastifyRequest, reply?: FastifyReply) => {
       let payload: { sub?: unknown; ver?: unknown };
 
       try {
@@ -60,6 +70,14 @@ export const authenticationPlugin = fp(
       if (!user || user.deletedAt || user.sessionVersion !== payload.ver) throw invalid();
 
       request.userId = payload.sub;
+
+      const state = await perUser?.(request);
+
+      if (state && !state.isAllowed && state.isExceeded) {
+        reply?.header("retry-after", state.ttlInSeconds);
+
+        throw new AppError(429, "rate_limited", "Too many requests, try again later");
+      }
     });
   },
   { name: "authentication" },
