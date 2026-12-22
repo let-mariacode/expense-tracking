@@ -75,9 +75,15 @@ export function createImportsRepository(db: Database) {
          AND o.batch_id IS DISTINCT FROM n.batch_id
          AND o.settlement_amount = n.settlement_amount
          AND o.settlement_currency = n.settlement_currency
-         AND o.normalized_description <> n.normalized_description
+         -- Between statements the same text is matched by deduplication; an entry made by hand is not.
+         AND (o.source = 'manual' OR o.normalized_description <> n.normalized_description)
          AND (
            abs(extract(epoch FROM (o.occurred_at - n.occurred_at))) <= 60
+           -- The time of a hand entry is approximate, so its day is enough.
+           OR (
+             o.source = 'manual'
+             AND (n.occurred_at AT TIME ZONE u.timezone)::date = (o.occurred_at AT TIME ZONE u.timezone)::date
+           )
            OR (
              (n.occurred_at AT TIME ZONE u.timezone)::date = (o.occurred_at AT TIME ZONE u.timezone)::date
              AND (

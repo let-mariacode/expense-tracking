@@ -300,6 +300,29 @@ describe("POST /transactions/import", () => {
     expect((await db.select().from(transactions)).length).toBe(4);
   });
 
+  it("warns about a row that was also entered by hand, even with the same description", async () => {
+    const walletId = await wallet(alice);
+
+    for (const description of ["Lunch", "Lunch"]) {
+      await alice.post("/transactions/quick", {
+        wallet_id: walletId,
+        amount: "-45.00",
+        description,
+        occurred_at: "2026-11-03T18:30:00Z",
+      });
+    }
+
+    const imported = (await importFile(
+      alice,
+      walletId,
+      xlsxFile(privatXlsx([PURCHASE(0, "Lunch", -45)])),
+    )) as Import & { possible_duplicates_count: number };
+
+    expect(imported).toMatchObject({ imported_count: 1, duplicates_skipped: 0 });
+    expect(imported.possible_duplicates_count).toBe(2);
+    expect(await db.select().from(transactions)).toHaveLength(3);
+  });
+
   it("warns about rows that match another source in amount and time but not in description, and skips nothing", async () => {
     const walletId = await wallet(alice);
 

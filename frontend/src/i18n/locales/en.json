@@ -309,7 +309,7 @@
     "possibleTitle_other": "{{count}} possible duplicates",
     "possibleTitle_few": "{{count}} possible duplicates",
     "possibleTitle_many": "{{count}} possible duplicates",
-    "possibleNote": "These rows were imported, but the wallet already has a transaction with the same amount and time and a different description, for example from a PDF and an XLSX of the same statement. Nothing was removed: check them and delete the extra ones by hand.",
+    "possibleNote": "These rows were imported, but the wallet already has a transaction that looks the same: the same amount and time with a different description (for example from a PDF and an XLSX of one statement), or an entry you made by hand with the same amount on the same day. Nothing was removed: check them and delete the extra ones by hand.",
     "possibleMore_one": "and {{count}} more",
     "possibleMore_other": "and {{count}} more",
     "possibleMore_few": "and {{count}} more",
