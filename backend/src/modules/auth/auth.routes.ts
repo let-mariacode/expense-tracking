@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -16,6 +19,8 @@ import {
 import type { AuthService } from "./auth.service.js";
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "./refresh-cookie.js";
 
+const LOGIN_EMAIL_WINDOW_MS = 15 * 60 * 1000;
+
 const REFRESH_COOKIE_NOTE =
   "Sets the refresh token as an HttpOnly, SameSite=Strict cookie scoped to /api/v1/auth.";
 
@@ -28,6 +33,20 @@ export const authRoutes: FastifyPluginAsyncZod<{
     : false;
 
   const routeConfig = rateLimit ? { rateLimit } : {};
+
+  // A second limit on login, by account: it holds when the attacker changes addresses.
+  // Only failures count, because a successful login gives its attempt back.
+  const loginByEmail =
+    config.rateLimit &&
+    app.createRateLimit({
+      max: config.rateLimit.max,
+      timeWindow: LOGIN_EMAIL_WINDOW_MS,
+      keyGenerator: (request: FastifyRequest) => {
+        const { email } = request.body as { email: string };
+
+        return `login-email:${createHash("sha256").update(email).digest("hex")}`;
+      },
+    });
 
   app.post(
     "/auth/register",
@@ -65,11 +84,28 @@ export const authRoutes: FastifyPluginAsyncZod<{
         summary: "Log in with email and password",
         description: REFRESH_COOKIE_NOTE,
         body: loginBodySchema,
-        response: { 200: authResponseSchema, 400: errorResponseSchema, 401: errorResponseSchema },
+        response: {
+          200: authResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          429: errorResponseSchema,
+        },
       },
     },
     async (request, reply) => {
+      if (loginByEmail) {
+        const limit = await loginByEmail(request);
+
+        if (!limit.isAllowed && limit.isExceeded) {
+          reply.header("retry-after", limit.ttlInSeconds);
+
+          throw new AppError(429, "rate_limited", "Too many attempts, try again later");
+        }
+      }
+
       const { user, tokens } = await authService.login(request.body);
+
+      if (loginByEmail) await loginByEmail(request, { refund: true });
 
       setRefreshCookie(reply, config, tokens);
 

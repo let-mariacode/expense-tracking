@@ -9,6 +9,7 @@ import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
 
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
+import { trustOneProxy } from "./config/trust-proxy.js";
 import { createLogger } from "./logger.js";
 
 try {
@@ -65,7 +66,7 @@ const app = await buildApp(
         }
       : undefined,
   },
-  { loggerInstance: logger, trustProxy: config.trustProxy },
+  { loggerInstance: logger, trustProxy: config.trustProxy ? trustOneProxy : false },
 );
 
 app.addHook("onClose", async () => {

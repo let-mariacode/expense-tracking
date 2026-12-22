@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyServerOptions } from "fastify";
 
 import { buildApp, type AppDependencies } from "../app/app.js";
 import type { AuthConfig } from "../app/config/env.js";
@@ -40,16 +40,20 @@ export async function createTestApp(
     rateProviders?: AppDependencies["rateProviders"];
     now?: () => Date;
     enqueueImport?: AppDependencies["enqueueImport"];
+    trustProxy?: FastifyServerOptions["trustProxy"];
   } = {},
 ): Promise<FastifyInstance> {
-  const app = await buildApp({
-    db,
-    auth: { ...testAuthConfig, ...auth },
-    redis: extra.redis,
-    rateProviders: extra.rateProviders,
-    now: extra.now,
-    enqueueImport: extra.enqueueImport,
-  });
+  const app = await buildApp(
+    {
+      db,
+      auth: { ...testAuthConfig, ...auth },
+      redis: extra.redis,
+      rateProviders: extra.rateProviders,
+      now: extra.now,
+      enqueueImport: extra.enqueueImport,
+    },
+    extra.trustProxy === undefined ? {} : { trustProxy: extra.trustProxy },
+  );
 
   await app.ready();
 
