@@ -12,7 +12,7 @@ import { Decimal } from "../../shared/money/decimal.js";
 
 import { merchantFlag, type MerchantFlag } from "./flags.js";
 import { categoryOfMcc } from "./mcc.js";
-import { merchantKey, ruleKey } from "./merchant.js";
+import { caseFromDescription, looksPersonal, merchantKey, ruleKey } from "./merchant.js";
 
 export type CategoryKind = "income" | "expense";
 
@@ -81,7 +81,11 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
 
       const answer = cacheOf.get(lookupKey(row.userId, key, kind));
 
-      const merchantName = row.merchantName ?? answer?.merchantName ?? null;
+      const suggested = answer?.merchantName
+        ? caseFromDescription(answer.merchantName, row.description)
+        : null;
+
+      const merchantName = row.merchantName ?? suggested;
 
       const slug = kind === "expense" ? categoryOfMcc(row.mcc) : undefined;
       const mccCategory = slug ? idOfSlug.get(slug) : undefined;
@@ -100,6 +104,8 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
         merchantName,
         source: row.source,
         settlementAmount: row.settlementAmount,
+        // Asked about, and neither the model nor a rule or the MCC could tell.
+        unrecognised: Boolean(answer) && !categoryId && !looksPersonal(key, row.mcc),
       });
 
       return [row.id, { key, categoryId, source, merchantName, flag }];

@@ -252,3 +252,29 @@ describe("automatic categorization", () => {
     expect((await stranger.put(`/transactions/${row.id}/merchant-rule`, {})).statusCode).toBe(404);
   });
 });
+
+describe("a payee the model cannot place", () => {
+  it('is not offered "Other", stays without a category and asks to be checked', async () => {
+    const requests: ClassificationRequest[] = [];
+
+    const unsure: CategoryClassifier = {
+      provider: "test",
+      async classify(request) {
+        requests.push(request);
+
+        return { categorySlug: null, merchantName: "qwrtz plkm" };
+      },
+    };
+
+    const row = await add("QWRTZ PLKM");
+
+    await runCategorization(db, unsure, silent);
+
+    expect(requests[0]?.categorySlugs).not.toContain("other_expense");
+    expect(await find(row.id)).toMatchObject({
+      category_id: null,
+      merchant_name: "QWRTZ PLKM",
+      merchant_flag: "unclear",
+    });
+  });
+});

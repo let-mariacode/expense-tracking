@@ -56,6 +56,7 @@ export interface FlagInput {
   merchantName: string | null;
   source: TransactionRow["source"];
   settlementAmount: string;
+  unrecognised?: boolean | undefined;
 }
 
 export function merchantFlag(input: FlagInput): MerchantFlag {
@@ -67,9 +68,11 @@ export function merchantFlag(input: FlagInput): MerchantFlag {
 
   if (AGGREGATOR_NAME.test(text)) return "unclear";
 
-  if (input.mcc) return "none";
+  if (input.unrecognised) return "unclear";
 
   if (input.source === "manual") return "none";
+
+  if (input.mcc) return "none";
 
   if (KNOWN_NAME.test(text)) return "none";
 

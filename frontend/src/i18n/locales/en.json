@@ -723,7 +723,7 @@
       "splitsTitle": "Parts of the purchase",
       "flag": {
         "online_store": "Looks like an online purchase: the category may be less certain than for a shop in person.",
-        "unclear": "The merchant is unclear (a payment service or no merchant details). Check what this was and set the category."
+        "unclear": "The merchant is unclear (a payment service, no merchant details, or a payee that could not be categorized). Check what this was and set the category."
       }
     },
     "dialog": {

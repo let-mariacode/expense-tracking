@@ -162,6 +162,13 @@
       "when": 1797951442758,
       "tag": "0022_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797978729646,
+      "tag": "0023_reset_other_suggestions",
+      "breakpoints": true
     }
   ]
 }

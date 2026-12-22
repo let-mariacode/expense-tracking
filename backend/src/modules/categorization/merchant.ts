@@ -38,6 +38,15 @@ export function merchantKey(description: string): string {
   return words.join(" ").slice(0, MAX_KEY_LENGTH).trim();
 }
 
+/** The model sees the lowercase key, so each word of its name takes the case the bank wrote it in. */
+export function caseFromDescription(name: string, description: string): string {
+  const words = new Map(
+    (description.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [word.toLowerCase(), word]),
+  );
+
+  return name.replace(/[\p{L}\p{N}]+/gu, (word) => words.get(word.toLowerCase()) ?? word);
+}
+
 export function ruleKey(key: string): string {
   const [first = ""] = key.split(" ");
 
