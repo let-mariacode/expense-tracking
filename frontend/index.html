@@ -3,15 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      // Apply the saved theme before first paint to avoid a flash of the wrong one.
-      try {
-        var t = localStorage.getItem("expense-tracking.theme");
-        document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
-      } catch (e) {
-        document.documentElement.dataset.theme = "dark";
-      }
-    </script>
+    <script src="/theme.js"></script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Tally</title>

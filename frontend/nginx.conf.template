@@ -1,3 +1,9 @@
+# HSTS only when the request reached us over HTTPS (a TLS proxy in front sets the header).
+map $http_x_forwarded_proto $hsts_header {
+    default "";
+    https "max-age=31536000";
+}
+
 server {
     listen 8080;
     server_name _;
@@ -8,9 +14,8 @@ server {
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
-    add_header X-Content-Type-Options nosniff always;
-    add_header Referrer-Policy strict-origin-when-cross-origin always;
-    add_header X-Frame-Options DENY always;
+    # A location with any add_header of its own inherits none from here, so each includes the file.
+    include /etc/nginx/snippets/security-headers.conf;
 
     location = /nginx-health {
         access_log off;
@@ -18,6 +23,7 @@ server {
     }
 
     location /api/ {
+        include /etc/nginx/snippets/security-headers.conf;
         proxy_pass ${BACKEND_URL};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -32,6 +38,7 @@ server {
         access_log off;
         # nginx puts the request line into every error it logs.
         error_log /dev/null crit;
+        include /etc/nginx/snippets/security-headers.conf;
         proxy_pass ${BACKEND_URL};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -41,17 +48,20 @@ server {
     }
 
     location = /health {
+        include /etc/nginx/snippets/security-headers.conf;
         proxy_pass ${BACKEND_URL};
     }
 
     # Hashed build files never change.
     location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
 
     # Single-page app: any other path is a client route.
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-cache";
         try_files $uri /index.html;
     }
