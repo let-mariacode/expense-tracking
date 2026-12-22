@@ -22,7 +22,7 @@ export interface AuthResult {
   tokens: IssuedTokens;
 }
 
-export type AccessTokenSigner = (userId: string) => string;
+export type AccessTokenSigner = (userId: string, sessionVersion: number) => string;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -46,7 +46,7 @@ export function createAuthService(deps: {
 
   async function issueTokens(
     tx: Database,
-    userId: string,
+    { id: userId, sessionVersion }: Pick<UserRow, "id" | "sessionVersion">,
     familyId: string = randomUUID(),
   ): Promise<IssuedTokens> {
     const refreshToken = generateRefreshToken();
@@ -63,7 +63,7 @@ export function createAuthService(deps: {
     });
 
     return {
-      accessToken: signAccessToken(userId),
+      accessToken: signAccessToken(userId, sessionVersion),
       accessTokenExpiresIn: config.accessTokenTtlSeconds,
       refreshToken,
       refreshTokenExpiresAt,
@@ -86,7 +86,7 @@ export function createAuthService(deps: {
             baseCurrency: input.baseCurrency,
           });
 
-          return { user, tokens: await issueTokens(tx, user.id) };
+          return { user, tokens: await issueTokens(tx, user) };
         });
       } catch (err) {
         if (isUniqueViolation(err, "users_email_unique")) {
@@ -109,10 +109,10 @@ export function createAuthService(deps: {
       if (user.deletedAt) {
         const restored = await createUsersRepository(db).update(user.id, { deletedAt: null });
 
-        return { user: restored ?? user, tokens: await issueTokens(db, user.id) };
+        return { user: restored ?? user, tokens: await issueTokens(db, user) };
       }
 
-      return { user, tokens: await issueTokens(db, user.id) };
+      return { user, tokens: await issueTokens(db, user) };
     },
 
     async refresh(refreshToken: string): Promise<IssuedTokens> {
@@ -133,9 +133,13 @@ export function createAuthService(deps: {
 
         if (row.expiresAt.getTime() <= now().getTime()) return { ok: false as const };
 
+        const user = await createUsersRepository(tx).findById(row.userId);
+
+        if (!user || user.deletedAt) return { ok: false as const };
+
         await repo.revoke(row.id);
 
-        return { ok: true as const, tokens: await issueTokens(tx, row.userId, row.familyId) };
+        return { ok: true as const, tokens: await issueTokens(tx, user, row.familyId) };
       });
 
       if (!outcome.ok) throw invalidRefreshToken();
@@ -158,15 +162,22 @@ export function createAuthService(deps: {
       const passwordHash = await hashPassword(input.newPassword);
 
       return db.transaction(async (tx) => {
-        await createUsersRepository(tx).update(userId, { passwordHash });
+        const users = createUsersRepository(tx);
+
+        await users.update(userId, { passwordHash });
         await createRefreshTokensRepository(tx).revokeAllForUser(userId);
 
-        return issueTokens(tx, userId);
+        const sessionVersion = await users.bumpSessionVersion(userId);
+
+        return issueTokens(tx, { id: userId, sessionVersion });
       });
     },
 
     async logoutEverywhere(userId: string): Promise<void> {
-      await createRefreshTokensRepository(db).revokeAllForUser(userId);
+      await db.transaction(async (tx) => {
+        await createRefreshTokensRepository(tx).revokeAllForUser(userId);
+        await createUsersRepository(tx).bumpSessionVersion(userId);
+      });
     },
 
     async logout(refreshToken: string): Promise<void> {

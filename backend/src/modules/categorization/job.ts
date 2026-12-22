@@ -52,6 +52,7 @@ function unanswered(db: Database) {
     .where(
       and(
         eq(users.aiSuggestions, true),
+        isNull(users.deletedAt),
         isNotNull(transactions.merchantKey),
         ne(transactions.merchantKey, ""),
         isNull(transactions.categoryId),

@@ -1,10 +1,11 @@
-import { and, eq, isNotNull, lt, lte } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Database } from "../../../infrastructure/database/client.js";
 import {
   monobankIntegrations,
   monobankRawItems,
+  users,
 } from "../../../infrastructure/database/schema/index.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../../infrastructure/jobs/runtime.js";
@@ -51,8 +52,10 @@ export function monobankSyncJob(deps: {
       const due = await deps.db
         .select({ id: monobankIntegrations.id, userId: monobankIntegrations.userId })
         .from(monobankIntegrations)
+        .innerJoin(users, eq(users.id, monobankIntegrations.userId))
         .where(
           and(
+            isNull(users.deletedAt),
             eq(monobankIntegrations.status, "active"),
             lte(monobankIntegrations.nextStatementAt, deps.now?.() ?? new Date()),
           ),

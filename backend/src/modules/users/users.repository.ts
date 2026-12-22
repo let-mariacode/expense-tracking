@@ -2,6 +2,7 @@ import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 
 import type { Database } from "../../infrastructure/database/client.js";
 import {
+  monobankIntegrations,
   users,
   type NewUserRow,
   type UserRow,
@@ -42,6 +43,23 @@ export function createUsersRepository(db: Database) {
         .returning({ id: users.id });
 
       return rows.length;
+    },
+
+    // Every access token signed for an older version stops working.
+    async bumpSessionVersion(id: string): Promise<number> {
+      const [row] = await db
+        .update(users)
+        .set({ sessionVersion: sql`${users.sessionVersion} + 1`, updatedAt: sql`now()` })
+        .where(eq(users.id, id))
+        .returning({ sessionVersion: users.sessionVersion });
+
+      if (!row) throw new Error("Update returned no row");
+
+      return row.sessionVersion;
+    },
+
+    async deleteBankConnections(userId: string): Promise<void> {
+      await db.delete(monobankIntegrations).where(eq(monobankIntegrations.userId, userId));
     },
 
     async timeZoneExists(name: string): Promise<boolean> {

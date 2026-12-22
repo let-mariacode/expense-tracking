@@ -10,7 +10,11 @@ import { createUsersRepository } from "./users.repository.js";
 const invalidPassword = () =>
   new AppError(403, "invalid_password", "The current password is not correct");
 
-export function createUsersService(deps: { db: Database; now?: () => Date }) {
+export function createUsersService(deps: {
+  db: Database;
+  now?: () => Date;
+  beforeDelete?: (userId: string) => Promise<void>;
+}) {
   const repo = createUsersRepository(deps.db);
 
   const now = deps.now ?? (() => new Date());
@@ -98,8 +102,14 @@ export function createUsersService(deps: { db: Database; now?: () => Date }) {
     async deleteAccount(userId: string, input: { currentPassword: string }): Promise<void> {
       await requirePassword(userId, input.currentPassword);
 
+      await deps.beforeDelete?.(userId);
+
       await deps.db.transaction(async (tx) => {
-        await createUsersRepository(tx).update(userId, { deletedAt: now() });
+        const users = createUsersRepository(tx);
+
+        await users.update(userId, { deletedAt: now() });
+        await users.bumpSessionVersion(userId);
+        await users.deleteBankConnections(userId);
         await createRefreshTokensRepository(tx).revokeAllForUser(userId);
       });
     },

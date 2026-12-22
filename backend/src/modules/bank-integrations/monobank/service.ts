@@ -373,12 +373,18 @@ export function createMonobankService(deps: MonobankServiceDeps) {
 
     async findByWebhookSecret(secret: string): Promise<MonobankIntegrationRow | undefined> {
       const [row] = await db
-        .select()
+        .select({ integration: monobankIntegrations })
         .from(monobankIntegrations)
-        .where(eq(monobankIntegrations.webhookSecretHash, hashSecret(secret)))
+        .innerJoin(users, eq(users.id, monobankIntegrations.userId))
+        .where(
+          and(
+            eq(monobankIntegrations.webhookSecretHash, hashSecret(secret)),
+            isNull(users.deletedAt),
+          ),
+        )
         .limit(1);
 
-      return row;
+      return row?.integration;
     },
 
     async receive(userId: string, providerAccountId: string, item: StatementItem): Promise<void> {

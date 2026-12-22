@@ -54,6 +54,7 @@ import { usersRoutes } from "../modules/users/users.routes.js";
 import { createUsersService } from "../modules/users/users.service.js";
 import { walletsRoutes } from "../modules/wallets/wallets.routes.js";
 import { createWalletsService } from "../modules/wallets/wallets.service.js";
+import { AppError } from "../shared/errors/app-error.js";
 
 import type { AuthConfig } from "./config/env.js";
 import { registerDocs, type DocsConfig } from "./docs.js";
@@ -111,7 +112,7 @@ export async function buildApp(
       : {}),
   });
 
-  await app.register(authenticationPlugin, { config: deps.auth });
+  await app.register(authenticationPlugin, { config: deps.auth, db: deps.db });
 
   app.get("/health", { schema: { hide: true } }, async () => ({ status: "ok" }));
 
@@ -139,10 +140,19 @@ export async function buildApp(
   const authService = createAuthService({
     db: deps.db,
     config: deps.auth,
-    signAccessToken: (userId) => app.signAccessToken(userId),
+    signAccessToken: (userId, sessionVersion) => app.signAccessToken(userId, sessionVersion),
   });
 
-  const usersService = createUsersService({ db: deps.db, ...(deps.now ? { now: deps.now } : {}) });
+  const usersService = createUsersService({
+    db: deps.db,
+    ...(deps.now ? { now: deps.now } : {}),
+    // Takes the webhook off the bank before the account goes. The token is deleted either way.
+    beforeDelete: async (userId) => {
+      await monobankService?.disconnect(userId).catch((err: unknown) => {
+        if (!(err instanceof AppError)) throw err;
+      });
+    },
+  });
   const walletsService = createWalletsService({ db: deps.db });
   const categoriesService = createCategoriesService({ db: deps.db });
   const transactionsService = createTransactionsService({ db: deps.db });

@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, char, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  char,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const users = pgTable(
   "users",
@@ -11,6 +21,7 @@ export const users = pgTable(
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("UAH"),
     timezone: text("timezone").notNull().default("Europe/Kyiv"),
     aiSuggestions: boolean("ai_suggestions").notNull().default(true),
+    sessionVersion: integer("session_version").notNull().default(0),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

@@ -31,7 +31,7 @@ function snakeCaseKeys<T extends object>(row: T): Record<string, unknown> {
 const rows = (list: object[]) => list.map(snakeCaseKeys);
 
 export async function buildAccountExport(db: Database, userId: string, exportedAt: Date) {
-  const { passwordHash: _hash, ...userColumns } = getTableColumns(users);
+  const { passwordHash: _hash, sessionVersion: _session, ...userColumns } = getTableColumns(users);
   const { fileContent: _file, ...importColumns } = getTableColumns(imports);
 
   const [user] = await db.select(userColumns).from(users).where(eq(users.id, userId));

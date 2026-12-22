@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Database } from "../infrastructure/database/client.js";
+import { users } from "../infrastructure/database/schema/index.js";
 import { registerClient } from "../test/api-client.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../test/test-app.js";
 
@@ -92,6 +94,73 @@ describe("login rate limits", () => {
 
       expect(response.statusCode).toBe(200);
     }
+
+    await app.close();
+  });
+});
+
+describe("access tokens of an account", () => {
+  it("stop working once the account is deleted", async () => {
+    const app = await createTestApp(db);
+    const user = await registerClient(app, "gone@example.test");
+
+    expect((await user.get("/wallets")).statusCode).toBe(200);
+
+    const deleted = await user.delete("/users/me", { current_password: PASSWORD });
+
+    expect(deleted.statusCode).toBe(204);
+    expect((await user.get("/wallets")).statusCode).toBe(401);
+    expect((await user.get("/users/me")).statusCode).toBe(401);
+
+    // Logging in again restores the account, but not the tokens issued before the deletion.
+    expect((await login(app, "gone@example.test", PASSWORD, "203.0.113.1")).statusCode).toBe(200);
+    expect((await user.get("/wallets")).statusCode).toBe(401);
+
+    await app.close();
+  });
+
+  it("are refused when the account is marked deleted by any other path", async () => {
+    const app = await createTestApp(db);
+    const user = await registerClient(app, "marked@example.test");
+
+    await db.update(users).set({ deletedAt: new Date() }).where(eq(users.id, user.userId));
+
+    expect((await user.get("/wallets")).statusCode).toBe(401);
+
+    await app.close();
+  });
+
+  it("stop working after signing out everywhere and after a password change", async () => {
+    const app = await createTestApp(db);
+    const first = await registerClient(app, "sessions@example.test");
+
+    expect((await first.post("/auth/logout-all", {})).statusCode).toBe(204);
+    expect((await first.get("/wallets")).statusCode).toBe(401);
+
+    const second = (await login(app, "sessions@example.test", PASSWORD, "203.0.113.1")).json<{
+      tokens: { access_token: string };
+    }>();
+
+    const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
+    const changed = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/change-password",
+      headers: bearer(second.tokens.access_token),
+      payload: { current_password: PASSWORD, new_password: "another long passphrase" },
+    });
+
+    expect(changed.statusCode).toBe(200);
+
+    const read = (token: string) =>
+      app.inject({ method: "GET", url: "/api/v1/wallets", headers: bearer(token) });
+
+    expect((await read(second.tokens.access_token)).statusCode).toBe(401);
+
+    expect(
+      (await read(changed.json<{ tokens: { access_token: string } }>().tokens.access_token))
+        .statusCode,
+    ).toBe(200);
 
     await app.close();
   });

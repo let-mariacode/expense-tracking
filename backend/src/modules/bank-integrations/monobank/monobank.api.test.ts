@@ -11,6 +11,7 @@ import {
   monobankIntegrations,
   monobankRawItems,
   transactions,
+  users,
 } from "../../../infrastructure/database/schema/index.js";
 import { registerClient, type TestClient } from "../../../test/api-client.js";
 import { createTestDatabase, testAuthConfig, truncateAll } from "../../../test/test-app.js";
@@ -24,6 +25,7 @@ import {
   type StatementRequest,
 } from "./client.js";
 import type { MonobankSetup } from "./config.js";
+import { monobankSyncJob } from "./jobs.js";
 import { runSyncStep } from "./sync.js";
 import { createTokenCipher, parseTokenKeys } from "./token-cipher.js";
 import { checkWebhook, WEBHOOK_CHECK_INTERVAL_MS } from "./webhook.js";
@@ -473,6 +475,41 @@ describe("webhook", () => {
     expect(
       (await push(movement("w1", "2026-12-08T11:00:00Z", -5_000), "acc-uah", path)).statusCode,
     ).toBe(404);
+  });
+});
+
+describe("deleted accounts", () => {
+  beforeEach(async () => {
+    await connect();
+    clock = new Date("2026-12-08T12:00:00Z");
+  });
+
+  it("are disconnected from Monobank at once", async () => {
+    const path = webhookPath();
+
+    const deleted = await alice.delete("/users/me", { current_password: "correct horse battery" });
+
+    expect(deleted.statusCode).toBe(204);
+    expect(await db.select().from(monobankIntegrations)).toHaveLength(0);
+    expect(bank.webhooks.at(-1)).toBe("");
+    expect((await app.inject({ method: "GET", url: path })).statusCode).toBe(404);
+  });
+
+  it("get nothing from a webhook or a sync while the connection is still stored", async () => {
+    await db.update(users).set({ deletedAt: clock }).where(eq(users.id, alice.userId));
+
+    const item = movement("w1", "2026-12-08T11:00:00Z", -5_000);
+
+    expect((await push(item)).statusCode).toBe(404);
+
+    const requests = bank.requests.length;
+
+    const job = monobankSyncJob({ db, client, cipher, now: () => clock });
+
+    await job.run({}, { logger: silent as never } as never);
+
+    expect(bank.requests).toHaveLength(requests);
+    expect(await stored()).toHaveLength(0);
   });
 });
 

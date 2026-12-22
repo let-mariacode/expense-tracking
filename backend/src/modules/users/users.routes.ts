@@ -132,7 +132,10 @@ export const usersRoutes: FastifyPluginAsyncZod<{
       schema: {
         tags: ["users"],
         summary: "Delete the account and all of its data",
-        description: "Needs the current password. Permanent: nothing can be restored afterwards.",
+        description:
+          "Needs the current password. Ends every session and disconnects Monobank at once. " +
+          "The data is kept for 30 days: logging in during that time restores the account, " +
+          "after it everything is erased for good.",
         security: [{ bearerAuth: [] }],
         body: deleteAccountBodySchema,
         response: {
