@@ -7,6 +7,7 @@ export const userFixture: AuthResponse["user"] = {
   base_currency: "UAH",
   timezone: "Europe/Kyiv",
   ai_suggestions: true,
+  ai_suggestions_answered: true,
   created_at: "2026-01-10T09:00:00.000Z",
   updated_at: "2026-01-10T09:00:00.000Z",
 };

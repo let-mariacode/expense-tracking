@@ -165,3 +165,24 @@ describe("access tokens of an account", () => {
     await app.close();
   });
 });
+
+describe("AI suggestions consent", () => {
+  it("are off for a new account until the user answers", async () => {
+    const app = await createTestApp(db);
+    const user = await registerClient(app, "consent@example.test");
+
+    expect((await user.get("/users/me")).json()).toMatchObject({
+      ai_suggestions: false,
+      ai_suggestions_answered: false,
+    });
+
+    const answered = await user.patch("/users/me", { ai_suggestions: false });
+
+    expect(answered.json()).toMatchObject({
+      ai_suggestions: false,
+      ai_suggestions_answered: true,
+    });
+
+    await app.close();
+  });
+});

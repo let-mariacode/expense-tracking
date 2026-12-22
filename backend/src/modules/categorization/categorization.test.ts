@@ -65,6 +65,38 @@ describe("merchantKey", () => {
       expect(looksPersonal(merchantKey(description), "5411")).toBe(false);
     },
   );
+
+  it.each([
+    "Петренко Олена",
+    "Olena Petrenko",
+    "Ivan Kovalchuk",
+    "Марічка Бондар",
+    "Шевченко Т",
+    "Nakonechnyi Stepan",
+  ])("keeps the name %s away without an MCC", (description) => {
+    expect(looksPersonal(merchantKey(description))).toBe(true);
+  });
+
+  it.each([
+    "Сільпо",
+    "АТБ-Маркет",
+    "Нова Пошта",
+    "Aroma Kava",
+    "Tokyo Sushi",
+    "Anna Pizza",
+    "Netflix.com",
+    "WOG АЗС",
+    "Аптека доброго дня",
+    "Coffee House",
+    "Rozetka",
+    "Uber Eats",
+  ])("still asks about the shop %s without an MCC", (description) => {
+    expect(looksPersonal(merchantKey(description))).toBe(false);
+  });
+
+  it("asks about a shop with a name in it when the bank gives its MCC", () => {
+    expect(looksPersonal(merchantKey("Olena Petrenko"), "5977")).toBe(false);
+  });
 });
 
 describe("categoryOfMcc", () => {

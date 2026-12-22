@@ -10,6 +10,7 @@ import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { AiConsentDialog } from "@/features/auth/AiConsentDialog.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { currenciesQueryOptions } from "@/features/currencies/queries.ts";
@@ -306,6 +307,8 @@ export function OnboardingPage() {
           </div>
         ) : null}
       </div>
+
+      <AiConsentDialog />
     </main>
   );
 }

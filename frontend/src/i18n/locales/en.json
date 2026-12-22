@@ -115,7 +115,13 @@
       "title": "AI category suggestions",
       "description": "When on, an AI model may guess the category of merchants that rules and card codes do not recognise. Only the merchant name, card code and income or expense direction are sent. When off, nothing is sent.",
       "on": "On",
-      "off": "Off"
+      "off": "Off",
+      "consent": {
+        "title": "Allow AI category suggestions?",
+        "later": "You can change this later in the profile.",
+        "accept": "Turn on",
+        "decline": "Keep off"
+      }
     }
   },
   "currencies": {

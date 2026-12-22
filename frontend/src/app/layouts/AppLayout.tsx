@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
 
+import { AiConsentDialog } from "@/features/auth/AiConsentDialog.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { DisplayCurrencyProvider } from "@/features/currencies/display-currency.tsx";
 import { SyncToast } from "@/features/monobank/SyncToast.tsx";
@@ -34,6 +35,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           </AppShell>
 
           <SyncToast />
+          <AiConsentDialog />
         </TransactionDialogProvider>
       </NotificationsProvider>
     </DisplayCurrencyProvider>

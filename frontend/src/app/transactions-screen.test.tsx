@@ -87,6 +87,7 @@ describe("transactions screen", () => {
       to: "2026-12-31",
       timezone: "Europe/Kyiv",
       ai_suggestions: true,
+      ai_suggestions_answered: true,
       display_currency: "UAH",
       exclude_transfers: true,
       unconverted: { count: 0, by_currency: [] },

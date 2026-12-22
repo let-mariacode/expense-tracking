@@ -14,6 +14,7 @@ export const testUser = {
   base_currency: "UAH",
   timezone: "Europe/Kyiv",
   ai_suggestions: true,
+  ai_suggestions_answered: true,
   created_at: "2026-11-30T09:00:00.000Z",
   updated_at: "2026-11-30T09:00:00.000Z",
 };
@@ -498,6 +499,10 @@ export function fakeBackend() {
       validTokens.clear();
     },
 
+    aiConsentPending(): void {
+      user = { ...user, ai_suggestions: false, ai_suggestions_answered: false };
+    },
+
     count(method: string, path: string): number {
       return requests.filter((r) => r.method === method && r.path === path).length;
     },
@@ -654,6 +659,12 @@ export function fakeBackend() {
             base_currency: payload.base_currency ?? user.base_currency,
             timezone: payload.timezone ?? user.timezone,
             name: rawName === undefined ? user.name : (rawName as string | null),
+            ...((payload as Record<string, unknown>)["ai_suggestions"] === undefined
+              ? {}
+              : {
+                  ai_suggestions: Boolean((payload as Record<string, unknown>)["ai_suggestions"]),
+                  ai_suggestions_answered: true,
+                }),
           };
 
           return json(200, user);

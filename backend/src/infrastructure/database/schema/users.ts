@@ -20,7 +20,9 @@ export const users = pgTable(
     name: text("name"),
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("UAH"),
     timezone: text("timezone").notNull().default("Europe/Kyiv"),
-    aiSuggestions: boolean("ai_suggestions").notNull().default(true),
+    aiSuggestions: boolean("ai_suggestions").notNull().default(false),
+    // When the user answered the question about AI suggestions; null until they have.
+    aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
     sessionVersion: integer("session_version").notNull().default(0),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

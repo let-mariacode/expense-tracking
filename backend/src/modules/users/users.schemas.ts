@@ -15,6 +15,9 @@ export const userResponseSchema = z.object({
   ai_suggestions: z
     .boolean()
     .describe("Whether the AI model may suggest categories for unrecognised merchants"),
+  ai_suggestions_answered: z
+    .boolean()
+    .describe("False until the user has said yes or no to AI suggestions: ask them"),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
@@ -46,6 +49,7 @@ export function toUserResponse(user: UserRow): UserResponse {
     base_currency: user.baseCurrency,
     timezone: user.timezone,
     ai_suggestions: user.aiSuggestions,
+    ai_suggestions_answered: user.aiConsentAt !== null,
     created_at: user.createdAt.toISOString(),
     updated_at: user.updatedAt.toISOString(),
   };

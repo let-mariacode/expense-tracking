@@ -76,6 +76,7 @@ export function createUsersRepository(db: Database) {
         baseCurrency?: string;
         timezone?: string;
         aiSuggestions?: boolean;
+        aiConsentAt?: Date;
         name?: string | null;
         email?: string;
         passwordHash?: string;

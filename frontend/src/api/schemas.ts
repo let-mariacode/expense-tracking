@@ -7,6 +7,7 @@ export const userSchema = z.object({
   base_currency: z.string().regex(/^[A-Z]{3}$/),
   timezone: z.string().min(1),
   ai_suggestions: z.boolean(),
+  ai_suggestions_answered: z.boolean(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });

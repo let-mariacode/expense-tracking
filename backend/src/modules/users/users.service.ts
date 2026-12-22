@@ -54,7 +54,9 @@ export function createUsersService(deps: {
       const values = {
         ...(changes.baseCurrency === undefined ? {} : { baseCurrency: changes.baseCurrency }),
         ...(changes.timezone === undefined ? {} : { timezone: changes.timezone }),
-        ...(changes.aiSuggestions === undefined ? {} : { aiSuggestions: changes.aiSuggestions }),
+        ...(changes.aiSuggestions === undefined
+          ? {}
+          : { aiSuggestions: changes.aiSuggestions, aiConsentAt: now() }),
         ...(changes.name === undefined ? {} : { name: changes.name }),
       };
 
