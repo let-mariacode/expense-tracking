@@ -252,7 +252,10 @@ describe("transfers and other changes", () => {
       .from(transactions)
       .where(inArray(transactions.id, [out, into]));
 
-    expect(rows).toEqual([]);
+    expect(rows.map((row) => [Boolean(row.deletedAt), row.transferTransactionId])).toEqual([
+      [true, null],
+      [true, null],
+    ]);
   });
 
   it("a hidden bank transaction does not stay linked", async () => {
@@ -271,7 +274,8 @@ describe("transfers and other changes", () => {
 
     const other = await db.select().from(transactions).where(eq(transactions.id, into));
 
-    expect(other).toEqual([]);
+    expect(other[0]?.deletedAt).not.toBeNull();
+    expect(other[0]?.transferTransactionId).toBeNull();
   });
 
   it("refuses edits that would break the transfer, and allows the others", async () => {

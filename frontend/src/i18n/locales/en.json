@@ -678,8 +678,10 @@
     "emptyText": "Add the first one by hand or upload a bank statement. Whatever is already in the wallet will not be duplicated.",
     "nothingFound": "Nothing found",
     "deleteTitle": "Delete transaction?",
-    "deleteTransferText": "{{name}}, {{amount}}, {{date}}. This is a transfer between wallets: both sides will be deleted and the balances of both wallets will change. This cannot be undone.",
-    "deleteText": "{{name}}, {{amount}}, {{date}}. The balance of wallet “{{wallet}}” will change. This cannot be undone.",
+    "deleted": "Transaction deleted",
+    "undo": "Undo",
+    "deleteTransferText": "{{name}}, {{amount}}, {{date}}. This is a transfer between wallets: both sides will be deleted and the balances of both wallets will change. You can undo this right afterwards.",
+    "deleteText": "{{name}}, {{amount}}, {{date}}. The balance of wallet “{{wallet}}” will change. You can undo this right afterwards.",
     "subtitle": {
       "count_one": "{{shown}} operation",
       "count_few": "{{shown}} operations",

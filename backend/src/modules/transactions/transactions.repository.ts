@@ -170,8 +170,44 @@ export function createTransactionsRepository(db: Database) {
         .where(owned(userId, id));
     },
 
-    async hardDelete(userId: string, id: string): Promise<void> {
-      await db.delete(transactions).where(owned(userId, id));
+    async restore(userId: string, id: string): Promise<TransactionRow> {
+      const [row] = await db
+        .update(transactions)
+        .set({ deletedAt: null, updatedAt: sql`now()` })
+        .where(owned(userId, id))
+        .returning();
+
+      if (!row) throw new Error("Update returned no row");
+
+      return row;
+    },
+
+    /** The rows themselves, deleted ones included, locked in a stable order. */
+    findAnyForUpdate(userId: string, ids: string[]): Promise<TransactionRow[]> {
+      return db
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)))
+        .orderBy(transactions.id)
+        .for("update");
+    },
+
+    /** What the latest deletion of a row recorded. */
+    async lastDeletion(userId: string, id: string): Promise<AuditChanges | undefined> {
+      const [entry] = await db
+        .select({ changes: transactionAuditLog.changes })
+        .from(transactionAuditLog)
+        .where(
+          and(
+            eq(transactionAuditLog.userId, userId),
+            eq(transactionAuditLog.transactionId, id),
+            eq(transactionAuditLog.action, "delete"),
+          ),
+        )
+        .orderBy(desc(transactionAuditLog.createdAt))
+        .limit(1);
+
+      return entry?.changes;
     },
 
     async clearCategory(userId: string, categoryId: string): Promise<void> {

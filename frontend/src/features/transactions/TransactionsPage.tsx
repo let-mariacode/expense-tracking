@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -34,6 +34,7 @@ import { useTransactionDialog } from "./TransactionDialog.tsx";
 import { TransactionFilterBar } from "./TransactionFilterBar.tsx";
 import { TransactionFiltersSheet } from "./TransactionFiltersSheet.tsx";
 import { TransactionList } from "./TransactionList.tsx";
+import { UndoDelete } from "./UndoDelete.tsx";
 import { summarize, transactionTitle, walletOf } from "./view.ts";
 
 const SEARCH_DELAY_MS = 300;
@@ -166,6 +167,8 @@ export function TransactionsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [deleting, setDeleting] = useState<Transaction>();
   const [splittingId, setSplittingId] = useState<string>();
+  const [deleted, setDeleted] = useState<Transaction>();
+  const closeUndo = useCallback(() => setDeleted(undefined), [setDeleted]);
 
   const wallets = useQuery(walletsQueryOptions(api));
   const categories = useQuery(categoriesQueryOptions(api));
@@ -200,9 +203,10 @@ export function TransactionsPage() {
   const remove = useMutation({
     mutationFn: (transaction: Transaction) => api.deleteTransaction(transaction.id),
 
-    onSuccess: async () => {
+    onSuccess: async (_result, transaction) => {
       setDeleting(undefined);
       setDetailOpen(false);
+      setDeleted(transaction);
 
       await invalidateMoney(queryClient);
     },
@@ -397,6 +401,15 @@ export function TransactionsPage() {
     />
   );
 
+  const undo = deleted ? (
+    <UndoDelete
+      key={deleted.id}
+      transaction={deleted}
+      mobile={layout === "mobile"}
+      onClose={closeUndo}
+    />
+  ) : null;
+
   const splitDialog = (
     <SplitDialog
       transaction={rows.find((row) => row.id === splittingId)}
@@ -511,6 +524,7 @@ export function TransactionsPage() {
         </Sheet>
 
         {confirm}
+        {undo}
 
         {splitDialog}
       </div>
@@ -578,6 +592,7 @@ export function TransactionsPage() {
       ) : null}
 
       {confirm}
+      {undo}
 
       {splitDialog}
     </div>

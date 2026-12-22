@@ -182,4 +182,21 @@ describe("transactions screen", () => {
 
     await waitFor(() => expect(backend.count("DELETE", "/api/v1/transactions/a")).toBe(1));
   });
+
+  it("offers to undo a deletion", async () => {
+    const user = renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+
+    await user.click(confirm.getByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(backend.count("POST", "/api/v1/transactions/a/restore")).toBe(1));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument(),
+    );
+  });
 });

@@ -175,7 +175,9 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
       schema: {
         ...common,
         summary: "Delete a transaction",
-        description: "Manual transactions are removed; imported and bank ones are hidden.",
+        description:
+          "The transaction is hidden and can be restored. Both sides of a transfer are deleted " +
+          "together, and refunds of a deleted purchase lose their link to it.",
         params,
         response: { 204: z.null(), ...errors },
       },
@@ -184,6 +186,36 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
       await transactionsService.delete(request.userId, request.params.id);
 
       return reply.status(204).send(null);
+    },
+  );
+
+  app.post(
+    "/transactions/:id/restore",
+    {
+      schema: {
+        ...common,
+        summary: "Restore a deleted transaction",
+        description:
+          "Brings back a deleted transaction, the other side of its transfer, and the refund " +
+          "links that the deletion removed and that still hold. Repeating it changes nothing.",
+        params,
+        response: { 200: transferResponseSchema.partial({ counterpart: true }), ...errors },
+      },
+    },
+    async (request) => {
+      const { transaction, counterpart } = await transactionsService.restore(
+        request.userId,
+        request.params.id,
+      );
+
+      const jars = await transactionsService.jarWalletIds(request.userId);
+
+      return {
+        transaction: toTransactionResponse(transaction, [], jars.has(transaction.walletId)),
+        ...(counterpart
+          ? { counterpart: toTransactionResponse(counterpart, [], jars.has(counterpart.walletId)) }
+          : {}),
+      };
     },
   );
 

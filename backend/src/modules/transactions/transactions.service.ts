@@ -199,6 +199,46 @@ async function checkRefundLink(
   checkRefundsFit(purchase, [...others, refund]);
 }
 
+/** Removes the refund links that point at a row which stops being a purchase. */
+async function unlinkRefunds(
+  repo: TransactionsRepository,
+  userId: string,
+  purchaseId: string,
+): Promise<string[]> {
+  const refunds = await repo.refundsOf(userId, purchaseId);
+
+  for (const before of refunds) {
+    const after = await repo.update(userId, before.id, { refundOfTransactionId: null });
+
+    await repo.addAuditEntry({
+      userId,
+      transactionId: before.id,
+      action: "update",
+      changes: diff(before, after),
+    });
+  }
+
+  return refunds.map((refund) => refund.id);
+}
+
+/** Sets the link of `refund` to `purchaseId` if it still holds by the rules, and says whether. */
+async function relinkRefund(
+  repo: TransactionsRepository,
+  userId: string,
+  refund: TransactionRow,
+  purchaseId: string,
+): Promise<boolean> {
+  try {
+    await checkRefundLink(repo, userId, refund, purchaseId);
+  } catch (err) {
+    if (err instanceof AppError) return false;
+
+    throw err;
+  }
+
+  return true;
+}
+
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
 
 async function lockWallet(
@@ -458,19 +498,121 @@ export function createTransactionsService(deps: { db: Database }) {
 
         const { row, counterpart } = await lockWithCounterpart(tx, userId, id);
 
+        // The entry of each deletion keeps the link, which is what a restore goes by.
         if (counterpart) await unlinkPair(repo, userId, row, counterpart);
 
         for (const doomed of counterpart ? [row, counterpart] : [row]) {
+          const unlinked = await unlinkRefunds(repo, userId, doomed.id);
+
           await repo.addAuditEntry({
             userId,
             transactionId: doomed.id,
             action: "delete",
-            changes: diff(doomed, null),
+            changes: {
+              ...diff(doomed, null),
+              ...(unlinked.length > 0
+                ? { unlinked_refunds: { from: unlinked.join(","), to: null } }
+                : {}),
+            },
           });
 
-          if (doomed.source === "manual") await repo.hardDelete(userId, doomed.id);
-          else await repo.softDelete(userId, doomed.id);
+          await repo.softDelete(userId, doomed.id);
         }
+      });
+    },
+
+    async restore(
+      userId: string,
+      id: string,
+    ): Promise<{ transaction: TransactionRow; counterpart?: TransactionRow }> {
+      return db.transaction(async (tx) => {
+        const repo = createTransactionsRepository(tx);
+
+        const [seen] = await repo.findAnyForUpdate(userId, [id]);
+
+        if (!seen) throw transactionNotFound();
+
+        if (!seen.deletedAt) return { transaction: seen };
+
+        // The other side of a transfer was deleted together with this one.
+        const pairedWith = (await repo.lastDeletion(userId, id))?.["transfer_transaction_id"]?.from;
+
+        const rows = await repo.findAnyForUpdate(userId, pairedWith ? [id, pairedWith] : [id]);
+
+        const restored: TransactionRow[] = [];
+
+        for (const row of rows) {
+          if (!row.deletedAt) continue;
+
+          restored.push(await repo.restore(userId, row.id));
+
+          await repo.addAuditEntry({
+            userId,
+            transactionId: row.id,
+            action: "update",
+            changes: { deleted_at: { from: row.deletedAt.toISOString(), to: null } },
+          });
+        }
+
+        const [first, second] = restored;
+
+        if (first && second) {
+          for (const [before, otherId] of [
+            [first, second.id],
+            [second, first.id],
+          ] as const) {
+            const after = await repo.update(userId, before.id, { transferTransactionId: otherId });
+
+            await repo.addAuditEntry({
+              userId,
+              transactionId: before.id,
+              action: "update",
+              changes: diff(before, after),
+            });
+          }
+        }
+
+        for (const row of restored) {
+          // Its own link may no longer hold: the purchase can be gone or refunded by others.
+          const purchaseId = row.refundOfTransactionId;
+
+          if (purchaseId && !(await relinkRefund(repo, userId, row, purchaseId))) {
+            const after = await repo.update(userId, row.id, { refundOfTransactionId: null });
+
+            await repo.addAuditEntry({
+              userId,
+              transactionId: row.id,
+              action: "update",
+              changes: diff(row, after),
+            });
+          }
+
+          const lost = (await repo.lastDeletion(userId, row.id))?.["unlinked_refunds"]?.from;
+
+          for (const refundId of lost?.split(",") ?? []) {
+            const before = await repo.findForUpdate(userId, refundId);
+
+            if (!before || before.refundOfTransactionId) continue;
+
+            if (!(await relinkRefund(repo, userId, before, row.id))) continue;
+
+            const after = await repo.update(userId, refundId, { refundOfTransactionId: row.id });
+
+            await repo.addAuditEntry({
+              userId,
+              transactionId: refundId,
+              action: "update",
+              changes: diff(before, after),
+            });
+          }
+        }
+
+        const transaction = (await repo.find(userId, id)) as TransactionRow;
+
+        const otherId = transaction.transferTransactionId;
+        const counterpart = otherId ? await repo.find(userId, otherId) : undefined;
+
+        return { transaction, ...(counterpart ? { counterpart } : {}) };
       });
     },
 
@@ -569,6 +711,10 @@ export function createTransactionsService(deps: { db: Database }) {
             changes: diff(before, after),
           });
         }
+
+        // Neither side is a purchase any more, so nothing can be a refund of it.
+        await unlinkRefunds(repo, userId, first.id);
+        await unlinkRefunds(repo, userId, second.id);
 
         return { transaction, counterpart };
       });

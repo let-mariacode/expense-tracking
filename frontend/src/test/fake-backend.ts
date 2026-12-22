@@ -322,6 +322,10 @@ export function fakeBackend() {
       return json(200, { rule, updated_count: 0 });
     }
 
+    if (collection === "transactions" && url.pathname.endsWith("/restore")) {
+      return json(200, {});
+    }
+
     if (collection === "transactions" && url.pathname.endsWith("/splits")) {
       const row = state.transactions.find((t) => t.id === id);
 

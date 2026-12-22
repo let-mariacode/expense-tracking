@@ -276,3 +276,79 @@ describe("refund limits", () => {
     expect(totals).toEqual({ [first!]: "30.00", [second!]: "30.00", [third!]: "30.00" });
   });
 });
+
+describe("deleting and restoring", () => {
+  const linkOf = async (id: string) =>
+    (await alice.get("/transactions"))
+      .json<{ transactions: Tx[] }>()
+      .transactions.find((row) => row.id === id)?.refund_of_transaction_id;
+
+  const expenses = async () =>
+    (
+      await alice.get("/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH")
+    ).json<{ total_expenses: string }>().total_expenses;
+
+  it("unlinks the refunds of a deleted purchase and links them again on restore", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await link(alice, refund.id, purchase.id);
+
+    expect((await alice.delete(`/transactions/${purchase.id}`)).statusCode).toBe(204);
+    expect(await linkOf(refund.id)).toBeNull();
+    expect(await expenses()).toBe("0.00");
+
+    const restored = await alice.post(`/transactions/${purchase.id}/restore`, {});
+
+    expect(restored.statusCode).toBe(200);
+    expect(await linkOf(refund.id)).toBe(purchase.id);
+    expect(await expenses()).toBe("60.00");
+
+    expect((await alice.post(`/transactions/${purchase.id}/restore`, {})).statusCode).toBe(200);
+  });
+
+  it("restores a refund without its link when the purchase is gone", async () => {
+    const purchase = await add("-100.00");
+    const refund = await add("40.00");
+
+    await link(alice, refund.id, purchase.id);
+    await alice.delete(`/transactions/${refund.id}`);
+    await alice.delete(`/transactions/${purchase.id}`);
+
+    const restored = await alice.post(`/transactions/${refund.id}/restore`, {});
+
+    expect(restored.json()).toMatchObject({ transaction: { refund_of_transaction_id: null } });
+  });
+
+  it("restores both sides of a transfer, and drops the refunds of a row marked as one", async () => {
+    const other = (
+      await alice.post("/wallets", { name: "Cash", type: "cash", currency: "UAH" })
+    ).json<{ id: string }>().id;
+
+    const out = await add("-100.00");
+    const refund = await add("40.00");
+    const into = await add("100.00", "x", alice, other);
+
+    await link(alice, refund.id, out.id);
+    await alice.put(`/transactions/${out.id}/transfer`, { transfer_transaction_id: into.id });
+
+    expect(await linkOf(refund.id)).toBeNull();
+
+    await alice.delete(`/transactions/${into.id}`);
+
+    const restored = await alice.post(`/transactions/${into.id}/restore`, {});
+
+    expect(restored.json()).toMatchObject({
+      transaction: { id: into.id, transfer_transaction_id: out.id },
+      counterpart: { id: out.id, transfer_transaction_id: into.id },
+    });
+  });
+
+  it("is only for the owner", async () => {
+    const purchase = await add("-100.00");
+
+    await alice.delete(`/transactions/${purchase.id}`);
+
+    expect((await bob.post(`/transactions/${purchase.id}/restore`, {})).statusCode).toBe(404);
+  });
+});

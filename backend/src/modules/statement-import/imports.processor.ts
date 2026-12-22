@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 
 import type { Database } from "../../infrastructure/database/client.js";
@@ -62,7 +62,13 @@ async function openingBalanceToApply(
   const [existing] = await db
     .select({ id: transactions.id })
     .from(transactions)
-    .where(eq(transactions.walletId, wallet.id))
+    // A removed manual entry is as if it was never there; a removed imported one is not.
+    .where(
+      and(
+        eq(transactions.walletId, wallet.id),
+        or(isNull(transactions.deletedAt), ne(transactions.source, "manual")),
+      ),
+    )
     .limit(1);
 
   if (existing) return undefined;

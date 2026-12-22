@@ -384,6 +384,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
     deleteTransaction: (id: string) =>
       request(resource("transactions", id), { method: "DELETE", schema: noContent }),
 
+    restoreTransaction: async (id: string): Promise<void> => {
+      await request(`${resource("transactions", id)}/restore`, {
+        method: "POST",
+        schema: z.looseObject({}),
+      });
+    },
+
     getMerchantRules: async () =>
       (await request("/api/v1/merchant-rules", { schema: merchantRuleListSchema })).rules,
 

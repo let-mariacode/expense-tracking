@@ -571,12 +571,12 @@ describe("edit and delete", () => {
     expect(res.json()).toMatchObject({ category_id: null, category_source: "manual" });
   });
 
-  it("hard-deletes a manual transaction but keeps its history", async () => {
+  it("hides a deleted manual transaction and keeps its history", async () => {
     const wallet = await createWallet(alice);
     const tx = await addTx(alice, { wallet_id: wallet.id, amount: "-10" });
 
     expect((await alice.delete(`/transactions/${tx.id}`)).statusCode).toBe(204);
-    expect(await db.select().from(transactions)).toEqual([]);
+    expect(await db.select().from(transactions)).toMatchObject([{ deletedAt: expect.any(Date) }]);
     expect((await alice.delete(`/transactions/${tx.id}`)).statusCode).toBe(404);
 
     const audit = await db.select({ action: transactionAuditLog.action }).from(transactionAuditLog);
