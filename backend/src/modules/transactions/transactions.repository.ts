@@ -125,6 +125,20 @@ export function createTransactionsRepository(db: Database) {
         .for("update");
     },
 
+    /** The live refunds that give money back for a purchase. */
+    refundsOf(userId: string, purchaseId: string): Promise<TransactionRow[]> {
+      return db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            eq(transactions.refundOfTransactionId, purchaseId),
+            isNull(transactions.deletedAt),
+          ),
+        );
+    },
+
     async insert(values: NewTransactionRow): Promise<TransactionRow> {
       const [row] = await db.insert(transactions).values(values).returning();
 

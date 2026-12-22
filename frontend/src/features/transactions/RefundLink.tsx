@@ -71,6 +71,11 @@ export function RefundLink(props: { transaction: Transaction }) {
 
   const purchase = candidates.data?.transactions.find((row) => row.id === linked);
 
+  // The server only links a refund to a purchase settled in the same currency.
+  const offered = (candidates.data?.transactions ?? []).filter(
+    (row) => row.settlement_currency === transaction.settlement_currency,
+  );
+
   return (
     <section className="grid gap-2" aria-label={t("refund.title")}>
       <h3 className="text-13 font-semibold text-muted-foreground">{t("refund.title")}</h3>
@@ -93,7 +98,7 @@ export function RefundLink(props: { transaction: Transaction }) {
         </div>
       ) : picking ? (
         <div className="grid gap-2">
-          {candidates.isSuccess && candidates.data.transactions.length === 0 ? (
+          {candidates.isSuccess && offered.length === 0 ? (
             <p className="text-13 text-muted-foreground">
               {t("refund.none", { days: WINDOW_DAYS })}
             </p>
@@ -106,7 +111,7 @@ export function RefundLink(props: { transaction: Transaction }) {
             >
               <NativeSelectOption value="">{t("refund.choose")}</NativeSelectOption>
 
-              {(candidates.data?.transactions ?? []).map((row) => (
+              {offered.map((row) => (
                 <NativeSelectOption key={row.id} value={row.id}>
                   {describe(row)}
                 </NativeSelectOption>

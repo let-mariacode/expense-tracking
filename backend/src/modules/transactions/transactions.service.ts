@@ -140,14 +140,36 @@ async function unlinkPair(
   return { transaction, counterpart };
 }
 
+function checkRefundsFit(purchase: TransactionRow, refunds: readonly TransactionRow[]): void {
+  if (refunds.some((refund) => refund.settlementCurrency !== purchase.settlementCurrency)) {
+    throw new AppError(
+      409,
+      "refund_currency_mismatch",
+      "A refund and its purchase must be settled in the same currency",
+    );
+  }
+
+  const returned = refunds.reduce(
+    (sum, refund) => sum.plus(new Decimal(refund.settlementAmount)),
+    new Decimal(0),
+  );
+
+  if (returned.gt(new Decimal(purchase.settlementAmount).negated())) {
+    throw new AppError(
+      409,
+      "refund_exceeds_purchase",
+      "The refunds of a purchase cannot add up to more than the purchase",
+    );
+  }
+}
+
+/** Checks the link of `refund` as it is about to be stored, holding the purchase until commit. */
 async function checkRefundLink(
   repo: TransactionsRepository,
   userId: string,
   refund: TransactionRow,
-  purchaseId: string | null,
-): Promise<string | null> {
-  if (purchaseId === null) return null;
-
+  purchaseId: string,
+): Promise<void> {
   if (purchaseId === refund.id) {
     throw new AppError(400, "refund_same_transaction", "A refund cannot refer to itself");
   }
@@ -160,7 +182,7 @@ async function checkRefundLink(
     );
   }
 
-  const purchase = await repo.find(userId, purchaseId);
+  const purchase = await repo.findForUpdate(userId, purchaseId);
 
   if (!purchase) throw transactionNotFound();
 
@@ -172,7 +194,9 @@ async function checkRefundLink(
     );
   }
 
-  return purchase.id;
+  const others = (await repo.refundsOf(userId, purchase.id)).filter((row) => row.id !== refund.id);
+
+  checkRefundsFit(purchase, [...others, refund]);
 }
 
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
@@ -309,9 +333,7 @@ export function createTransactionsService(deps: { db: Database }) {
           values.categoryOverridden = true;
         }
 
-        if (refundOf !== undefined) {
-          values.refundOfTransactionId = await checkRefundLink(repo, userId, before, refundOf);
-        }
+        if (refundOf !== undefined) values.refundOfTransactionId = refundOf;
 
         if (editsSourceData) {
           const walletId = changes.walletId ?? before.walletId;
@@ -390,6 +412,23 @@ export function createTransactionsService(deps: { db: Database }) {
         }
 
         if (Object.keys(values).length === 0) return before;
+
+        const next = { ...before, ...values } as TransactionRow;
+
+        const moneyDiffers =
+          next.settlementCurrency !== before.settlementCurrency ||
+          !new Decimal(next.settlementAmount).eq(new Decimal(before.settlementAmount));
+
+        // Links made before these rules existed are left alone until the link or the money changes.
+        if (next.refundOfTransactionId && (refundOf !== undefined || moneyDiffers)) {
+          await checkRefundLink(repo, userId, next, next.refundOfTransactionId);
+        }
+
+        if (moneyDiffers) {
+          const refunds = await repo.refundsOf(userId, id);
+
+          if (refunds.length > 0) checkRefundsFit(next, refunds);
+        }
 
         let after = await repo.update(userId, id, values);
 

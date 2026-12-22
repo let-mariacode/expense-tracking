@@ -196,3 +196,83 @@ describe("refund link", () => {
     expect(res.json<{ transaction: Tx }>().transaction.refund_of_transaction_id).toBeNull();
   });
 });
+
+describe("refund limits", () => {
+  const code = (res: { json: () => unknown }) =>
+    (res.json() as { error: { code: string } }).error.code;
+
+  it("never lets the refunds of a purchase add up to more than it", async () => {
+    const purchase = await add("-100.00");
+    const first = await add("60.00");
+    const second = await add("60.00");
+
+    expect((await link(alice, first.id, purchase.id)).statusCode).toBe(200);
+
+    const refused = await link(alice, second.id, purchase.id);
+
+    expect(refused.statusCode).toBe(409);
+    expect(code(refused)).toBe("refund_exceeds_purchase");
+
+    await alice.patch(`/transactions/${second.id}`, { amount: "40.00" });
+
+    expect((await link(alice, second.id, purchase.id)).statusCode).toBe(200);
+
+    const raised = await alice.patch(`/transactions/${second.id}`, { amount: "41.00" });
+    const lowered = await alice.patch(`/transactions/${purchase.id}`, { amount: "-99.99" });
+
+    expect(code(raised)).toBe("refund_exceeds_purchase");
+    expect(code(lowered)).toBe("refund_exceeds_purchase");
+  });
+
+  it("needs both sides to be settled in the same currency", async () => {
+    const usd = (
+      await alice.post("/wallets", { name: "Dollars", type: "cash", currency: "USD" })
+    ).json<{ id: string }>().id;
+
+    const purchase = await add("-100.00");
+    const refund = await add("10.00", "Refund", alice, usd);
+
+    const refused = await link(alice, refund.id, purchase.id);
+
+    expect(refused.statusCode).toBe(409);
+    expect(code(refused)).toBe("refund_currency_mismatch");
+  });
+
+  it("divides the refund of a split purchase between its parts", async () => {
+    const categories = (await alice.get("/categories")).json<{
+      categories: { id: string; kind: string }[];
+    }>().categories;
+
+    const [first, second, third] = categories.filter((c) => c.kind === "expense").map((c) => c.id);
+
+    const purchase = await add("-100.00");
+
+    const split = await alice.put(`/transactions/${purchase.id}/splits`, {
+      splits: [
+        { amount: "-33.33", category_id: first },
+        { amount: "-33.33", category_id: second },
+        { amount: "-33.34", category_id: third },
+      ],
+    });
+
+    expect(split.statusCode).toBe(200);
+
+    const refund = await add("10.00", "Refund");
+
+    await link(alice, refund.id, purchase.id);
+
+    const summary = (
+      await alice.get("/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH")
+    ).json<{
+      total_expenses: string;
+      expense_categories: { category_id: string; total: string }[];
+    }>();
+
+    const totals = Object.fromEntries(
+      summary.expense_categories.map((entry) => [entry.category_id, entry.total]),
+    );
+
+    expect(summary.total_expenses).toBe("90.00");
+    expect(totals).toEqual({ [first!]: "30.00", [second!]: "30.00", [third!]: "30.00" });
+  });
+});

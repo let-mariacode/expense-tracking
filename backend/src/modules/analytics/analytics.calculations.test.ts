@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { periodsBetween, summarize, trend, type ConvertedItem } from "./analytics.calculations.js";
+import {
+  periodsBetween,
+  shareRefund,
+  summarize,
+  trend,
+  type ConvertedItem,
+} from "./analytics.calculations.js";
 
 const item = (amount: string, categoryId: string | null = null, localDay = "2026-12-01") =>
   ({ amount, categoryId, localDay }) satisfies ConvertedItem;
@@ -230,5 +236,18 @@ describe("trend with refunds", () => {
       { period: "2026-11", expenses: "100.00", income: "0.00", net: "-100.00" },
       { period: "2026-12", expenses: "10.00", income: "0.00", net: "-10.00" },
     ]);
+  });
+});
+
+describe("shareRefund", () => {
+  const parts = (...amounts: string[]) => amounts.map((amount) => ({ amount }));
+
+  it.each([
+    ["10.00", ["-33.33", "-33.33", "-33.34"], "UAH", ["3.33", "3.33", "3.34"]],
+    ["0.02", ["-1.00", "-1.00", "-1.00"], "UAH", ["0.00", "0.00", "0.02"]],
+    ["100.00", ["-70.00", "-30.00"], "UAH", ["70.00", "30.00"]],
+    ["100", ["-1", "-2"], "JPY", ["33", "67"]],
+  ])("divides %s over %j", (amount, weights, currency, expected) => {
+    expect(shareRefund(amount, parts(...weights), currency).map((p) => p.amount)).toEqual(expected);
   });
 });

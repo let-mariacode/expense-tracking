@@ -10,7 +10,10 @@ import { shortMonth, type MonthPoint } from "./view.ts";
 const DENSE_FROM = 12;
 
 function tallest(points: readonly MonthPoint[]): number {
-  return Math.max(1, ...points.flatMap((point) => [Number(point.income), Number(point.expenses)]));
+  return Math.max(
+    1,
+    ...points.flatMap((point) => [Number(point.income), Math.abs(Number(point.expenses))]),
+  );
 }
 
 export function MonthBars(props: {
@@ -26,6 +29,9 @@ export function MonthBars(props: {
 
   const max = tallest(props.points);
 
+  // More money refunded than spent: such a month is drawn below the line.
+  const hasNegative = props.points.some((point) => Number(point.expenses) < 0);
+
   const count = props.points.length;
   const dense = count > DENSE_FROM;
   const column = props.compact ? 28 : 36;
@@ -38,21 +44,23 @@ export function MonthBars(props: {
     if (count > DENSE_FROM && element) element.scrollLeft = element.scrollWidth;
   }, [count]);
 
+  const width = dense ? (props.compact ? "w-2" : "w-2.5") : props.compact ? "w-4" : "w-5.5";
+
+  const radius = dense
+    ? props.compact
+      ? "rounded-t-3"
+      : "rounded-t-4"
+    : props.compact
+      ? "rounded-t-4"
+      : "rounded-t-5";
+
+  const height = (value: number) => `${Math.round((Math.max(0, value) / max) * maxHeight)}px`;
+
   const bar = (value: string, tone: string) => (
     <span
       aria-hidden
-      className={cn(
-        "block",
-        dense
-          ? props.compact
-            ? "w-2 rounded-t-3"
-            : "w-2.5 rounded-t-4"
-          : props.compact
-            ? "w-4 rounded-t-4"
-            : "w-5.5 rounded-t-5",
-        tone,
-      )}
-      style={{ height: `${Math.round((Number(value) / max) * maxHeight)}px` }}
+      className={cn("block", width, radius, tone)}
+      style={{ height: height(Number(value)) }}
     />
   );
 
@@ -98,6 +106,31 @@ export function MonthBars(props: {
               );
             })}
           </fieldset>
+
+          {hasNegative ? (
+            <div
+              className={cn("-mt-2 flex items-start", props.compact ? "gap-1.5" : "gap-2")}
+              aria-hidden
+            >
+              {props.points.map((point) => (
+                <span
+                  key={point.key}
+                  className={cn(
+                    "flex flex-1 justify-center gap-0.75",
+                    point.key === props.selected ? "opacity-100" : "opacity-55",
+                  )}
+                >
+                  <span className={cn("block", width)} />
+
+                  <span
+                    data-testid={`below-zero-${point.key}`}
+                    className={cn("block rounded-b-3 bg-indigo", width)}
+                    style={{ height: height(-Number(point.expenses)) }}
+                  />
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           <div className={cn("flex", props.compact ? "gap-1.5" : "gap-2")} aria-hidden>
             {props.points.map((point) => (

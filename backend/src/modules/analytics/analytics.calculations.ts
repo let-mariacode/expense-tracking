@@ -34,6 +34,37 @@ export interface TrendPoint {
 
 export type TrendInterval = "day" | "month";
 
+/**
+ * Divides a refund between the parts of its split purchase, in proportion to them. Each share is
+ * rounded down to the currency's minor units and the last part takes what is left.
+ */
+export function shareRefund<Part extends { amount: string }>(
+  amount: string,
+  parts: readonly Part[],
+  currency: string,
+): Part[] {
+  const digits = getMinorUnits(currency);
+  const refund = new Decimal(amount);
+
+  const total = parts.reduce((sum, part) => sum.plus(new Decimal(part.amount)), new Decimal(0));
+
+  let left = refund;
+
+  return parts.map((part, index) => {
+    const share =
+      index === parts.length - 1
+        ? left
+        : refund
+            .mul(new Decimal(part.amount))
+            .div(total)
+            .toDecimalPlaces(digits, Decimal.ROUND_DOWN);
+
+    left = left.minus(share);
+
+    return { ...part, amount: share.toFixed(digits) };
+  });
+}
+
 const isExpense = (amount: Decimal) => amount.isNegative() && !amount.isZero();
 
 const isIncome = (amount: Decimal) => amount.gt(0);

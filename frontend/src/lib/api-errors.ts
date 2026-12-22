@@ -27,6 +27,8 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   refund_same_transaction: "errors.refund_same_transaction",
   refund_must_be_income: "errors.refund_must_be_income",
   refund_target_must_be_purchase: "errors.refund_target_must_be_purchase",
+  refund_currency_mismatch: "errors.refund_currency_mismatch",
+  refund_exceeds_purchase: "errors.refund_exceeds_purchase",
   split_sum_mismatch: "errors.split_sum_mismatch",
   transaction_is_transfer: "errors.transaction_is_transfer",
   transaction_is_split: "errors.transaction_is_split",

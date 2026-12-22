@@ -2,6 +2,9 @@ import { and, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 
 import type { Database } from "../../infrastructure/database/client.js";
 import { transactions, transactionSplits } from "../../infrastructure/database/schema/index.js";
+import { Decimal } from "../../shared/money/decimal.js";
+
+import { shareRefund } from "./analytics.calculations.js";
 
 export interface AnalyticsRow {
   id: string;
@@ -57,6 +60,7 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
                   string | null
                 >`coalesce((select p.category_id from transactions p where p.id = transactions.refund_of_transaction_id), ${transactions.categoryId})`,
                 refund: sql<boolean>`${transactions.refundOfTransactionId} is not null`,
+                purchaseId: transactions.refundOfTransactionId,
                 localDay: sql<string>`((${transactions.occurredAt} AT TIME ZONE ${timezone})::date)::text`,
               })
               .from(transactions)
@@ -88,10 +92,11 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
                 .where(
                   and(
                     eq(transactionSplits.userId, userId),
-                    inArray(
-                      transactionSplits.transactionId,
-                      page.map((row) => row.id),
-                    ),
+                    inArray(transactionSplits.transactionId, [
+                      ...page.map((row) => row.id),
+                      // A refund is divided like its purchase, which may lie outside the range.
+                      ...page.flatMap((row) => (row.purchaseId ? [row.purchaseId] : [])),
+                    ]),
                   ),
                 )
                 .orderBy(transactionSplits.transactionId, transactionSplits.position);
@@ -101,8 +106,17 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
               }
             }
 
-            for (const row of page) {
-              const own = parts.get(row.id);
+            for (const { purchaseId, ...row } of page) {
+              let own = parts.get(row.id);
+
+              const bought = purchaseId ? parts.get(purchaseId) : undefined;
+
+              if (!own && bought && new Decimal(row.amount).gt(0)) {
+                own = shareRefund(row.amount, bought, row.currency).map((share, index) => ({
+                  ...share,
+                  id: `${row.id}:${index}`,
+                }));
+              }
 
               if (!own) {
                 rows.push(row);
