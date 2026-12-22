@@ -300,6 +300,18 @@ describe("categories", () => {
     expect(duplicate.statusCode).toBe(409);
     expect(duplicate.json()).toMatchObject({ error: { code: "category_exists" } });
 
+    for (const name of ["Groceries", " продукти "]) {
+      const builtIn = await alice.post("/categories", { name, kind: "expense" });
+
+      expect(builtIn.statusCode).toBe(409);
+    }
+
+    const own = await alice.post("/categories", { name: "Дача", kind: "expense" });
+
+    const taken = await alice.patch(`/categories/${own.json().id}`, { name: "Transport" });
+
+    expect(taken.statusCode).toBe(409);
+
     const otherKind = await alice.post("/categories", { name: "Коти", kind: "income" });
 
     expect(otherKind.statusCode).toBe(201);
