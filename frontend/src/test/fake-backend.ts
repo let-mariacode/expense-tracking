@@ -1,3 +1,5 @@
+import { Decimal } from "decimal.js";
+
 export interface RecordedRequest {
   method: string;
   path: string;
@@ -58,6 +60,8 @@ function error(status: number, code: string, message: string, details?: unknown[
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+const size = (row: Record<string, unknown>) => new Decimal(String(row.settlement_amount)).abs();
 
 export function fakeBackend() {
   const requests: RecordedRequest[] = [];
@@ -273,6 +277,19 @@ export function fakeBackend() {
       const kind = url.pathname.split("/")[4];
 
       state.analyticsQueries.push(url.searchParams);
+
+      if (kind === "top-expenses") {
+        const expenses = state.transactions
+          .filter((row) => String(row.settlement_amount).startsWith("-"))
+          .toSorted((a, b) => size(b).comparedTo(size(a)))
+          .slice(0, 5)
+          .map((row) => ({ transaction: row, amount: size(row).toFixed(2) }));
+
+        return json(200, {
+          display_currency: url.searchParams.get("display_currency") ?? "UAH",
+          expenses,
+        });
+      }
 
       const answer = kind === "summary" ? state.analyticsSummary : state.analyticsTrends;
 

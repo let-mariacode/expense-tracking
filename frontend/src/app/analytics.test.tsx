@@ -238,6 +238,16 @@ describe("analytics page", () => {
     expect(section.queryByText("Refund")).not.toBeInTheDocument();
   });
 
+  it("says so when the period has no expenses", async () => {
+    backend.transactions = [];
+
+    renderApp();
+
+    const section = within(await screen.findByRole("region", { name: "Largest expenses" }));
+
+    expect(await section.findByText("No expenses in this period yet.")).toBeInTheDocument();
+  });
+
   it("describes the balance chart for screen readers", async () => {
     renderApp();
 

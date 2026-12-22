@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChartPie } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -18,8 +18,6 @@ import { meQueryOptions } from "@/features/auth/queries.ts";
 import { categoryName } from "@/features/categories/category-names.ts";
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
-import { toQuery } from "@/features/transactions/filters.ts";
-import { transactionsQueryOptions } from "@/features/transactions/queries.ts";
 import { useTransactionDialog } from "@/features/transactions/TransactionDialog.tsx";
 import { categoryOf, transactionTitle } from "@/features/transactions/view.ts";
 import { walletsQueryOptions } from "@/features/wallets/queries.ts";
@@ -30,7 +28,11 @@ import { divideAmount, formatMoney, formatThousands, percentOf } from "@/lib/mon
 import { cn } from "@/lib/utils.ts";
 
 import { BalanceChart, MonthBars } from "./AnalyticsCharts.tsx";
-import { analyticsSummaryQueryOptions, analyticsTrendsQueryOptions } from "./queries.ts";
+import {
+  analyticsSummaryQueryOptions,
+  analyticsTrendsQueryOptions,
+  topExpensesQueryOptions,
+} from "./queries.ts";
 import {
   balanceSeries,
   categoryChanges,
@@ -47,14 +49,11 @@ import {
   savingsRate,
   shortDay,
   shortMonth,
-  topExpenses,
   type Direction,
   type PeriodKey,
 } from "./view.ts";
 
 const CARD = "rounded-24 border border-border bg-card";
-
-const MAX_PAGES = 20;
 
 export function AnalyticsPage() {
   const api = useApi();
@@ -234,61 +233,12 @@ function Dashboard({ timezone }: { timezone: string }) {
   const categories = useQuery(categoriesQueryOptions(api));
   const wallets = useQuery({ ...walletsQueryOptions(api, currency), enabled });
 
-  const expenseRows = useInfiniteQuery({
-    ...transactionsQueryOptions(
-      api,
-      toQuery(
-        {
-          search: "",
-          walletId,
-          categoryId: "",
-          type: "expense",
-          flag: "",
-          from: selectedRange.from,
-          to: selectedRange.to,
-        },
-        "",
-        currency,
-      ),
-    ),
-    enabled,
+  // Asked of the server, which looks at the whole period rather than the pages loaded here.
+  const largest = useQuery({
+    ...topExpensesQueryOptions(api, { ...selectedRange, ...(base ?? fallback) }),
+    enabled: enabled && layout !== "mobile",
+    placeholderData: (data) => data,
   });
-
-  const refundRows = useInfiniteQuery({
-    ...transactionsQueryOptions(
-      api,
-      toQuery(
-        {
-          search: "",
-          walletId,
-          categoryId: "",
-          type: "income",
-          flag: "",
-          from: selectedRange.from,
-          to: selectedRange.to,
-        },
-        "",
-        currency,
-      ),
-    ),
-    enabled,
-  });
-
-  const refundPages = refundRows.data?.pages.length ?? 0;
-
-  useEffect(() => {
-    if (refundRows.hasNextPage && !refundRows.isFetchingNextPage && refundPages < MAX_PAGES) {
-      void refundRows.fetchNextPage();
-    }
-  }, [refundRows, refundPages]);
-
-  const pages = expenseRows.data?.pages.length ?? 0;
-
-  useEffect(() => {
-    if (expenseRows.hasNextPage && !expenseRows.isFetchingNextPage && pages < MAX_PAGES) {
-      void expenseRows.fetchNextPage();
-    }
-  }, [expenseRows, pages]);
 
   const failed = [trends, walletTrends, summary, categories, wallets].find(
     (result) => result.isError,
@@ -738,13 +688,6 @@ function Dashboard({ timezone }: { timezone: string }) {
     </section>
   );
 
-  const tops = topExpenses(
-    expenseRows.data?.pages.flatMap((page) => page.transactions) ?? [],
-    display,
-    5,
-    refundRows.data?.pages.flatMap((page) => page.transactions) ?? [],
-  );
-
   const topCard = mobile ? null : (
     <section
       aria-label={t("analytics.top.title")}
@@ -752,8 +695,12 @@ function Dashboard({ timezone }: { timezone: string }) {
     >
       <h2 className="mb-1.5 text-18 font-extrabold">{t("analytics.top.title")}</h2>
 
+      {largest.data?.expenses.length === 0 ? (
+        <p className="text-14 text-muted-foreground">{t("analytics.top.empty")}</p>
+      ) : null}
+
       <ol>
-        {tops.map((entry, index) => (
+        {largest.data?.expenses.map((entry, index) => (
           <li
             key={entry.transaction.id}
             className="flex items-center gap-3 border-t border-sidebar-border py-2.5"

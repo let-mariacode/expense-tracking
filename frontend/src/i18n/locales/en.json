@@ -910,7 +910,8 @@
       "change_many": "Change: {{amount}} over {{count}} months"
     },
     "top": {
-      "title": "Largest expenses"
+      "title": "Largest expenses",
+      "empty": "No expenses in this period yet."
     },
     "emptyTitle": "No data for analytics yet",
     "emptyText": "Add transactions or import a statement and analytics will appear here.",

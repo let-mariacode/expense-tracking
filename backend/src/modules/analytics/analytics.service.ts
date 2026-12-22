@@ -1,8 +1,10 @@
 import type { Database } from "../../infrastructure/database/client.js";
 import { forEachPaced } from "../../shared/async/pacer.js";
 import { unauthorized } from "../../shared/errors/app-error.js";
+import { Decimal } from "../../shared/money/decimal.js";
 import type { RatesService } from "../currencies/rates.service.js";
 import type { UnavailableReason } from "../currencies/rates.types.js";
+import { createSplitsRepository } from "../transactions/splits.repository.js";
 import { createUsersRepository } from "../users/users.repository.js";
 
 import {
@@ -19,6 +21,14 @@ export interface AnalyticsParams {
   from: string;
   to: string;
   excludeTransfers: boolean;
+  displayCurrency?: string | undefined;
+  walletId?: string | undefined;
+}
+
+export interface TopExpensesParams {
+  from: string;
+  to: string;
+  limit: number;
   displayCurrency?: string | undefined;
   walletId?: string | undefined;
 }
@@ -40,6 +50,7 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
 
   const users = createUsersRepository(db);
   const repo = createAnalyticsRepository(db);
+  const splits = createSplitsRepository(db);
 
   async function load(userId: string, params: AnalyticsParams): Promise<Report> {
     const user = await users.findById(userId);
@@ -108,6 +119,58 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
   }
 
   return {
+    async topExpenses(userId: string, params: TopExpensesParams) {
+      const user = await users.findById(userId);
+
+      if (!user) throw unauthorized();
+
+      const displayCurrency = params.displayCurrency ?? user.baseCurrency;
+
+      const candidates = await repo.findLargestExpenses(
+        userId,
+        { ...params, timezone: user.timezone },
+        params.limit,
+      );
+
+      const conversions = await ratesService.convertAtTransactionDates(
+        candidates.map((row) => ({
+          id: row.id,
+          occurredAt: row.occurredAt,
+          amount: row.net,
+          currency: row.currency,
+        })),
+        displayCurrency,
+      );
+
+      const largest = candidates
+        .flatMap((row) => {
+          const converted = conversions.get(row.id);
+
+          return converted?.status === "ok" ? [{ ...row, amount: converted.amount }] : [];
+        })
+        .toSorted(
+          (a, b) =>
+            new Decimal(b.amount).comparedTo(a.amount) ||
+            b.occurredAt.getTime() - a.occurredAt.getTime() ||
+            a.id.localeCompare(b.id),
+        )
+        .slice(0, params.limit);
+
+      const ids = largest.map((row) => row.id);
+
+      const rows = new Map((await repo.findByIds(userId, ids)).map((row) => [row.id, row]));
+      const parts = await splits.forTransactions(userId, ids);
+
+      return {
+        displayCurrency,
+        items: largest.flatMap(({ id, amount }) => {
+          const transaction = rows.get(id);
+
+          return transaction ? [{ transaction, splits: parts.get(id) ?? [], amount }] : [];
+        }),
+      };
+    },
+
     async summary(
       userId: string,
       params: AnalyticsParams,

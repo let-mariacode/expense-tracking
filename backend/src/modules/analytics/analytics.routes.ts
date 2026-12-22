@@ -1,10 +1,13 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import { toTransactionResponse } from "../transactions/transactions.schemas.js";
 
 import {
   summaryQuerySchema,
   summaryResponseSchema,
+  topExpensesQuerySchema,
+  topExpensesResponseSchema,
   toUnconvertedResponse,
   trendsQuerySchema,
   trendsResponseSchema,
@@ -69,6 +72,40 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
         income_count: result.incomeCount,
         expense_categories: categories(result.expenseCategories),
         income_categories: categories(result.incomeCategories),
+      };
+    },
+  );
+
+  app.get(
+    "/analytics/top-expenses",
+    {
+      schema: {
+        ...common,
+        summary: "The largest purchases of a date range",
+        description:
+          "Looks at the whole range, not at a page of it. Transfers between the user's wallets " +
+          "are left out, as are fully refunded purchases and those with no rate for their day.",
+        querystring: topExpensesQuerySchema,
+        response: { 200: topExpensesResponseSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const query = request.query;
+
+      const result = await analyticsService.topExpenses(request.userId, {
+        from: query.from,
+        to: query.to,
+        limit: query.limit,
+        displayCurrency: query.display_currency,
+        walletId: query.wallet_id,
+      });
+
+      return {
+        display_currency: result.displayCurrency,
+        expenses: result.items.map(({ transaction, splits, amount }) => ({
+          transaction: toTransactionResponse(transaction, splits),
+          amount,
+        })),
       };
     },
   );

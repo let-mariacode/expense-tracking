@@ -4,6 +4,7 @@ import {
   accountExportSchema,
   analyticsSummarySchema,
   analyticsTrendsSchema,
+  topExpensesSchema,
   authResponseSchema,
   categoryListSchema,
   categorySchema,
@@ -521,6 +522,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
     getAnalyticsSummary: (params: AnalyticsParams) =>
       request(`/api/v1/analytics/summary?${analyticsQuery(params)}`, {
         schema: analyticsSummarySchema,
+      }),
+
+    getTopExpenses: (params: AnalyticsParams) =>
+      request(`/api/v1/analytics/top-expenses?${analyticsQuery(params)}`, {
+        schema: topExpensesSchema,
       }),
 
     getAnalyticsTrends: (params: AnalyticsParams, interval: TrendInterval) =>

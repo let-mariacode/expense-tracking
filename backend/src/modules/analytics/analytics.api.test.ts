@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -548,5 +549,70 @@ describe("GET /analytics/trends", () => {
     ["from after to", "from=2026-12-31&to=2026-12-01"],
   ])("rejects %s", async (_name, query) => {
     expect((await alice.get(`/analytics/trends?${query}`)).statusCode).toBe(400);
+  });
+});
+
+describe("GET /analytics/top-expenses", () => {
+  const top = async (query: string) => {
+    const res = await alice.get(`/analytics/top-expenses?${query}`);
+
+    expect(res.statusCode).toBe(200);
+
+    return res.json<{ expenses: { transaction: { id: string }; amount: string }[] }>().expenses;
+  };
+
+  it("finds the largest purchase behind more than a thousand newer ones", async () => {
+    const uah = await wallet(alice, "UAH");
+
+    const oldest = await add(alice, uah, "-9000", "2026-12-01T08:00:00Z");
+
+    const [template] = await db.select().from(transactions);
+
+    await db.insert(transactions).values(
+      Array.from({ length: 1_200 }, () => ({
+        userId: template!.userId,
+        walletId: uah,
+        source: "manual" as const,
+        occurredAt: new Date("2026-12-02T09:00:00Z"),
+        amount: "-10",
+        currency: "UAH",
+        settlementAmount: "-10",
+        settlementCurrency: "UAH",
+        description: "test",
+        normalizedDescription: "test",
+      })),
+    );
+
+    const [first, ...rest] = await top("from=2026-12-01&to=2026-12-31");
+
+    expect(first).toMatchObject({ transaction: { id: oldest }, amount: "9000.00" });
+    expect(rest).toHaveLength(4);
+  });
+
+  it("ranks in the display currency, less refunds, within the owner's data", async () => {
+    const uah = await wallet(alice, "UAH");
+    const usd = await wallet(alice, "USD");
+
+    const hryvnias = await add(alice, uah, "-500", "2026-12-01T09:00:00Z");
+    const dollars = await add(alice, usd, "-20", "2026-12-01T10:00:00Z");
+    const returned = await add(alice, uah, "-900", "2026-12-02T09:00:00Z");
+    const refund = await add(alice, uah, "850", "2026-12-02T10:00:00Z");
+
+    await db
+      .update(transactions)
+      .set({ refundOfTransactionId: returned })
+      .where(eq(transactions.id, refund));
+
+    const result = await top("from=2026-12-01&to=2026-12-31");
+
+    expect(result.map((entry) => [entry.transaction.id, entry.amount])).toEqual([
+      [dollars, "800.00"],
+      [hryvnias, "500.00"],
+      [returned, "50.00"],
+    ]);
+
+    const other = await bob.get("/analytics/top-expenses?from=2026-12-01&to=2026-12-31");
+
+    expect(other.json()).toMatchObject({ expenses: [] });
   });
 });

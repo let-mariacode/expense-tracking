@@ -270,6 +270,11 @@ export const analyticsSummarySchema = z.object({
 
 export type AnalyticsSummary = z.infer<typeof analyticsSummarySchema>;
 
+export const topExpensesSchema = z.object({
+  display_currency: currencyCode,
+  expenses: z.array(z.object({ transaction: transactionSchema, amount: decimalString })),
+});
+
 export const analyticsTrendsSchema = z.object({
   from: z.string(),
   to: z.string(),

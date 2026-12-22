@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
+import { transactionResponseSchema } from "../transactions/transactions.schemas.js";
 
 import type { AnalyticsService } from "./analytics.service.js";
 
@@ -73,6 +74,30 @@ export const trendsQuerySchema = z
       checkRange(query, context, MAX_DAILY_RANGE_DAYS, "A range with one point per day");
     } else checkRange(query, context, MAX_RANGE_DAYS, "The range");
   });
+
+export const topExpensesQuerySchema = z
+  .object({
+    from: rangeFields.from,
+    to: rangeFields.to,
+    display_currency: rangeFields.display_currency,
+    wallet_id: rangeFields.wallet_id,
+    limit: z.coerce.number().int().min(1).max(20).default(5),
+  })
+  .superRefine((query, context) => checkRange(query, context, MAX_RANGE_DAYS, "The range"));
+
+export const topExpensesResponseSchema = z.object({
+  display_currency: z.string(),
+  expenses: z
+    .array(
+      z.object({
+        transaction: transactionResponseSchema,
+        amount: z
+          .string()
+          .describe("Positive, in the display currency, less the linked refunds of the range"),
+      }),
+    )
+    .describe("Largest first"),
+});
 
 const unconvertedSchema = z.object({
   count: z.number().int(),

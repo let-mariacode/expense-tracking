@@ -1,4 +1,4 @@
-import type { CategoryTotal, Transaction, TrendPoint } from "@/api/schemas.ts";
+import type { CategoryTotal, TrendPoint } from "@/api/schemas.ts";
 import { addDays, startOfMonth } from "@/lib/dates.ts";
 import {
   compareAmounts,
@@ -164,52 +164,4 @@ export function categoryChanges(
 
       return result ? [{ id: entry.category_id, ...result }] : [];
     });
-}
-
-export interface TopExpense {
-  transaction: Transaction;
-  amount: string;
-}
-
-function displayAmount(transaction: Transaction, currency: string): string | null {
-  const conversion = transaction.converted;
-
-  if (conversion?.status === "ok" && conversion.currency === currency) return conversion.amount;
-
-  return transaction.settlement_currency === currency ? transaction.settlement_amount : null;
-}
-
-export function topExpenses(
-  rows: readonly Transaction[],
-  currency: string,
-  limit: number,
-  refunds: readonly Transaction[] = [],
-): TopExpense[] {
-  const refunded = new Map<string, string>();
-
-  for (const refund of refunds) {
-    const target = refund.refund_of_transaction_id;
-
-    const amount = displayAmount(refund, currency);
-
-    if (target === null || amount === null || amount.startsWith("-")) continue;
-
-    refunded.set(target, sumAmounts([refunded.get(target) ?? "0", amount]));
-  }
-
-  const entries = rows.flatMap((transaction) => {
-    if (transaction.transfer_transaction_id !== null) return [];
-
-    const amount = displayAmount(transaction, currency);
-
-    if (amount === null || !amount.startsWith("-")) return [];
-
-    const back = refunded.get(transaction.id);
-
-    const net = back === undefined ? amount.slice(1) : subtractAmounts(amount.slice(1), back);
-
-    return compareAmounts(net, "0") > 0 ? [{ transaction, amount: net }] : [];
-  });
-
-  return entries.toSorted((a, b) => compareAmounts(b.amount, a.amount)).slice(0, limit);
 }

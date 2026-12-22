@@ -11,6 +11,12 @@ export const analyticsSummaryQueryOptions = (api: ApiClient, params: AnalyticsPa
     queryFn: () => api.getAnalyticsSummary(params),
   });
 
+export const topExpensesQueryOptions = (api: ApiClient, params: AnalyticsParams) =>
+  queryOptions({
+    queryKey: [...analyticsQueryKey, "top-expenses", params],
+    queryFn: () => api.getTopExpenses(params),
+  });
+
 export const analyticsTrendsQueryOptions = (
   api: ApiClient,
   params: AnalyticsParams,
