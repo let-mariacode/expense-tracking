@@ -29,6 +29,7 @@ import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
 import { monobankErrorKey } from "@/features/monobank/errors.ts";
 import { monobankQueryKey, monobankQueryOptions } from "@/features/monobank/queries.ts";
 import { useCooldown } from "@/features/monobank/use-cooldown.ts";
+import { useMonobankAvailable } from "@/features/monobank/use-monobank-available.ts";
 import { useSyncLabel } from "@/features/monobank/use-sync-label.ts";
 import { toQuery } from "@/features/transactions/filters.ts";
 import { transactionsQueryOptions } from "@/features/transactions/queries.ts";
@@ -72,7 +73,10 @@ interface Sync {
   short: string | undefined;
 }
 
-/** A manual Monobank sync; null when there is no working connection to synchronize. */
+/**
+ * A manual Monobank sync; null when there is no working connection to synchronize, and nothing at
+ * all when the server is not set up for Monobank.
+ */
 function SyncAction(props: {
   children: (sync: Sync | null) => React.ReactNode;
   className?: string;
@@ -93,7 +97,9 @@ function SyncAction(props: {
     },
   });
 
-  if (!status.data?.connected || status.data.status !== "active") return props.children(null);
+  if (!status.data?.available) return null;
+
+  if (!status.data.connected || status.data.status !== "active") return props.children(null);
 
   const syncing =
     sync.isPending || status.data.accounts.some((account) => !account.archived && account.syncing);
@@ -302,8 +308,10 @@ function QuickTiles() {
 
   const icon = "size-5.5 text-accent-icon";
 
+  const monobankAvailable = useMonobankAvailable();
+
   return (
-    <div className="grid grid-cols-4 gap-2.5">
+    <div className={cn("grid gap-2.5", monobankAvailable ? "grid-cols-4" : "grid-cols-3")}>
       <button type="button" className={tile} onClick={dialog.openAdd}>
         <Plus aria-hidden className={icon} />
         {t("home.add")}

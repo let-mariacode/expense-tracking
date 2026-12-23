@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { walletTypeSchema, type Wallet, type WalletType } from "@/api/schemas.ts";
@@ -13,6 +14,7 @@ import { Segmented } from "@/components/ui/segmented.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { currenciesQueryOptions } from "@/features/currencies/queries.ts";
+import { useMonobankAvailable } from "@/features/monobank/use-monobank-available.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { isAmountTooLarge, parseAmountInput } from "@/lib/amount-input.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
@@ -42,6 +44,7 @@ export function WalletForm(props: {
   const { t } = useTranslation();
   const me = useQuery(meQueryOptions(api));
   const currencies = useQuery(currenciesQueryOptions(api));
+  const monobankAvailable = useMonobankAvailable();
 
   const [name, setName] = useState(wallet?.name ?? "");
   const [type, setType] = useState<WalletType>(wallet?.type ?? "bank_card");
@@ -125,10 +128,15 @@ export function WalletForm(props: {
     label: t(`wallets.kinds.${option}`),
   }));
 
-  const sourceOptions = SOURCES.map((option) => ({
-    value: option,
-    label: t(`wallets.source.${option}`),
-  }));
+  // A Monobank account is not typed in here: it is connected, and its wallet made, on its page.
+  const connecting = !wallet && source === "monobank";
+
+  const sourceOptions = SOURCES.filter((option) => option !== "monobank" || monobankAvailable).map(
+    (option) => ({
+      value: option,
+      label: t(`wallets.source.${option}`),
+    }),
+  );
 
   const typeField = (
     <div className="grid gap-2">
@@ -210,11 +218,15 @@ export function WalletForm(props: {
 
   return (
     <form className="grid gap-4.5" onSubmit={onSubmit} noValidate>
-      {nameField}
+      {connecting ? null : (
+        <>
+          {nameField}
 
-      {typeField}
+          {typeField}
 
-      {money}
+          {money}
+        </>
+      )}
 
       {sourceField}
 
@@ -235,13 +247,21 @@ export function WalletForm(props: {
           </Button>
         ) : null}
 
-        <Button type="submit" size="lg" className="flex-2" disabled={save.isPending}>
-          {save.isPending
-            ? t("common.saving")
-            : wallet
-              ? t("common.save")
-              : t("wallets.createSubmit")}
-        </Button>
+        {connecting ? (
+          <Button asChild size="lg" className="flex-2">
+            <Link to="/monobank" onClick={props.onDone}>
+              {t("wallets.connectMonobank")}
+            </Link>
+          </Button>
+        ) : (
+          <Button type="submit" size="lg" className="flex-2" disabled={save.isPending}>
+            {save.isPending
+              ? t("common.saving")
+              : wallet
+                ? t("common.save")
+                : t("wallets.createSubmit")}
+          </Button>
+        )}
       </div>
 
       {wallet ? (

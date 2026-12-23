@@ -160,14 +160,6 @@ describe("wallets screen", () => {
 
     await user.type(panel.getByLabelText("Name"), "Savings");
 
-    await user.click(
-      within(panel.getByRole("radiogroup", { name: "Data source" })).getByRole("radio", {
-        name: "Monobank",
-      }),
-    );
-
-    expect(panel.getByText(/The account will be linked to Monobank/)).toBeInTheDocument();
-
     await user.click(panel.getByRole("button", { name: "Create wallet" }));
 
     expect(
@@ -184,6 +176,37 @@ describe("wallets screen", () => {
       currency: "UAH",
       initial_balance: "0",
     });
+  });
+
+  it("sends the Monobank choice to the connection page instead of making a wallet", async () => {
+    const user = renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "+ New wallet" }));
+
+    const panel = within(await screen.findByRole("dialog"));
+
+    await user.click(await panel.findByRole("radio", { name: "Monobank" }));
+
+    expect(panel.getByText(/The account will be linked to Monobank/)).toBeInTheDocument();
+    expect(panel.queryByLabelText("Name")).not.toBeInTheDocument();
+
+    await user.click(panel.getByRole("link", { name: "Connect Monobank" }));
+
+    expect(await screen.findByRole("heading", { name: "Monobank" })).toBeInTheDocument();
+    expect(backend.count("POST", "/api/v1/wallets")).toBe(0);
+  });
+
+  it("offers no Monobank when the server is not set up for it", async () => {
+    backend.monobankAvailable = false;
+
+    const user = renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "+ New wallet" }));
+
+    const panel = within(await screen.findByRole("dialog"));
+
+    expect(panel.getByRole("radio", { name: "Manual" })).toBeInTheDocument();
+    expect(panel.queryByRole("radio", { name: "Monobank" })).not.toBeInTheDocument();
   });
 
   it("validates the name before sending", async () => {

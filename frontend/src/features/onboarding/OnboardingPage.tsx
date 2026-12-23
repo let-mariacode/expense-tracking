@@ -14,6 +14,7 @@ import { AiConsentDialog } from "@/features/auth/AiConsentDialog.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { currenciesQueryOptions } from "@/features/currencies/queries.ts";
+import { useMonobankAvailable } from "@/features/monobank/use-monobank-available.ts";
 import { walletsQueryKey } from "@/features/wallets/queries.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { isAmountTooLarge, parseAmountInput } from "@/lib/amount-input.ts";
@@ -78,6 +79,7 @@ export function OnboardingPage() {
   const { t } = useTranslation();
   const me = useQuery(meQueryOptions(api));
   const currencies = useQuery(currenciesQueryOptions(api));
+  const monobankAvailable = useMonobankAvailable();
 
   const [step, setStep] = useState<Step>(1);
   const [name, setName] = useState("");
@@ -222,7 +224,9 @@ export function OnboardingPage() {
             />
 
             <div className="flex flex-col gap-3">
-              {ONBOARDING_METHODS.map((method) => {
+              {ONBOARDING_METHODS.filter(
+                (method) => method !== "monobank" || monobankAvailable,
+              ).map((method) => {
                 const title = t(`onboarding.methods.${method}.title`);
                 const selected = methods.includes(method);
 

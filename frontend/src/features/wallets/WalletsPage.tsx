@@ -14,6 +14,7 @@ import { ErrorCard } from "@/components/ui/error-state.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
+import { useMonobankAvailable } from "@/features/monobank/use-monobank-available.ts";
 import { useSyncLabel } from "@/features/monobank/use-sync-label.ts";
 import { transactionsQueryOptions } from "@/features/transactions/queries.ts";
 import { TransactionAmount } from "@/features/transactions/TransactionList.tsx";
@@ -179,6 +180,7 @@ function Loading({ layout }: { layout: ShellLayout }) {
 
 export function WalletsPage() {
   const api = useApi();
+  const monobankAvailable = useMonobankAvailable();
   const { t, i18n } = useTranslation();
   const layout: ShellLayout = useLayout();
   const { currency: displayCurrency } = useDisplayCurrency();
@@ -250,9 +252,11 @@ export function WalletsPage() {
               <>
                 {newWalletButton}
 
-                <Button asChild variant="secondary" size="lg">
-                  <Link to="/monobank">{t("wallets.connectMonobank")}</Link>
-                </Button>
+                {monobankAvailable ? (
+                  <Button asChild variant="secondary" size="lg">
+                    <Link to="/monobank">{t("wallets.connectMonobank")}</Link>
+                  </Button>
+                ) : null}
               </>
             }
           >
