@@ -32,6 +32,7 @@ const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     REFRESH_COOKIE_SECURE: z.stringbool().default(true),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    AUTH_REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
     AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
     USER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     USER_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
@@ -118,7 +119,8 @@ export interface AuthConfig {
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
   refreshCookieSecure: boolean;
-  rateLimit: { max: number; windowSeconds: number } | false;
+  /** `refreshMax`: every open tab renews its session, so this route gets more room than login. */
+  rateLimit: { max: number; refreshMax?: number; windowSeconds: number } | false;
   /** All authenticated requests of one account; absent or false means no limit. */
   userRateLimit?: { max: number; windowSeconds: number } | false;
 }
@@ -173,6 +175,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       refreshCookieSecure: env.REFRESH_COOKIE_SECURE,
       rateLimit: {
         max: env.AUTH_RATE_LIMIT_MAX,
+        refreshMax: env.AUTH_REFRESH_RATE_LIMIT_MAX,
         windowSeconds: env.AUTH_RATE_LIMIT_WINDOW_SECONDS,
       },
       userRateLimit: {

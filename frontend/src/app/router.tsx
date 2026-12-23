@@ -17,6 +17,7 @@ import { meQueryOptions } from "../features/auth/queries.ts";
 import { isOnboardingDone } from "../features/onboarding/onboarding-flag.ts";
 import { walletsQueryOptions } from "../features/wallets/queries.ts";
 
+import { ConnectionLost, isUnreachable } from "./ConnectionLost.tsx";
 import { AppLayout } from "./layouts/AppLayout.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import type { Session } from "./session.ts";
@@ -80,7 +81,10 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 });
 
 const redirectToApp = async ({ context }: { context: RouterContext }) => {
-  if (await context.session.isAuthenticated()) throw redirect({ to: "/" });
+  // Without an answer the sign-in page is shown as it is: it reports its own connection errors.
+  const signedIn = await context.session.isAuthenticated().catch(() => false);
+
+  if (signedIn) throw redirect({ to: "/" });
 };
 
 const loginRoute = createRoute({
@@ -236,8 +240,10 @@ function Loading() {
   return <output className="block p-6 text-sm text-muted-foreground">{t("common.loading")}</output>;
 }
 
-function RouteError() {
+function RouteError({ error }: { error: unknown }) {
   const { t } = useTranslation();
+
+  if (isUnreachable(error)) return <ConnectionLost error={error} />;
 
   return (
     <div role="alert" className="p-6 text-sm">

@@ -49,6 +49,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details: readonly ErrorDetail[] = [],
+    /** From the Retry-After header, when the server says how long to wait. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
 
@@ -85,16 +87,28 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+function retryAfter(response: Response): number | undefined {
+  const seconds = Number(response.headers.get("retry-after") ?? "");
+
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   const parsed = errorResponseSchema.safeParse(await readJson(response));
 
   if (parsed.success) {
     const { code, message, details } = parsed.data.error;
 
-    return new ApiError(response.status, code, message, details ?? []);
+    return new ApiError(response.status, code, message, details ?? [], retryAfter(response));
   }
 
-  return new ApiError(response.status, "http_error", `Request failed (${response.status})`);
+  return new ApiError(
+    response.status,
+    "http_error",
+    `Request failed (${response.status})`,
+    [],
+    retryAfter(response),
+  );
 }
 
 const noContent = z.undefined();
@@ -154,13 +168,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
   type RefreshOutcome = "renewed" | "denied" | "unavailable";
 
-  let lastRefreshFailure: Response | null = null;
+  // Why the last renewal could not be done, when the server did not say the session is over.
+  let refreshFailure: unknown;
 
   async function refreshOnce(): Promise<RefreshOutcome> {
     const response = await send("/api/v1/auth/refresh", { method: "POST" });
 
     if (response.status === 429 || response.status >= 500) {
-      lastRefreshFailure = response;
+      refreshFailure = await toApiError(response);
 
       return "unavailable";
     }
@@ -180,7 +195,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
     refreshing ??= (async () => {
       try {
         return await (locks ? locks.request(REFRESH_LOCK, refreshOnce) : refreshOnce());
-      } catch {
+      } catch (error) {
+        refreshFailure = error;
+
         return "unavailable" as const;
       } finally {
         refreshing = null;
@@ -223,7 +240,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const outcome =
         accessToken !== null && accessToken !== tokenUsed ? "renewed" : await refreshWithOutcome();
 
-      if (outcome === "unavailable") throw await toApiError(lastRefreshFailure ?? response);
+      if (outcome === "unavailable") throw refreshFailure;
 
       if (outcome === "denied") {
         endSession();
@@ -258,6 +275,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
     isAuthenticated: () => accessToken !== null,
 
     refresh,
+
+    /** Picks the session up from the cookie. Throws when the server cannot tell whether it holds. */
+    async restore(): Promise<void> {
+      if ((await refreshWithOutcome()) === "unavailable") throw refreshFailure;
+    },
 
     onSessionEnded(listener: () => void): () => void {
       sessionEndedListeners.add(listener);

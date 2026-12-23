@@ -139,6 +139,9 @@
     "display": "Show in"
   },
   "routes": {
+    "offlineTitle": "No connection to the server",
+    "offlineText": "You are still signed in. Trying again in {{seconds}} s.",
+    "offlineRetry": "Try again now",
     "notFoundEyebrow": "Error 404",
     "notFoundTitle": "Page not found",
     "notFoundText": "This page doesn't exist or its address has changed. Your wallets and transactions are safe.",

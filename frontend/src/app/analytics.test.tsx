@@ -248,6 +248,21 @@ describe("analytics page", () => {
     expect(await section.findByText("No expenses in this period yet.")).toBeInTheDocument();
   });
 
+  it("keeps a signed-in user while the server cannot renew the session, then opens", async () => {
+    backend.refreshStatus = 429;
+
+    renderApp();
+
+    expect(await screen.findByText("No connection to the server")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Log in" })).not.toBeInTheDocument();
+
+    backend.refreshStatus = null;
+
+    expect(
+      await screen.findByRole("heading", { name: "Analytics" }, { timeout: 4_000 }),
+    ).toBeInTheDocument();
+  });
+
   it("describes the balance chart for screen readers", async () => {
     renderApp();
 

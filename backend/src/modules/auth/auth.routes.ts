@@ -34,6 +34,11 @@ export const authRoutes: FastifyPluginAsyncZod<{
 
   const routeConfig = rateLimit ? { rateLimit } : {};
 
+  const refreshConfig =
+    rateLimit && config.rateLimit
+      ? { rateLimit: { ...rateLimit, max: config.rateLimit.refreshMax ?? config.rateLimit.max } }
+      : {};
+
   // A second limit on login, by account: it holds when the attacker changes addresses.
   // Only failures count, because a successful login gives its attempt back.
   const loginByEmail =
@@ -116,7 +121,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
   app.post(
     "/auth/refresh",
     {
-      config: routeConfig,
+      config: refreshConfig,
       schema: {
         tags: ["auth"],
         summary: "Rotate the refresh-token cookie and get a new access token",

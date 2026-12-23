@@ -498,6 +498,7 @@ export function fakeBackend() {
     lastForm: {} as Record<string, string>,
     transactions: [] as Row[],
     pageSize: 50,
+    refreshStatus: null as number | null,
     analyticsSummary: null as Record<string, unknown> | null,
     analyticsTrends: null as Record<string, unknown> | null,
     analyticsQueries: [] as URLSearchParams[],
@@ -626,6 +627,14 @@ export function fakeBackend() {
 
         case "POST /api/v1/auth/refresh": {
           await tick();
+
+          if (state.refreshStatus) {
+            const answer = error(state.refreshStatus, "rate_limited", "Try later");
+
+            answer.headers.set("retry-after", "1");
+
+            return answer;
+          }
 
           if (!state.hasRefreshCookie) {
             return error(401, "invalid_refresh_token", "Refresh token is missing");

@@ -14,7 +14,7 @@ describe("loadConfig", () => {
     expect(config.port).toBe(3000);
     expect(config.auth.accessTokenTtlSeconds).toBe(900);
     expect(config.auth.refreshTokenTtlDays).toBe(30);
-    expect(config.auth.rateLimit).toEqual({ max: 10, windowSeconds: 60 });
+    expect(config.auth.rateLimit).toEqual({ max: 10, refreshMax: 60, windowSeconds: 60 });
   });
 
   it("rejects a short JWT secret without echoing its value", () => {

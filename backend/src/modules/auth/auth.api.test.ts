@@ -459,6 +459,27 @@ describe("rate limiting", () => {
   });
 });
 
+describe("the refresh limit", () => {
+  it("is apart from the login limit and wider", async () => {
+    const limited = await createTestApp(db, {
+      rateLimit: { max: 1, refreshMax: 3, windowSeconds: 60 },
+    });
+
+    try {
+      const refresh = () => limited.inject({ method: "POST", url: "/api/v1/auth/refresh" });
+
+      for (let i = 0; i < 3; i++) expect((await refresh()).statusCode).toBe(401);
+
+      const fourth = await refresh();
+
+      expect(fourth.statusCode).toBe(429);
+      expect(fourth.headers["retry-after"]).toBeDefined();
+    } finally {
+      await limited.close();
+    }
+  });
+});
+
 describe("database constraints", () => {
   it("rejects non-lowercase emails and malformed currencies at the database level", async () => {
     await expect(
