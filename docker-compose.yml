@@ -71,8 +71,16 @@ services:
       TRUST_PROXY: "true"
       # Plain HTTP on localhost: browsers accept it for localhost, a real host needs HTTPS and true.
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      # An empty value means the default of the backend, as if the variable were not set.
+      MONOBANK_MODE: ${MONOBANK_MODE:-}
       MONOBANK_TOKEN_KEYS: ${MONOBANK_TOKEN_KEYS:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      LLM_MODE: ${LLM_MODE:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      DOCS_MODE: ${DOCS_MODE:-}
+      DOCS_USERNAME: ${DOCS_USERNAME:-}
+      DOCS_PASSWORD: ${DOCS_PASSWORD:-}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     depends_on:
       migrate:
