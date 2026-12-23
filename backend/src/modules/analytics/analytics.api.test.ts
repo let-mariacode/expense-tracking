@@ -337,7 +337,7 @@ describe("GET /analytics/summary", () => {
 
   it("counts one wallet when asked, and nothing from another user's wallet", async () => {
     const card = await wallet(alice, "UAH");
-    const cash = await wallet(alice, "UAH");
+    const cash = await wallet(alice, "UAH", "Cash");
     const theirs = await wallet(bob, "UAH");
 
     await add(alice, card, "-10", "2026-12-01T10:00:00Z");

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { formatThousands } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
-import { shortMonth, type MonthPoint } from "./view.ts";
+import { shortMonth, type MonthPoint, balanceRange } from "./view.ts";
 
 const DENSE_FROM = 12;
 
@@ -226,16 +226,13 @@ export function BalanceChart(props: {
   const { t, i18n } = useTranslation();
   const ukrainian = i18n.language.startsWith("uk");
   const values = props.balances.map(Number);
-  const low = Math.min(...values);
-  const high = Math.max(...values);
+  const [low, high] = balanceRange(values);
 
-  const pad = (high - low) * 0.15 || Math.abs(high) * 0.1 || 1;
-
-  const gridlines = niceTicks(low - pad, high + pad);
+  const gridlines = niceTicks(low, high);
 
   const labelStep = (gridlines[1] ?? 1) - (gridlines[0] ?? 0);
-  const min = gridlines[0] ?? low - pad;
-  const max = gridlines.at(-1) ?? high + pad;
+  const min = gridlines[0] ?? low;
+  const max = gridlines.at(-1) ?? high;
 
   const { width: WIDTH, height: HEIGHT, bottom: BOTTOM } = chartSize(props.compact ?? false);
 

@@ -131,7 +131,7 @@ export function OnboardingPage() {
     const initial = parseAmountInput(balance, { minorUnits, allowNegative: true, allowZero: true });
 
     if (initial === null) {
-      setInvalid("validation.balanceInvalid");
+      setInvalid(minorUnits === 0 ? "validation.balanceInvalidWhole" : "validation.balanceInvalid");
 
       return;
     }

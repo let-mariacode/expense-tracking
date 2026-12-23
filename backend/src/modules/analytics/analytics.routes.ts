@@ -32,9 +32,11 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
         description:
           "Every transaction is converted to the display currency at the NBU rate of its own day " +
           "before anything is added up. Days are in the user's time zone. Expenses are transactions " +
-          "with a negative amount and are reported as positive numbers; a refund is positive and " +
-          "counts as income. Transactions with no rate for their day are listed in `unconverted` " +
-          "and left out of the totals.",
+          "with a negative amount and are reported as positive numbers. A refund linked to its " +
+          "purchase is not income: it is taken off the expenses of the purchase's category, in the " +
+          "period the refund arrived, so that period may be negative. An unlinked positive amount " +
+          "is income. Transactions with no rate for their day are listed in `unconverted` and left " +
+          "out of the totals.",
         querystring: summaryQuerySchema,
         response: { 200: summaryResponseSchema, ...errors },
       },

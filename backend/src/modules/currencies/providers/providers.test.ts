@@ -71,7 +71,7 @@ describe("NBU provider", () => {
 describe("Monobank provider", () => {
   const date = 1796200000;
 
-  it("uses the midpoint of buy and sell, or the cross rate, for pairs against UAH", async () => {
+  it("uses the sell rate, or the cross rate, for pairs against UAH", async () => {
     const fetch = json([
       { currencyCodeA: 840, currencyCodeB: 980, date, rateBuy: 41.2, rateSell: 41.6 },
       { currencyCodeA: 826, currencyCodeB: 980, date, rateCross: 52.5 },
@@ -82,14 +82,14 @@ describe("Monobank provider", () => {
     const rates = await createMonobankProvider({ fetch }).fetchCurrentRates();
 
     expect(rates.map((r) => [r.currency, r.rate])).toEqual([
-      ["USD", "41.4"],
+      ["USD", "41.6"],
       ["GBP", "52.5"],
     ]);
 
     expect(rates[0]?.effectiveAt.toISOString()).toBe(new Date(date * 1000).toISOString());
   });
 
-  it("prefers buy/sell over the cross rate and falls back to the cross rate for one-sided pairs", async () => {
+  it("prefers the sell rate and falls back to the cross rate", async () => {
     const fetch = json([
       { currencyCodeA: 840, currencyCodeB: 980, date, rateBuy: 41, rateSell: 42, rateCross: 99 },
       { currencyCodeA: 978, currencyCodeB: 980, date, rateBuy: 45, rateCross: 46 },
@@ -99,8 +99,9 @@ describe("Monobank provider", () => {
     const rates = await createMonobankProvider({ fetch }).fetchCurrentRates();
 
     expect(rates.map((r) => [r.currency, r.rate])).toEqual([
-      ["USD", "41.5"],
+      ["USD", "42"],
       ["EUR", "46"],
+      ["GBP", "53"],
     ]);
   });
 

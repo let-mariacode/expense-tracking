@@ -13,10 +13,12 @@ import {
 import { AppError, notFound } from "../../../shared/errors/app-error.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import { serializeMoney } from "../../../shared/money/money.js";
+import { normalizeText } from "../../../shared/text/normalize.js";
 import {
   createNotificationsRepository,
   notifySafely,
 } from "../../notifications/notifications.repository.js";
+import { createWalletsRepository } from "../../wallets/wallets.repository.js";
 
 import {
   MonobankError,
@@ -115,6 +117,14 @@ function providerError(err: unknown): unknown {
   }
 
   return new AppError(502, "monobank_unavailable", "Monobank is not available, try again later");
+}
+
+function freeName(wanted: string, taken: ReadonlySet<string>): string {
+  let name = wanted;
+
+  for (let n = 2; taken.has(normalizeText(name)); n += 1) name = `${wanted} (${n})`;
+
+  return name;
 }
 
 export function createMonobankService(deps: MonobankServiceDeps) {
@@ -276,9 +286,12 @@ export function createMonobankService(deps: MonobankServiceDeps) {
 
           const suffix = maskedPan ? ` *${maskedPan.slice(-4)}` : "";
 
-          const name = isJar
+          const bankName = isJar
             ? `Monobank jar${account.jarTitle ? ` ${account.jarTitle.slice(0, 60)}` : ""}`
             : `Monobank ${account.type}${suffix}`;
+
+          // The bank may name two accounts alike, or the user has taken the name by hand.
+          const name = freeName(bankName, await createWalletsRepository(tx).takenNames(userId));
 
           const [wallet] = await tx
             .insert(wallets)

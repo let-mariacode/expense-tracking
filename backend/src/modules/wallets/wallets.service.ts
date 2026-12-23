@@ -1,13 +1,24 @@
 import type { Database } from "../../infrastructure/database/client.js";
 import type { WalletRow } from "../../infrastructure/database/schema/index.js";
-import { invalidField, notFound } from "../../shared/errors/app-error.js";
+import { AppError, invalidField, notFound } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { hasValidMinorUnits } from "../../shared/money/money.js";
+import { normalizeText } from "../../shared/text/normalize.js";
 import { assertBalanceInRange } from "../transactions/limits.js";
 
 import { createWalletsRepository, type WalletWithBalance } from "./wallets.repository.js";
 
 export const walletNotFound = () => notFound("wallet_not_found", "Wallet not found");
+
+async function assertNameFree(tx: Database, userId: string, name: string): Promise<void> {
+  const repo = createWalletsRepository(tx);
+
+  await repo.lockNames(userId);
+
+  if ((await repo.takenNames(userId)).has(normalizeText(name))) {
+    throw new AppError(409, "wallet_name_taken", "A wallet with this name already exists");
+  }
+}
 
 function assertFitsCurrency(amount: string, currency: string): void {
   if (!hasValidMinorUnits(new Decimal(amount), currency)) {
@@ -39,7 +50,11 @@ export function createWalletsService(deps: { db: Database }) {
     ): Promise<WalletWithBalance> {
       assertFitsCurrency(input.initialBalance, input.currency);
 
-      const wallet = await repo.insert({ ...input, userId });
+      const wallet = await db.transaction(async (tx) => {
+        await assertNameFree(tx, userId, input.name);
+
+        return createWalletsRepository(tx).insert({ ...input, userId });
+      });
 
       return getWithBalance(userId, wallet.id);
     },
@@ -75,6 +90,11 @@ export function createWalletsService(deps: { db: Database }) {
       }
 
       await db.transaction(async (tx) => {
+        // Wallets that shared a name before this check keep it until one is renamed.
+        if (name !== undefined && normalizeText(name) !== normalizeText(wallet.name)) {
+          await assertNameFree(tx, userId, name);
+        }
+
         await createWalletsRepository(tx).update(userId, id, values);
 
         if (initialBalance !== undefined) await assertBalanceInRange(tx, id);

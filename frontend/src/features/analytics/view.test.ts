@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CategoryTotal } from "@/api/schemas.ts";
 
 import {
+  balanceRange,
   balanceSeries,
   categoryChanges,
   categoryShares,
@@ -105,5 +106,19 @@ describe("analytics view helpers", () => {
       { id: "b", direction: "less", percent: "12" },
       { id: "c", direction: "same", percent: "0" },
     ]);
+  });
+});
+
+describe("balanceRange", () => {
+  it("spans at least a fifth of the balance, so a small change stays small", () => {
+    expect(balanceRange([10_000, 10_010])).toEqual([9004, 11006]);
+  });
+
+  it("does not go below zero for a balance that never did", () => {
+    expect(balanceRange([0, 0])).toEqual([0, 100]);
+  });
+
+  it("keeps a margin around a wide change", () => {
+    expect(balanceRange([-1_000, 1_000])).toEqual([-1300, 1300]);
   });
 });

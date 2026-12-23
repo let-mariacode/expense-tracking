@@ -464,7 +464,7 @@ function RecentImports(props: {
                   ? t("imports.summary", {
                       imported: item.imported_count,
                       duplicates: item.duplicates_skipped,
-                      errors: item.error_count,
+                      count: item.error_count,
                     })
                   : t(`imports.status.${item.status}`)}
               </span>

@@ -57,9 +57,20 @@ export function categoryOf(
   categories: readonly Category[],
   t: TFunction,
 ): string | undefined {
-  const category = categories.find((candidate) => candidate.id === transaction.category_id);
+  const nameOf = (id: string | null) => {
+    const category = categories.find((candidate) => candidate.id === id);
 
-  return category ? categoryName(category, t) : undefined;
+    return category ? categoryName(category, t) : undefined;
+  };
+
+  // A split purchase is what its parts say, not what it was before the split.
+  const parts = transaction.splits ?? [];
+
+  if (parts.length === 0) return nameOf(transaction.category_id);
+
+  const names = parts.map((part) => nameOf(part.category_id) ?? t("analytics.uncategorized"));
+
+  return [...new Set(names)].join(", ");
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

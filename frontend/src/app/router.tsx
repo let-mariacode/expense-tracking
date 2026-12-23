@@ -178,6 +178,15 @@ const importsRoute = createRoute({
   component: ImportsPage,
 });
 
+// The address people type: the page lives at /imports.
+const importAliasRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/import",
+  beforeLoad: () => {
+    throw redirect({ to: "/imports", replace: true });
+  },
+});
+
 const monobankRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/monobank",
@@ -201,6 +210,7 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   forgotPasswordRoute,
   welcomeRoute,
+  importAliasRoute,
   appRoute.addChildren([
     indexRoute,
     transactionsRoute,

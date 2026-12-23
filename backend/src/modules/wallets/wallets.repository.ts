@@ -3,10 +3,12 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../../infrastructure/database/client.js";
 import {
   transactions,
+  users,
   wallets,
   type NewWalletRow,
   type WalletRow,
 } from "../../infrastructure/database/schema/index.js";
+import { normalizeText } from "../../shared/text/normalize.js";
 
 export type WalletWithBalance = WalletRow & { balance: string };
 
@@ -20,6 +22,25 @@ export function createWalletsRepository(db: Database) {
       if (!row) throw new Error("Insert returned no row");
 
       return row;
+    },
+
+    /** Holds the account, so that two requests cannot take the same name at once. */
+    async lockNames(userId: string): Promise<void> {
+      await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for("no key update");
+    },
+
+    /** Names of the user's wallets, archived ones too, as they are compared. */
+    async takenNames(userId: string): Promise<Set<string>> {
+      const rows = await db
+        .select({ name: wallets.name })
+        .from(wallets)
+        .where(eq(wallets.userId, userId));
+
+      return new Set(rows.map((row) => normalizeText(row.name)));
     },
 
     async findOwned(

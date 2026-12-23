@@ -549,7 +549,7 @@ describe("edit and delete", () => {
 
   it("moves between wallets of different currencies only with the new charge", async () => {
     const uah = await createWallet(alice);
-    const usd = await createWallet(alice, { currency: "USD" });
+    const usd = await createWallet(alice, { name: "Dollars", currency: "USD" });
     const tx = await addTx(alice, { wallet_id: uah.id, amount: "-100" });
 
     const refused = await alice.patch(`/transactions/${tx.id}`, { wallet_id: usd.id });
@@ -706,5 +706,26 @@ describe("limits of manual entry", () => {
 
     expect(later.statusCode).toBe(400);
     expect(later.json().error.details).toMatchObject([{ path: "body.occurred_at" }]);
+  });
+});
+
+describe("wallet names", () => {
+  it("are not shared by two wallets of one user", async () => {
+    const card = await createWallet(alice, { name: "Main card" });
+    const cash = await createWallet(alice, { name: "Cash" });
+
+    const second = await alice.post("/wallets", {
+      name: " main  CARD ",
+      type: "cash",
+      currency: "UAH",
+    });
+
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toMatchObject({ error: { code: "wallet_name_taken" } });
+
+    expect((await alice.patch(`/wallets/${cash.id}`, { name: "Main card" })).statusCode).toBe(409);
+    expect((await alice.patch(`/wallets/${card.id}`, { name: "MAIN CARD" })).statusCode).toBe(200);
+
+    await createWallet(bob, { name: "Main card" });
   });
 });

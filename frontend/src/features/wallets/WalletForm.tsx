@@ -108,7 +108,7 @@ export function WalletForm(props: {
     });
 
     if (initial === null) {
-      setInvalid("validation.balanceInvalid");
+      setInvalid(minorUnits === 0 ? "validation.balanceInvalidWhole" : "validation.balanceInvalid");
 
       return;
     }

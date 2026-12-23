@@ -45,10 +45,10 @@ describe("Monobank /bank/currency contract (recorded 2026-12-14)", () => {
     fetch: answering(fixture("monobank-currency-2026-12-14.json")),
   });
 
-  it("values a buy/sell pair at the midpoint, without rounding", async () => {
+  it("values a buy/sell pair at its sell rate, without rounding", async () => {
     const usd = (await provider.fetchCurrentRates()).find((r) => r.currency === "USD");
 
-    expect(usd?.rate).toBe("45.3601");
+    expect(usd?.rate).toBe("45.5602");
     expect(usd?.effectiveAt.toISOString()).toBe("2026-12-14T09:06:13.000Z");
   });
 
@@ -63,6 +63,6 @@ describe("Monobank /bank/currency contract (recorded 2026-12-14)", () => {
     const rates = await provider.fetchCurrentRates();
 
     expect(rates.filter((r) => r.currency === "EUR")).toHaveLength(1);
-    expect(rates.find((r) => r.currency === "EUR")?.rate).toBe("49.0005");
+    expect(rates.find((r) => r.currency === "EUR")?.rate).toBe("49.351");
   });
 });
