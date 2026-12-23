@@ -29,7 +29,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.6",
     "@fastify/swagger-ui": "^6.1.5",
-    "argon2": "^0.45.2",
+    "argon2": "^0.45.3",
     "bullmq": "^6.7.13",
     "decimal.js": "^10.6.0",
     "drizzle-orm": "^0.45.4",

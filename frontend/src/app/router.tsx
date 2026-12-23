@@ -3,6 +3,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   redirect,
   type RouterHistory,
@@ -11,26 +12,61 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import type { ApiClient } from "../api/client.ts";
-import { AnalyticsPage } from "../features/analytics/AnalyticsPage.tsx";
-import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage.tsx";
 import { LoginPage } from "../features/auth/LoginPage.tsx";
 import { meQueryOptions } from "../features/auth/queries.ts";
-import { RegisterPage } from "../features/auth/RegisterPage.tsx";
-import { CategoriesPage } from "../features/categories/CategoriesPage.tsx";
-import { HomePage } from "../features/home/HomePage.tsx";
-import { ImportsPage } from "../features/imports/ImportsPage.tsx";
-import { MonobankPage } from "../features/monobank/MonobankPage.tsx";
-import { NotificationsPage } from "../features/notifications/NotificationsPage.tsx";
 import { isOnboardingDone } from "../features/onboarding/onboarding-flag.ts";
-import { OnboardingPage } from "../features/onboarding/OnboardingPage.tsx";
-import { SettingsPage } from "../features/settings/SettingsPage.tsx";
-import { TransactionsPage } from "../features/transactions/TransactionsPage.tsx";
 import { walletsQueryOptions } from "../features/wallets/queries.ts";
-import { WalletsPage } from "../features/wallets/WalletsPage.tsx";
 
 import { AppLayout } from "./layouts/AppLayout.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import type { Session } from "./session.ts";
+
+// Each page is its own chunk, so that the first screen does not download every other one.
+const AnalyticsPage = lazyRouteComponent(
+  () => import("../features/analytics/AnalyticsPage.tsx"),
+  "AnalyticsPage",
+);
+const ForgotPasswordPage = lazyRouteComponent(
+  () => import("../features/auth/ForgotPasswordPage.tsx"),
+  "ForgotPasswordPage",
+);
+const RegisterPage = lazyRouteComponent(
+  () => import("../features/auth/RegisterPage.tsx"),
+  "RegisterPage",
+);
+const CategoriesPage = lazyRouteComponent(
+  () => import("../features/categories/CategoriesPage.tsx"),
+  "CategoriesPage",
+);
+const HomePage = lazyRouteComponent(() => import("../features/home/HomePage.tsx"), "HomePage");
+const ImportsPage = lazyRouteComponent(
+  () => import("../features/imports/ImportsPage.tsx"),
+  "ImportsPage",
+);
+const MonobankPage = lazyRouteComponent(
+  () => import("../features/monobank/MonobankPage.tsx"),
+  "MonobankPage",
+);
+const NotificationsPage = lazyRouteComponent(
+  () => import("../features/notifications/NotificationsPage.tsx"),
+  "NotificationsPage",
+);
+const OnboardingPage = lazyRouteComponent(
+  () => import("../features/onboarding/OnboardingPage.tsx"),
+  "OnboardingPage",
+);
+const SettingsPage = lazyRouteComponent(
+  () => import("../features/settings/SettingsPage.tsx"),
+  "SettingsPage",
+);
+const TransactionsPage = lazyRouteComponent(
+  () => import("../features/transactions/TransactionsPage.tsx"),
+  "TransactionsPage",
+);
+const WalletsPage = lazyRouteComponent(
+  () => import("../features/wallets/WalletsPage.tsx"),
+  "WalletsPage",
+);
 
 export interface RouterContext {
   api: ApiClient;
