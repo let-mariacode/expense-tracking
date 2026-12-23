@@ -179,6 +179,11 @@
   max-height: max(20rem, calc(100svh - 24rem));
 }
 
+/* A dropdown menu: never taller than the room the screen leaves it. */
+@utility max-h-menu {
+  max-height: min(24rem, var(--radix-dropdown-menu-content-available-height));
+}
+
 /* Fills the signed-in page below its chrome, so a short message sits mid-screen. */
 @utility min-h-page {
   min-height: calc(100svh - 11rem);
