@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildXlsx } from "../../../test/xlsx-writer.js";
 import { StatementFileError } from "../types.js";
 
-import { decodeCsv, detectDelimiter, parseCsv, readCsv } from "./csv.reader.js";
+import { decodeCsv, detectDelimiter, parseCsv, parseCsvContent, readCsv } from "./csv.reader.js";
 import { detectFile } from "./sniff.js";
 import { readXlsxIsolated } from "./xlsx.isolated.js";
 import { readXlsx } from "./xlsx.reader.js";
@@ -26,8 +26,28 @@ describe("CSV reader", () => {
     expect(parseCsv('"",x', ",")).toEqual([["", "x"]]);
   });
 
-  it("rejects a quote that is never closed", () => {
-    expect(() => parseCsv('a,"b', ",")).toThrowError(StatementFileError);
+  it("keeps a row with a quote that is never closed as one cell and reads on", () => {
+    expect(parseCsvContent('a,b\r\n1,"x\r\n2,y\r\n', ",")).toEqual({
+      grid: [["a", "b"], ['1,"x'], ["2", "y"]],
+      broken: [1],
+    });
+  });
+
+  it("does not let a stray quote swallow the rows up to the next quoted value", () => {
+    expect(parseCsvContent('1,"x\n2,"y"\n3,z', ",")).toEqual({
+      grid: [['1,"x'], ["2", "y"], ["3", "z"]],
+      broken: [0],
+    });
+  });
+
+  it("gives up on a file full of stray quotes", () => {
+    expect(() => parseCsv('1,"x\n'.repeat(21), ",")).toThrowError(StatementFileError);
+  });
+
+  it("takes the separator from the header row when its number is known", () => {
+    const text = "Date;Sum;Note\n1;2,5;a, b, c\n2;3,5;d, e, f\n3;4,5;g, h, i";
+
+    expect(detectDelimiter(text, 1)).toBe(";");
   });
 
   it("detects the delimiter by the most consistent line shape", () => {

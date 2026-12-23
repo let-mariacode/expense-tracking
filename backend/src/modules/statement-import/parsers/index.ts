@@ -9,6 +9,18 @@ import { wiseParser } from "./wise.parser.js";
 
 export type BankFormat = "privatbank" | "revolut" | "wise" | "generic";
 
+/** The row the header is on, where the format or the mapping says so. */
+export function headerRowOf(
+  format: BankFormat,
+  mapping: Record<string, unknown> | null,
+): number | undefined {
+  if (format === "revolut") return 1;
+
+  if (format !== "generic") return undefined;
+
+  return genericMappingSchema.safeParse(mapping).data?.header_row || undefined;
+}
+
 export function getParser(
   format: BankFormat,
   mapping: Record<string, unknown> | null,

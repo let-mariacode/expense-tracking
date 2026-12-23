@@ -4,6 +4,15 @@ import { MAX_COLUMNS, MAX_ROWS } from "./limits.js";
 
 const DELIMITERS = [",", ";", "\t"] as const;
 
+/** More rows with a stray quote than this, and the file is not worth reading row by row. */
+const MAX_BROKEN_ROWS = 20;
+
+export interface CsvContent {
+  grid: Grid;
+  /** Indexes of the rows with a quote that does not close; each holds its line as one cell. */
+  broken: number[];
+}
+
 export function decodeCsv(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe)
     return new TextDecoder("utf-16le").decode(bytes.subarray(2));
@@ -22,7 +31,11 @@ export function decodeCsv(bytes: Uint8Array): string {
   }
 }
 
-export function detectDelimiter(text: string): string {
+/**
+ * The separator of the header row, when its number is known: data rows may hold more decimal commas
+ * than separators. Otherwise the one that splits most rows into the same number of fields.
+ */
+export function detectDelimiter(text: string, headerRow?: number): string {
   const counts = new Map<string, number[]>(DELIMITERS.map((delimiter) => [delimiter, []]));
 
   let line = new Map<string, number>();
@@ -30,24 +43,45 @@ export function detectDelimiter(text: string): string {
   let inQuotes = false;
   let lines = 0;
 
-  for (let index = 0; index < text.length && lines < 50; index++) {
+  const limit = Math.max(50, headerRow ?? 0);
+
+  const endLine = () => {
+    for (const delimiter of DELIMITERS) counts.get(delimiter)?.push(line.get(delimiter) ?? 0);
+
+    line = new Map();
+    lines++;
+  };
+
+  for (let index = 0; index < text.length && lines < limit; index++) {
     const char = text[index] as string;
 
     if (char === '"') inQuotes = !inQuotes;
     else if (!inQuotes && (char === "\n" || char === "\r")) {
       if (char === "\r" && text[index + 1] === "\n") index++;
 
-      for (const delimiter of DELIMITERS) counts.get(delimiter)?.push(line.get(delimiter) ?? 0);
-
-      line = new Map();
-      lines++;
+      endLine();
     } else if (!inQuotes && (DELIMITERS as readonly string[]).includes(char)) {
       line.set(char, (line.get(char) ?? 0) + 1);
     }
   }
 
+  if (line.size > 0) endLine();
+
   let best: string = ",";
   let bestScore = 0;
+
+  if (headerRow) {
+    for (const delimiter of DELIMITERS) {
+      const count = counts.get(delimiter)?.[headerRow - 1] ?? 0;
+
+      if (count > bestScore) {
+        best = delimiter;
+        bestScore = count;
+      }
+    }
+
+    if (bestScore > 0) return best;
+  }
 
   for (const delimiter of DELIMITERS) {
     const perLine = (counts.get(delimiter) ?? []).filter((count) => count > 0);
@@ -66,13 +100,15 @@ export function detectDelimiter(text: string): string {
   return best;
 }
 
-export function parseCsv(text: string, delimiter = detectDelimiter(text)): Grid {
+export function parseCsvContent(text: string, delimiter = detectDelimiter(text)): CsvContent {
   const rows: Grid = [];
+  const broken: number[] = [];
 
   let row: Cell[] = [];
   let field = "";
   let inQuotes = false;
   let quoted = false;
+  let rowStart = 0;
 
   const endField = () => {
     if (row.length < MAX_COLUMNS) row.push(quoted || field !== "" ? field : null);
@@ -93,7 +129,35 @@ export function parseCsv(text: string, delimiter = detectDelimiter(text)): Grid 
     row = [];
   };
 
-  for (let index = 0; index < text.length; index++) {
+  /** Keeps the first line of a broken row as it is and reads on from the next one. */
+  const skipBrokenRow = (): number => {
+    if (broken.length === MAX_BROKEN_ROWS) {
+      throw new StatementFileError("malformed_csv", "Too many quoted fields are never closed");
+    }
+
+    const found = text.slice(rowStart).search(/[\r\n]/);
+    const end = found < 0 ? text.length : rowStart + found;
+
+    broken.push(rows.length);
+
+    row = [];
+    field = text.slice(rowStart, end);
+    inQuotes = false;
+    quoted = false;
+
+    endRow();
+
+    return text.startsWith("\r\n", end) ? end + 1 : end;
+  };
+
+  for (let index = 0; index < text.length || inQuotes; index++) {
+    if (index >= text.length) {
+      index = skipBrokenRow();
+      rowStart = index + 1;
+
+      continue;
+    }
+
     const char = text[index] as string;
 
     if (inQuotes) {
@@ -103,6 +167,21 @@ export function parseCsv(text: string, delimiter = detectDelimiter(text)): Grid 
           index++;
         } else {
           inQuotes = false;
+
+          // A quoted value over several lines ends its field. If text follows, the quote that
+          // opened it was a stray one, and it has swallowed the rows in between.
+          const next = text[index + 1];
+
+          if (
+            next !== undefined &&
+            next !== delimiter &&
+            next !== "\n" &&
+            next !== "\r" &&
+            /[\r\n]/.test(field)
+          ) {
+            index = skipBrokenRow();
+            rowStart = index + 1;
+          }
         }
       } else {
         field += char;
@@ -120,18 +199,24 @@ export function parseCsv(text: string, delimiter = detectDelimiter(text)): Grid 
       if (char === "\r" && text[index + 1] === "\n") index++;
 
       endRow();
+
+      rowStart = index + 1;
     } else {
       field += char;
     }
   }
 
-  if (inQuotes) throw new StatementFileError("malformed_csv", "A quoted field is never closed");
-
   if (field !== "" || row.length > 0 || quoted) endRow();
 
-  return rows;
+  return { grid: rows, broken };
 }
 
-export function readCsv(bytes: Uint8Array): Grid {
-  return parseCsv(decodeCsv(bytes));
+export function parseCsv(text: string, delimiter?: string): Grid {
+  return parseCsvContent(text, delimiter).grid;
+}
+
+export function readCsv(bytes: Uint8Array, headerRow?: number): CsvContent {
+  const text = decodeCsv(bytes);
+
+  return parseCsvContent(text, detectDelimiter(text, headerRow));
 }

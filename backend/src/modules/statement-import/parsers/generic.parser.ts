@@ -19,6 +19,7 @@ import {
   parseTimeOfDay,
 } from "../values.js";
 
+import { foundColumns } from "./found-columns.js";
 import type { GenericMapping } from "./generic.mapping.js";
 
 type ColumnRef = string | number;
@@ -32,7 +33,7 @@ function resolveColumn(ref: ColumnRef, header: Cell[] | undefined, field: string
   if (index < 0) {
     throw new StatementFileError(
       "mapping_column_not_found",
-      `The column "${ref}" (${field}) is not in the header row`,
+      `The column "${ref}" (${field}) is not in the header row. ${foundColumns(header)}`,
     );
   }
 

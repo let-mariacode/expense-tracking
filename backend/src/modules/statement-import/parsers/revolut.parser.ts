@@ -20,6 +20,8 @@ import {
   parseDateTimeCell,
 } from "../values.js";
 
+import { foundColumns } from "./found-columns.js";
+
 const COLUMN = {
   type: 0,
   product: 1,
@@ -45,7 +47,7 @@ export const revolutParser: StatementParser = {
     if (header.filter((cell) => !isEmptyCell(cell)).length < COLUMN_COUNT) {
       throw new StatementFileError(
         "layout_not_recognized",
-        `Expected a header row with ${COLUMN_COUNT} columns (Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance)`,
+        `Expected a header row with ${COLUMN_COUNT} columns (Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance). ${foundColumns(header)}`,
       );
     }
 

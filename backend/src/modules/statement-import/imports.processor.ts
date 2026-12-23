@@ -13,11 +13,12 @@ import {
   notifySafely,
 } from "../notifications/notifications.repository.js";
 
+import { rejectBadCsvRows } from "./csv-rows.js";
 import { fingerprintStatement } from "./fingerprint.js";
 import { createImportsRepository } from "./imports.repository.js";
 import { ingestTransactions } from "./ingest.js";
 import { inferOpeningBalance } from "./opening-balance.js";
-import { getParser } from "./parsers/index.js";
+import { getParser, headerRowOf } from "./parsers/index.js";
 import { readCsv } from "./readers/csv.reader.js";
 import { readPdf } from "./readers/pdf.reader.js";
 import { readXlsxIsolated } from "./readers/xlsx.isolated.js";
@@ -40,6 +41,7 @@ async function readOutcomes(
   bytes: Buffer,
   parser: StatementParser,
   context: ParseContext,
+  headerRow: number | undefined,
 ): Promise<RowOutcome[]> {
   if (kind === "pdf") {
     if (!parser.parsePdf) {
@@ -49,7 +51,11 @@ async function readOutcomes(
     return parser.parsePdf(await readPdf(bytes), context);
   }
 
-  return parser.parse(kind === "xlsx" ? await readXlsxIsolated(bytes) : readCsv(bytes), context);
+  if (kind === "xlsx") return parser.parse(await readXlsxIsolated(bytes), context);
+
+  const content = readCsv(bytes, headerRow);
+
+  return rejectBadCsvRows(parser.parse(content.grid, context), content, headerRow);
 }
 
 async function openingBalanceToApply(
@@ -112,9 +118,15 @@ export async function processImport(
   let outcomes: RowOutcome[];
 
   try {
-    outcomes = await readOutcomes(job.fileKind, bytes, getParser(job.format, job.mapping), {
-      walletCurrency: wallet.currency,
-    });
+    const parser = getParser(job.format, job.mapping);
+
+    outcomes = await readOutcomes(
+      job.fileKind,
+      bytes,
+      parser,
+      { walletCurrency: wallet.currency },
+      headerRowOf(job.format, job.mapping),
+    );
   } catch (err) {
     if (err instanceof StatementFileError) return fail(err.code, err.message);
 

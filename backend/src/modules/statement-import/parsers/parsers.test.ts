@@ -214,7 +214,7 @@ describe("PrivatBank parser", () => {
     );
 
     expect(
-      transactions(privatbankParser.parse(readCsv(csv), { walletCurrency: "UAH" }))[0],
+      transactions(privatbankParser.parse(readCsv(csv).grid, { walletCurrency: "UAH" }))[0],
     ).toMatchObject({
       amount: "-125.50",
       description: "АТБ, Київ",
@@ -224,7 +224,7 @@ describe("PrivatBank parser", () => {
 
 describe("Revolut parser", () => {
   const parse = (lines: string[], walletCurrency = "EUR") =>
-    revolutParser.parse(readCsv(revolutCsv(lines)), { walletCurrency });
+    revolutParser.parse(readCsv(revolutCsv(lines)).grid, { walletCurrency });
 
   it("imports COMPLETED rows by their completed date", () => {
     const outcomes = parse([
@@ -396,14 +396,14 @@ describe("Revolut parser", () => {
         "CARD_PAYMENT,Current,2026-11-03 09:00:00,2026-11-03 09:00:00,Shop,-1.00,0.00,EUR,COMPLETED,10\n",
     );
 
-    expect(transactions(revolutParser.parse(readCsv(csv), { walletCurrency: "EUR" }))).toHaveLength(
-      1,
-    );
+    expect(
+      transactions(revolutParser.parse(readCsv(csv).grid, { walletCurrency: "EUR" })),
+    ).toHaveLength(1);
   });
 
   it("fails the file when the header is not a Revolut one", () => {
     expect(() =>
-      revolutParser.parse(readCsv(Buffer.from("a,b,c\n1,2,3\n")), { walletCurrency: "EUR" }),
+      revolutParser.parse(readCsv(Buffer.from("a,b,c\n1,2,3\n")).grid, { walletCurrency: "EUR" }),
     ).toThrowError(StatementFileError);
   });
 
@@ -454,7 +454,9 @@ describe("generic parser", () => {
     });
 
   const parse = (csv: string, overrides: Record<string, unknown> = {}, walletCurrency = "UAH") =>
-    createGenericParser(mapping(overrides)).parse(readCsv(Buffer.from(csv)), { walletCurrency });
+    createGenericParser(mapping(overrides)).parse(readCsv(Buffer.from(csv)).grid, {
+      walletCurrency,
+    });
 
   it("maps columns by header name, case and spacing ignored", () => {
     const outcomes = parse("date ,note,SUM\n2026-11-03 10:00:00,Coffee,-45.5\n", { date: " Date" });

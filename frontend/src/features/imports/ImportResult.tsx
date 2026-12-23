@@ -16,7 +16,7 @@ import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
-import { failureKey, rowKey } from "./codes.ts";
+import { failureKey, foundColumns, rowKey } from "./codes.ts";
 import { importQueryOptions, importRowsQueryOptions, importsQueryKey } from "./queries.ts";
 
 export function ImportResult(props: { importId: string; compact: boolean; onAnother(): void }) {
@@ -57,6 +57,7 @@ export function ImportResult(props: { importId: string; compact: boolean; onAnot
   }
 
   const data = result.data;
+  const columns = foundColumns(data?.error?.message);
   const compact = props.compact;
 
   const buttons = (
@@ -115,6 +116,7 @@ export function ImportResult(props: { importId: string; compact: boolean; onAnot
       {data.status === "failed" ? (
         <ErrorBlock title={t("imports.status.failed")}>
           {t(failureKey(data.error?.code ?? ""))}
+          {columns ? <span className="block">{t("imports.foundColumns", { columns })}</span> : null}
         </ErrorBlock>
       ) : null}
 

@@ -359,7 +359,10 @@
       "expired": "The import was not processed in time. Upload the file again.",
       "unknown": "The file could not be imported."
     },
+    "foundColumns": "Columns found in the file: {{columns}}",
     "row": {
+      "broken_quote": "A quoted value in this row is never closed.",
+      "column_count": "The row has more values than there are columns, so it may be shifted.",
       "invalid_date": "The date is missing or not valid.",
       "invalid_amount": "The amount is missing or not valid.",
       "invalid_currency": "The currency is missing or not valid.",

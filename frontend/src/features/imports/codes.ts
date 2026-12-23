@@ -19,6 +19,8 @@ const FAILURE: Record<string, TranslationKey> = {
 };
 
 const ROW: Record<string, TranslationKey> = {
+  broken_quote: "imports.row.broken_quote",
+  column_count: "imports.row.column_count",
   invalid_date: "imports.row.invalid_date",
   invalid_amount: "imports.row.invalid_amount",
   invalid_currency: "imports.row.invalid_currency",
@@ -35,6 +37,10 @@ const ROW: Record<string, TranslationKey> = {
 
 export const failureKey = (code: string): TranslationKey =>
   FAILURE[code] ?? "imports.failure.unknown";
+
+/** The column names the server found instead of the expected ones, when its message lists them. */
+export const foundColumns = (message: string | undefined): string | undefined =>
+  message?.split("Found columns: ")[1];
 
 export const rowKey = (code: string | null): TranslationKey =>
   (code ? ROW[code] : undefined) ?? "imports.row.unknown";

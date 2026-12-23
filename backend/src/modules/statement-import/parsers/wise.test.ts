@@ -15,7 +15,7 @@ const transactions = (outcomes: RowOutcome[]) =>
   outcomes.flatMap((outcome) => (outcome.kind === "transaction" ? [outcome.transaction] : []));
 
 const parseCsv = (bytes: Buffer, walletCurrency = "EUR") =>
-  wiseParser.parse(readCsv(bytes), { walletCurrency });
+  wiseParser.parse(readCsv(bytes).grid, { walletCurrency });
 
 describe("Wise CSV / Excel parser", () => {
   it("reads a card payment, a top-up and a transfer, with the Wise id as the key", () => {
