@@ -8,10 +8,92 @@ import {
   type ImportRow,
 } from "../../infrastructure/database/schema/index.js";
 
+import { PREVIEW_MISMATCHES, type PdfPreview } from "./pdf-table/preview.js";
+
 export const importFieldsSchema = z.object({
   wallet_id: z.uuid(),
   bank_format: z.enum(IMPORT_FORMATS),
 });
+
+export const previewFieldsSchema = z.object({
+  wallet_id: z.uuid(),
+  header_line: z.coerce.number().int().min(1).max(2000).optional(),
+});
+
+const previewTransactionSchema = z.object({
+  occurred_at: z.iso.datetime(),
+  amount: z.string(),
+  currency: z.string(),
+  settlement_amount: z.string(),
+  description: z.string(),
+});
+
+export const previewResponseSchema = z.object({
+  lines: z
+    .array(z.array(z.string()))
+    .describe("The first text lines of the file, to choose the header among them"),
+  header_line: z.number().int().nullable().describe("1-based; null when no header was found"),
+  columns: z.array(z.string()),
+  mapping: z
+    .record(z.string(), z.unknown())
+    .nullable()
+    .describe("Send it back with the import; null when a needed column was not recognized"),
+  template_used: z.boolean().describe("The mapping was saved from an earlier statement"),
+  rows: z.array(
+    z.object({
+      row_number: z.number().int(),
+      cells: z.array(z.string()),
+      transaction: previewTransactionSchema.nullable(),
+      error: z.object({ code: z.string(), message: z.string() }).nullable(),
+    }),
+  ),
+  total_rows: z.number().int(),
+  error_count: z.number().int(),
+  balance: z.object({
+    checked: z.number().int().describe("Pairs of neighbouring rows compared"),
+    mismatch_count: z.number().int(),
+    mismatches: z.array(
+      z.object({ row_number: z.number().int(), expected: z.string(), actual: z.string() }),
+    ),
+  }),
+});
+
+export function toPreviewResponse(preview: PdfPreview): z.infer<typeof previewResponseSchema> {
+  return {
+    lines: preview.lines,
+    header_line: preview.headerLine,
+    columns: preview.columns,
+    mapping: preview.mapping,
+    template_used: preview.templateUsed,
+    rows: preview.rows.map(({ rowNumber, cells, outcome }) => ({
+      row_number: rowNumber,
+      cells,
+      transaction:
+        outcome?.kind === "transaction"
+          ? {
+              occurred_at: outcome.transaction.occurredAt.toISOString(),
+              amount: outcome.transaction.amount,
+              currency: outcome.transaction.currency,
+              settlement_amount: outcome.transaction.settlementAmount,
+              description: outcome.transaction.description,
+            }
+          : null,
+      error:
+        outcome && outcome.kind !== "transaction"
+          ? { code: outcome.code, message: outcome.message }
+          : null,
+    })),
+    total_rows: preview.totalRows,
+    error_count: preview.errorCount,
+    balance: {
+      checked: preview.balance.checked,
+      mismatch_count: preview.balance.mismatches.length,
+      mismatches: preview.balance.mismatches
+        .slice(0, PREVIEW_MISMATCHES)
+        .map(({ rowNumber, expected, actual }) => ({ row_number: rowNumber, expected, actual })),
+    },
+  };
+}
 
 export const importRowsQuerySchema = z.strictObject({
   status: z.enum(IMPORT_ROW_STATUSES).optional(),

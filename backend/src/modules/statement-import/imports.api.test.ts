@@ -608,7 +608,7 @@ describe("POST /transactions/import", () => {
     });
   });
 
-  it("imports a Wise PDF, and refuses a PDF in a format that has no PDF reader", async () => {
+  it("imports a Wise PDF, and refuses a file that is not a PDF", async () => {
     const walletId = await wallet(alice, "EUR");
 
     const pdf = {
@@ -637,13 +637,6 @@ describe("POST /transactions/import", () => {
     const result = await importFile(alice, walletId, pdf, { bank_format: "wise" });
 
     expect(result).toMatchObject({ status: "completed", imported_count: 1, file_kind: "pdf" });
-
-    for (const bank_format of ["generic"]) {
-      const res = await upload(alice, walletId, pdf, { bank_format });
-
-      expect([bank_format, res.statusCode]).toEqual([bank_format, 415]);
-      expect(res.json<{ error: { code: string } }>().error.code).toBe("pdf_not_supported");
-    }
 
     expect(
       (
@@ -1166,5 +1159,125 @@ describe("processing is safe to repeat", () => {
     });
 
     expect((await db.select().from(transactions)).length).toBe(0);
+  });
+});
+
+describe("a PDF of an unknown bank", () => {
+  const line = (date: string, text: string, amount: string, balance: string) => [
+    { text: date, x: 40 },
+    { text, x: 130 },
+    { text: amount, x: 330 },
+    { text: balance, x: 440 },
+  ];
+
+  const statement = (header: string[], last = "1400.00") => ({
+    name: "statement.pdf",
+    type: "application/pdf",
+    content: buildPdf([
+      [
+        [{ text: "Demo Bank", x: 40 }],
+        header.map((text, index) => ({ text, x: [40, 130, 330, 440][index]! })),
+        line("01.12.2026", "Coffee shop", "-100.00 UAH", "900.00"),
+        [
+          { text: "14:30", x: 40 },
+          { text: "Kyiv, Khreshchatyk", x: 130 },
+        ],
+        line("02.12.2026", "Salary", "600.00", "1500.00"),
+        line("03.12.2026", "Books", "-50.00", last),
+      ],
+    ]),
+  });
+
+  const WORDS = ["Date", "Description", "Amount", "Balance"];
+
+  async function preview(client: TestClient, walletId: string, file: object, extra = {}) {
+    const res = await client.upload(
+      "/transactions/import/preview",
+      { wallet_id: walletId, ...extra },
+      file as { name: string; type: string; content: Buffer },
+    );
+
+    return { status: res.statusCode, body: res.json() };
+  }
+
+  it("previews the columns and rows, and points at a balance that does not add up", async () => {
+    const walletId = await wallet(alice, "UAH");
+
+    const { status, body } = await preview(alice, walletId, statement(WORDS));
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      header_line: 2,
+      columns: WORDS,
+      template_used: false,
+      total_rows: 3,
+      error_count: 0,
+      mapping: { date: 1, description: 2, amount: 3, balance: 4, date_format: "DD.MM.YYYY" },
+      balance: {
+        checked: 2,
+        mismatch_count: 1,
+        mismatches: [{ row_number: 4, expected: "1450.00", actual: "1400.00" }],
+      },
+    });
+    expect(body.rows[0].transaction).toMatchObject({
+      amount: "-100.00",
+      description: "Coffee shop Kyiv, Khreshchatyk",
+      occurred_at: "2026-12-01T12:30:00.000Z",
+    });
+  });
+
+  it("imports it and remembers the layout for the next statement", async () => {
+    const walletId = await wallet(alice, "UAH");
+    const file = statement(WORDS, "1450.00");
+
+    const first = await preview(alice, walletId, file);
+
+    const done = await importFile(alice, walletId, file, {
+      bank_format: "generic",
+      mapping: JSON.stringify(first.body.mapping),
+    });
+
+    expect(done).toMatchObject({ status: "completed", imported_count: 3, file_kind: "pdf" });
+
+    expect((await preview(alice, walletId, file)).body.template_used).toBe(true);
+
+    const bobWallet = await wallet(bob, "UAH");
+
+    expect((await preview(bob, bobWallet, file)).body.template_used).toBe(false);
+    expect((await preview(bob, walletId, file)).status).toBe(404);
+  });
+
+  it("lets the header be chosen by hand when its words are unknown", async () => {
+    const walletId = await wallet(alice, "UAH");
+    const file = statement(["Kiedy", "Co", "Ile", "Po"]);
+
+    const unknown = await preview(alice, walletId, file);
+
+    expect(unknown.body).toMatchObject({ header_line: null, rows: [], mapping: null });
+    expect(unknown.body.lines[1]).toEqual(["Kiedy", "Co", "Ile", "Po"]);
+
+    const chosen = await preview(alice, walletId, file, { header_line: "2" });
+
+    expect(chosen.body).toMatchObject({ header_line: 2, total_rows: 3, mapping: null });
+
+    const mapped = await preview(alice, walletId, file, {
+      header_line: "2",
+      mapping: JSON.stringify({ date: 1, description: 2, amount: 3, date_format: "DD.MM.YYYY" }),
+    });
+
+    expect(mapped.body.rows[0].transaction).toMatchObject({ amount: "-100.00" });
+  });
+
+  it("says that a scan cannot be read", async () => {
+    const walletId = await wallet(alice, "UAH");
+
+    const { status, body } = await preview(alice, walletId, {
+      name: "scan.pdf",
+      type: "application/pdf",
+      content: buildPdf([[]]),
+    });
+
+    expect(status).toBe(400);
+    expect(body.error.code).toBe("pdf_no_text");
   });
 });

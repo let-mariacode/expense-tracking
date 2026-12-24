@@ -5,14 +5,17 @@ import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
 
 import { createImportsRepository, type ImportsRepository } from "./imports.repository.js";
-import { genericMappingSchema } from "./parsers/generic.mapping.js";
+import { genericMappingSchema, type GenericMapping } from "./parsers/generic.mapping.js";
+import { previewPdf, type PdfPreview } from "./pdf-table/preview.js";
 import {
   MAX_IMPORTS_PER_DAY,
   MAX_STORED_FILE_BYTES,
   MAX_UNFINISHED_IMPORTS,
   MAX_UPLOAD_BYTES,
 } from "./readers/limits.js";
+import { readPdf } from "./readers/pdf.reader.js";
 import { detectFile } from "./readers/sniff.js";
+import { StatementFileError } from "./types.js";
 
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
@@ -43,8 +46,6 @@ const ACCEPTED_MIME_TYPES = {
     "application/x-zip-compressed",
   ],
 } as const;
-
-const PDF_FORMATS: readonly ImportFormat[] = ["wise", "privatbank", "revolut"];
 
 const unsupported = (code: string, message: string) => new AppError(415, code, message);
 
@@ -113,13 +114,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
         throw unsupported(
           "file_content_mismatch",
           `The content of the file is not a valid .${extension} file`,
-        );
-      }
-
-      if (extension === "pdf" && !PDF_FORMATS.includes(upload.format)) {
-        throw unsupported(
-          "pdf_not_supported",
-          "A PDF can only be imported in the Wise, PrivatBank or Revolut format. Export this statement as CSV or XLSX",
         );
       }
 
@@ -197,6 +191,39 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
       return stored;
     },
 
+    /** Reads a PDF of an unknown layout without storing anything, for the user to check. */
+    async preview(
+      userId: string,
+      upload: {
+        walletId: string;
+        content: Buffer;
+        mapping?: string | undefined;
+        headerLine?: number | undefined;
+      },
+    ): Promise<PdfPreview> {
+      if (detectFile(upload.content) !== "pdf") {
+        throw unsupported("file_content_mismatch", "The preview reads PDF files only");
+      }
+
+      const wallet = await createWalletsRepository(db).findOwned(userId, upload.walletId);
+
+      if (!wallet) throw walletNotFound();
+
+      try {
+        return await previewPdf(db, {
+          userId,
+          walletCurrency: wallet.currency,
+          lines: await readPdf(upload.content),
+          mapping: upload.mapping === undefined ? undefined : parseMapping(upload.mapping),
+          headerLine: upload.headerLine,
+        });
+      } catch (err) {
+        if (err instanceof StatementFileError) throw invalidUpload(err.code, err.message);
+
+        throw err;
+      }
+    },
+
     async get(userId: string, id: string) {
       const found = await repo.find(userId, id);
 
@@ -237,7 +264,7 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
   };
 }
 
-function parseMapping(text: string | undefined): Record<string, unknown> {
+function parseMapping(text: string | undefined): GenericMapping {
   if (text === undefined || text.trim() === "") {
     throw invalidUpload("mapping_required", "The generic format needs a column mapping");
   }

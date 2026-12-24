@@ -37,6 +37,16 @@ export const genericMappingSchema = z
       .describe("What the wallet was charged; required for rows in another currency"),
     external_id: columnRefSchema.optional().describe("The bank's own transaction id"),
     decimal_separator: z.enum(["auto", ".", ","]).default("auto"),
+    balance: columnRefSchema.optional().describe("The balance after the operation"),
+    pdf_header_line: z
+      .number()
+      .int()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe(
+        "PDF only: the header's number among the text lines, when it is not found by itself",
+      ),
   })
   .strict()
   .superRefine((mapping, context) => {
@@ -77,6 +87,7 @@ export const genericMappingSchema = z
       mapping.currency,
       mapping.settlement_amount,
       mapping.external_id,
+      mapping.balance,
     ].some((ref) => typeof ref === "string");
 
     if (named && mapping.header_row === 0) {

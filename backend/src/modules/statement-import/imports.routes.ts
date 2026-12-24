@@ -1,4 +1,5 @@
 import multipart from "@fastify/multipart";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -12,7 +13,10 @@ import {
   importRowResponseSchema,
   importRowsQuerySchema,
   listImportsQuerySchema,
+  previewFieldsSchema,
+  previewResponseSchema,
   toImportResponse,
+  toPreviewResponse,
 } from "./imports.schemas.js";
 import type { ImportsService } from "./imports.service.js";
 import { MAX_UPLOAD_BYTES } from "./readers/limits.js";
@@ -27,6 +31,57 @@ function uploadError(err: unknown): AppError | undefined {
     return new AppError(400, "invalid_upload", "The upload is not a valid multipart form");
 
   return undefined;
+}
+
+/** The fields and the single file of a multipart upload. */
+async function readUpload(request: FastifyRequest) {
+  if (!request.isMultipart()) {
+    throw new AppError(415, "unsupported_media_type", "Send the statement as multipart/form-data");
+  }
+
+  const fields: Record<string, string> = {};
+
+  let file: { filename: string; mimeType: string; content: Buffer } | undefined;
+
+  try {
+    for await (const part of request.parts()) {
+      if (part.type === "file") {
+        if (part.fieldname !== "file" || file) {
+          throw new AppError(400, "invalid_upload", "Send exactly one file, in the field `file`");
+        }
+
+        file = {
+          filename: part.filename,
+          mimeType: part.mimetype,
+          content: await part.toBuffer(),
+        };
+      } else if (typeof part.value === "string") {
+        fields[part.fieldname] = part.value;
+      }
+    }
+  } catch (err) {
+    throw uploadError(err) ?? err;
+  }
+
+  if (!file) throw new AppError(400, "invalid_upload", "The file is missing");
+
+  return { fields, file };
+}
+
+function validFields<T>(schema: z.ZodType<T>, fields: Record<string, string>): T {
+  const parsed = schema.safeParse(fields);
+
+  if (parsed.success) return parsed.data;
+
+  throw new AppError(
+    400,
+    "validation_error",
+    "Request validation failed",
+    parsed.error.issues.map((issue) => ({
+      path: `body.${issue.path.join(".")}`,
+      message: issue.message,
+    })),
+  );
 }
 
 const DETAIL_ERRORS = 100;
@@ -50,7 +105,7 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
     {
       schema: {
         ...common,
-        summary: "Import a bank statement (CSV, XLSX or, for Wise, PDF; up to 10 MB)",
+        summary: "Import a bank statement (CSV, XLSX or PDF; up to 10 MB)",
         description:
           "Multipart form with the fields `wallet_id`, `bank_format` (`privatbank`, `revolut`, `wise` or `generic`), " +
           "`mapping` (only for `generic`: a JSON text, see docs/phase-4-statement-import.md) and the file in `file`. " +
@@ -72,61 +127,13 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
       },
     },
     async (request, reply) => {
-      if (!request.isMultipart()) {
-        throw new AppError(
-          415,
-          "unsupported_media_type",
-          "Send the statement as multipart/form-data",
-        );
-      }
+      const { fields, file } = await readUpload(request);
 
-      const fields: Record<string, string> = {};
-
-      let file: { filename: string; mimeType: string; content: Buffer } | undefined;
-
-      try {
-        for await (const part of request.parts()) {
-          if (part.type === "file") {
-            if (part.fieldname !== "file" || file) {
-              throw new AppError(
-                400,
-                "invalid_upload",
-                "Send exactly one file, in the field `file`",
-              );
-            }
-
-            file = {
-              filename: part.filename,
-              mimeType: part.mimetype,
-              content: await part.toBuffer(),
-            };
-          } else if (typeof part.value === "string") {
-            fields[part.fieldname] = part.value;
-          }
-        }
-      } catch (err) {
-        throw uploadError(err) ?? err;
-      }
-
-      if (!file) throw new AppError(400, "invalid_upload", "The file is missing");
-
-      const parsed = importFieldsSchema.safeParse(fields);
-
-      if (!parsed.success) {
-        throw new AppError(
-          400,
-          "validation_error",
-          "Request validation failed",
-          parsed.error.issues.map((issue) => ({
-            path: `body.${issue.path.join(".")}`,
-            message: issue.message,
-          })),
-        );
-      }
+      const data = validFields(importFieldsSchema, fields);
 
       const created = await importsService.create(request.userId, {
-        walletId: parsed.data.wallet_id,
-        format: parsed.data.bank_format,
+        walletId: data.wallet_id,
+        format: data.bank_format,
         filename: file.filename,
         mimeType: file.mimeType,
         content: file.content,
@@ -134,6 +141,44 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
       });
 
       return reply.status(202).send(toImportResponse(created));
+    },
+  );
+
+  app.post(
+    "/transactions/import/preview",
+    {
+      schema: {
+        ...common,
+        summary: "Show how a PDF statement of an unknown bank would be read",
+        description:
+          "Multipart form with `wallet_id`, the PDF in `file` and, to correct what was found, " +
+          "`mapping` (as for the import) and `header_line`. Nothing is stored. " +
+          "Import the file afterwards with `bank_format=generic` and the confirmed mapping.",
+        consumes: ["multipart/form-data"],
+        response: {
+          200: previewResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          404: errorResponseSchema,
+          413: errorResponseSchema,
+          415: errorResponseSchema,
+          429: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { fields, file } = await readUpload(request);
+
+      const data = validFields(previewFieldsSchema, fields);
+
+      return toPreviewResponse(
+        await importsService.preview(request.userId, {
+          walletId: data.wallet_id,
+          content: file.content,
+          mapping: fields.mapping,
+          headerLine: data.header_line,
+        }),
+      );
     },
   );
 

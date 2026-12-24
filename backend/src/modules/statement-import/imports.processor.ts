@@ -18,7 +18,10 @@ import { fingerprintStatement } from "./fingerprint.js";
 import { createImportsRepository } from "./imports.repository.js";
 import { ingestTransactions } from "./ingest.js";
 import { inferOpeningBalance } from "./opening-balance.js";
+import { genericMappingSchema, type GenericMapping } from "./parsers/generic.mapping.js";
 import { getParser, headerRowOf } from "./parsers/index.js";
+import { findTable, parseTable } from "./pdf-table/read.js";
+import { saveTemplate, templateSignature } from "./pdf-table/templates.js";
 import { readCsv } from "./readers/csv.reader.js";
 import { readPdf } from "./readers/pdf.reader.js";
 import { readXlsxIsolated } from "./readers/xlsx.isolated.js";
@@ -116,17 +119,30 @@ export async function processImport(
     return fail("wallet_not_found", "The wallet no longer exists");
 
   let outcomes: RowOutcome[];
+  let template: { signature: string; mapping: GenericMapping } | undefined;
 
   try {
     const parser = getParser(job.format, job.mapping);
 
-    outcomes = await readOutcomes(
-      job.fileKind,
-      bytes,
-      parser,
-      { walletCurrency: wallet.currency },
-      headerRowOf(job.format, job.mapping),
-    );
+    const context = { walletCurrency: wallet.currency };
+
+    if (job.fileKind === "pdf" && job.format === "generic") {
+      const mapping = genericMappingSchema.parse(job.mapping);
+
+      const lines = await readPdf(bytes);
+      const table = findTable(lines, { mapping });
+
+      outcomes = parseTable(table, mapping, context);
+      template = { signature: templateSignature(lines, table), mapping };
+    } else {
+      outcomes = await readOutcomes(
+        job.fileKind,
+        bytes,
+        parser,
+        context,
+        headerRowOf(job.format, job.mapping),
+      );
+    }
   } catch (err) {
     if (err instanceof StatementFileError) return fail(err.code, err.message);
 
@@ -208,6 +224,11 @@ export async function processImport(
 
       await createImportsRepository(tx).insertRows(rows);
     });
+  }
+
+  // A mapping that read nothing is not worth offering again.
+  if (template && transactionRows.length > 0) {
+    await saveTemplate(db, job.userId, template.signature, template.mapping);
   }
 
   const counts = await repo.counts(importId);

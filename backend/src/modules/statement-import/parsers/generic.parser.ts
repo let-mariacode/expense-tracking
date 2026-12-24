@@ -40,6 +40,15 @@ function resolveColumn(ref: ColumnRef, header: Cell[] | undefined, field: string
   return index;
 }
 
+/** An unreadable balance only means that the row cannot be reconciled. */
+function balanceOf(cell: Cell | undefined, separator: GenericMapping["decimal_separator"]) {
+  try {
+    return parseAmountCell(cell, separator).toFixed();
+  } catch {
+    return undefined;
+  }
+}
+
 const at = (row: Cell[], index: number | undefined) =>
   index === undefined ? undefined : row[index];
 
@@ -68,6 +77,7 @@ export function createGenericParser(mapping: GenericMapping): StatementParser {
         currency: column(mapping.currency, "currency"),
         settlement: column(mapping.settlement_amount, "settlement_amount"),
         externalId: column(mapping.external_id, "external_id"),
+        balance: column(mapping.balance, "balance"),
       };
 
       const outcomes: RowOutcome[] = [];
@@ -77,84 +87,86 @@ export function createGenericParser(mapping: GenericMapping): StatementParser {
 
         if (row.every(isEmptyCell)) continue;
 
-        outcomes.push(
-          rowOutcome(index + 1, toRaw(row), () => {
-            const separator = mapping.decimal_separator;
+        const outcome = rowOutcome(index + 1, toRaw(row), () => {
+          const separator = mapping.decimal_separator;
 
-            let occurredAt = parseDateTimeCell(row[columns.date], {
-              format: mapping.date_format,
-              timeZone: mapping.time_zone,
-            });
+          let occurredAt = parseDateTimeCell(row[columns.date], {
+            format: mapping.date_format,
+            timeZone: mapping.time_zone,
+          });
 
-            if (columns.time !== undefined && !isEmptyCell(row[columns.time])) {
-              occurredAt = new Date(
-                occurredAt.getTime() + parseTimeOfDay(row[columns.time]) * 1000,
+          if (columns.time !== undefined && !isEmptyCell(row[columns.time])) {
+            occurredAt = new Date(occurredAt.getTime() + parseTimeOfDay(row[columns.time]) * 1000);
+          }
+
+          const currency =
+            columns.currency === undefined
+              ? context.walletCurrency
+              : parseCurrencyCell(at(row, columns.currency));
+
+          let amount: Decimal;
+
+          if (columns.amount !== undefined) {
+            amount = parseAmountCell(row[columns.amount], separator);
+
+            if (mapping.invert_sign) amount = amount.neg();
+          } else {
+            const debit = isEmptyCell(at(row, columns.debit))
+              ? undefined
+              : parseAmountCell(at(row, columns.debit), separator).abs();
+
+            const credit = isEmptyCell(at(row, columns.credit))
+              ? undefined
+              : parseAmountCell(at(row, columns.credit), separator).abs();
+
+            if (debit !== undefined && credit !== undefined) {
+              throw new RowError("invalid_amount", "Both the debit and the credit are filled");
+            }
+
+            if (debit === undefined && credit === undefined)
+              throw new RowError("invalid_amount", "The amount is empty");
+
+            amount = debit ? debit.neg() : (credit as Decimal);
+          }
+
+          let settlementAmount = amount;
+          let settlementCurrency = currency;
+
+          if (currency !== context.walletCurrency) {
+            if (columns.settlement === undefined || isEmptyCell(row[columns.settlement])) {
+              throw new RowError(
+                "settlement_required",
+                `The row is in ${currency}, so the amount charged to the ${context.walletCurrency} wallet is needed`,
               );
             }
 
-            const currency =
-              columns.currency === undefined
-                ? context.walletCurrency
-                : parseCurrencyCell(at(row, columns.currency));
+            settlementAmount = parseAmountCell(row[columns.settlement], separator);
+            settlementCurrency = context.walletCurrency;
 
-            let amount: Decimal;
+            if (mapping.invert_sign) settlementAmount = settlementAmount.neg();
+          } else if (columns.settlement !== undefined && !isEmptyCell(row[columns.settlement])) {
+            const given = parseAmountCell(row[columns.settlement], separator);
 
-            if (columns.amount !== undefined) {
-              amount = parseAmountCell(row[columns.amount], separator);
+            settlementAmount = mapping.invert_sign ? given.neg() : given;
+          }
 
-              if (mapping.invert_sign) amount = amount.neg();
-            } else {
-              const debit = isEmptyCell(at(row, columns.debit))
-                ? undefined
-                : parseAmountCell(at(row, columns.debit), separator).abs();
+          return toNormalizedTransaction({
+            occurredAt,
+            amount,
+            currency,
+            settlementAmount,
+            settlementCurrency,
+            walletCurrency: context.walletCurrency,
+            description: cellText(at(row, columns.description)),
+            providerTransactionId: cellText(at(row, columns.externalId)) || undefined,
+          });
+        });
 
-              const credit = isEmptyCell(at(row, columns.credit))
-                ? undefined
-                : parseAmountCell(at(row, columns.credit), separator).abs();
+        if (outcome.kind === "transaction" && columns.balance !== undefined) {
+          outcome.balanceAfter = balanceOf(row[columns.balance], mapping.decimal_separator);
+        }
 
-              if (debit !== undefined && credit !== undefined) {
-                throw new RowError("invalid_amount", "Both the debit and the credit are filled");
-              }
-
-              if (debit === undefined && credit === undefined)
-                throw new RowError("invalid_amount", "The amount is empty");
-
-              amount = debit ? debit.neg() : (credit as Decimal);
-            }
-
-            let settlementAmount = amount;
-            let settlementCurrency = currency;
-
-            if (currency !== context.walletCurrency) {
-              if (columns.settlement === undefined || isEmptyCell(row[columns.settlement])) {
-                throw new RowError(
-                  "settlement_required",
-                  `The row is in ${currency}, so the amount charged to the ${context.walletCurrency} wallet is needed`,
-                );
-              }
-
-              settlementAmount = parseAmountCell(row[columns.settlement], separator);
-              settlementCurrency = context.walletCurrency;
-
-              if (mapping.invert_sign) settlementAmount = settlementAmount.neg();
-            } else if (columns.settlement !== undefined && !isEmptyCell(row[columns.settlement])) {
-              const given = parseAmountCell(row[columns.settlement], separator);
-
-              settlementAmount = mapping.invert_sign ? given.neg() : given;
-            }
-
-            return toNormalizedTransaction({
-              occurredAt,
-              amount,
-              currency,
-              settlementAmount,
-              settlementCurrency,
-              walletCurrency: context.walletCurrency,
-              description: cellText(at(row, columns.description)),
-              providerTransactionId: cellText(at(row, columns.externalId)) || undefined,
-            });
-          }),
-        );
+        outcomes.push(outcome);
       }
 
       return outcomes;
