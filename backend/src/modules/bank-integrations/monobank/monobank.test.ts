@@ -67,7 +67,7 @@ describe("token cipher", () => {
     const short = randomBytes(16).toString("base64");
 
     expect(() => parseTokenKeys(`1:${short}`)).toThrow(/32-byte/);
-    expect(() => parseTokenKeys(`1:${short}`)).not.toThrow(new RegExp(short.slice(0, 8)));
+    expect(() => parseTokenKeys(`1:${short}`)).not.toThrow(short.slice(0, 8));
     expect(() => parseTokenKeys(key())).toThrow(/32-byte/);
   });
 });
