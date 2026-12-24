@@ -140,6 +140,16 @@ export function fakeBackend() {
       return new Response(null, { status: 204 });
     }
 
+    if (url.pathname === "/api/v1/transactions/import/preview" && method === "POST") {
+      if (state.previewError) {
+        return error(400, state.previewError, "Preview refused");
+      }
+
+      state.previews.push({ ...state.lastForm });
+
+      return json(200, state.preview(state.lastForm));
+    }
+
     if (url.pathname === "/api/v1/transactions/import" && method === "POST") {
       state.uploads += 1;
 
@@ -533,6 +543,9 @@ export function fakeBackend() {
     uploads: 0,
     uploadError: null as { status: number; code: string } | null,
     lastForm: {} as Record<string, string>,
+    previews: [] as Record<string, string>[],
+    previewError: null as string | null,
+    preview: (_form: Record<string, string>): unknown => null,
     transactions: [] as Row[],
     pageSize: 50,
     refreshStatus: null as number | null,

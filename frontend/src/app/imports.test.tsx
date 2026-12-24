@@ -349,11 +349,7 @@ describe("import page", () => {
   });
 
   it.each([
-    [
-      "pdf_not_supported",
-      415,
-      "A PDF can only be imported in the Wise, PrivatBank or Revolut format",
-    ],
+    ["pdf_not_supported", 415, "This PDF cannot be imported in the chosen format"],
     ["file_content_mismatch", 415, "The content of the file does not match its type"],
     ["file_too_large", 413, "The file is larger than 10 MB."],
     ["queue_unavailable", 503, "The import could not be started"],
@@ -492,3 +488,93 @@ describe("import page", () => {
 function count(label: string): string | null | undefined {
   return screen.getByText(label).closest("div")?.querySelector("dd")?.textContent;
 }
+
+describe("a PDF of another bank", () => {
+  const found = {
+    header_row: 1,
+    date: 1,
+    description: 2,
+    amount: 3,
+    balance: 4,
+    date_format: "DD.MM.YYYY",
+    time_zone: "Europe/Kyiv",
+    decimal_separator: "auto",
+    pdf_header_line: 2,
+  };
+
+  const preview = (form: Record<string, string>) => ({
+    lines: [["Demo Bank"], ["Date", "Details", "Sum", "Rest"]],
+    header_line: 2,
+    columns: ["Date", "Details", "Sum", "Rest"],
+    mapping: form.mapping ? JSON.parse(form.mapping) : found,
+    template_used: false,
+    rows: [
+      { row_number: 2, cells: ["01.12.2026", "Coffee", "-100.00", "900.00"], error: null },
+      { row_number: 3, cells: ["02.12.2026", "Books", "-50.00", "800.00"], error: null },
+    ],
+    total_rows: 2,
+    error_count: 0,
+    balance: {
+      checked: 1,
+      mismatch_count: 1,
+      mismatches: [{ row_number: 3, expected: "850.00", actual: "800.00" }],
+    },
+  });
+
+  const pdf = () => new File(["%PDF-1.4"], "statement.pdf", { type: "application/pdf" });
+
+  async function open() {
+    const user = renderImports();
+
+    await user.click(await screen.findByRole("radio", { name: "Other bank" }));
+    await chooseFile(user, pdf());
+
+    return user;
+  }
+
+  it("shows the columns and the broken balance, takes a correction and imports it", async () => {
+    backend.preview = preview;
+
+    const user = await open();
+
+    expect(await screen.findByLabelText("Amount")).toHaveValue("3");
+    expect(screen.queryByText("Columns of the file")).not.toBeInTheDocument();
+    expect(screen.getByText("Row 2: expected 850.00, the file says 800.00")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Books/ })).toHaveAttribute("data-wrong");
+    expect(screen.getByRole("row", { name: /Coffee/ })).not.toHaveAttribute("data-wrong");
+
+    await user.selectOptions(screen.getByLabelText("Description"), "");
+    await waitFor(() => expect(backend.previews).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByText("Reading the PDF…")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Upload and import" }));
+    await waitFor(() => expect(backend.uploads).toBe(1));
+
+    expect(backend.lastForm.bank_format).toBe("generic");
+
+    const sent = JSON.parse(backend.lastForm.mapping ?? "{}");
+
+    expect(sent).toMatchObject({ date: 1, amount: 3, pdf_header_line: 2 });
+    expect(sent).not.toHaveProperty("description");
+  });
+
+  it("does not import until the needed columns are chosen", async () => {
+    backend.preview = preview;
+
+    const user = await open();
+
+    await user.selectOptions(await screen.findByLabelText("Amount"), "");
+    await user.click(screen.getByRole("button", { name: "Upload and import" }));
+
+    expect(await screen.findByText(/Choose the date column/)).toBeInTheDocument();
+    expect(backend.uploads).toBe(0);
+  });
+
+  it("says that a scan cannot be read", async () => {
+    backend.previewError = "pdf_no_text";
+
+    await open();
+
+    expect(await screen.findByText(/looks like a scan or a photo/)).toBeInTheDocument();
+  });
+});

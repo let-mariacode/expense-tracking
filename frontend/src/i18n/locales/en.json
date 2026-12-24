@@ -288,7 +288,7 @@
   },
   "imports": {
     "title": "Import statements",
-    "intro": "Upload a bank statement (CSV or XLSX, up to 10 MB; PDF for Wise, PrivatBank and Revolut). Transactions that are already in your wallet are skipped, so overlapping statements are safe to upload.",
+    "intro": "Upload a bank statement (CSV, XLSX or PDF, up to 10 MB). Transactions that are already in your wallet are skipped, so overlapping statements are safe to upload.",
     "needWallet": "Create a wallet first: a statement is imported into one of your wallets.",
     "uploadTitle": "Upload a statement",
     "wallet": "Wallet",
@@ -303,11 +303,11 @@
       "privatbank": "The card statement from Privat24: an Excel file (XLSX) with the table in columns A to I, or the PDF statement with the table of operations. The one-page summary has no operations and cannot be imported.",
       "revolut": "The statement of one Revolut currency account: CSV, Excel or PDF. A PDF with several accounts (EUR, GBP, ...) is read for the account in the wallet's currency. The PDF has been checked against a real statement; the CSV and Excel formats not yet.",
       "wise": "The statement of one Wise currency account: CSV, Excel or PDF. This format has not been checked against a real statement yet, the PDF least of all.",
-      "generic": "Any CSV or XLSX file: say which column holds the date, the description and the amount."
+      "generic": "Any CSV or XLSX file, or a PDF with a table of operations (not a scan): say which column holds the date, the description and the amount."
     },
     "currencyNote": "The statement must be in the currency of the wallet ({{currency}}). Rows in another currency are reported, not imported.",
     "file": "Statement file",
-    "fileHint": "CSV or XLSX, up to 10 MB (PDF only for Wise, PrivatBank and Revolut). The file is not kept after it has been read.",
+    "fileHint": "CSV, XLSX or PDF, up to 10 MB. The file is not kept after it has been read.",
     "upload": "Upload and import",
     "uploading": "Uploading…",
     "fileRequired": "Choose a file to upload.",
@@ -357,7 +357,7 @@
       "file_too_large": "The file is larger than 10 MB.",
       "unsupported_file_type": "Only .csv, .xlsx and .pdf files can be imported.",
       "file_content_mismatch": "The content of the file does not match its type. Export the statement again as CSV or XLSX.",
-      "pdf_not_supported": "A PDF can only be imported in the Wise, PrivatBank or Revolut format. For other banks, export the statement as CSV or XLSX.",
+      "pdf_not_supported": "This PDF cannot be imported in the chosen format. Export the statement as CSV or XLSX.",
       "mapping_invalid": "The column settings are not valid. Check them and try again.",
       "queue_unavailable": "The import could not be started. Try again in a few minutes.",
       "invalid_upload": "The upload was not understood. Choose the file again and retry.",
@@ -380,7 +380,8 @@
       "wallet_not_found": "The wallet no longer exists.",
       "queue_unavailable": "The import could not be started. Upload the file again.",
       "expired": "The import was not processed in time. Upload the file again.",
-      "unknown": "The file could not be imported."
+      "unknown": "The file could not be imported.",
+      "pdf_no_text": "The PDF has no text: it looks like a scan or a photo, which cannot be read. Export the statement from the bank as a text PDF, CSV or XLSX."
     },
     "foundColumns": "Columns found in the file: {{columns}}",
     "row": {
@@ -446,7 +447,7 @@
       },
       "namesNeedHeader": "Without a header row, columns can only be given as numbers."
     },
-    "introShort": "CSV or XLSX up to 10 MB (PDF for Wise, PrivatBank and Revolut). Transactions that already exist are skipped.",
+    "introShort": "CSV, XLSX or PDF up to 10 MB. Transactions that already exist are skipped.",
     "fileEmptyTitle": "Choose or drop a statement file",
     "fileEmptyHint": "CSV or XLSX, up to 10 MB",
     "fileEmptyHintPdf": "CSV, XLSX or PDF, up to 10 MB",
@@ -487,6 +488,44 @@
       "date": "A · Date",
       "description": "C · Details",
       "amount": "E · Amount"
+    },
+    "pdf": {
+      "title": "Preview of the PDF",
+      "reading": "Reading the PDF…",
+      "intro": "Check which column is which. Nothing is saved until you import.",
+      "templateUsed": "Read with the settings you used for this bank before. Check them; nothing is saved until you import.",
+      "headerLine": "Header of the table",
+      "headerLineHint": "The line that names the columns.",
+      "chooseLine": "Choose a line",
+      "noHeader": "The header of the table was not found. Choose its line.",
+      "none": "—",
+      "roles": {
+        "date": "Date",
+        "time": "Time",
+        "description": "Description",
+        "amount": "Amount",
+        "debit": "Money out",
+        "credit": "Money in",
+        "currency": "Currency",
+        "settlement_amount": "Charged to the wallet",
+        "balance": "Balance after"
+      },
+      "incomplete": "Choose the date column and the amount column (or both money out and money in).",
+      "found_one": "{{count}} row found.",
+      "found_few": "{{count}} rows found.",
+      "found_many": "{{count}} rows found.",
+      "found_other": "{{count}} rows found.",
+      "rowErrors_one": "{{count}} of them cannot be read.",
+      "rowErrors_few": "{{count}} of them cannot be read.",
+      "rowErrors_many": "{{count}} of them cannot be read.",
+      "rowErrors_other": "{{count}} of them cannot be read.",
+      "mismatch_one": "The balance does not add up in {{count}} place. Check the columns and the signs before importing.",
+      "mismatch_few": "The balance does not add up in {{count}} places. Check the columns and the signs before importing.",
+      "mismatch_many": "The balance does not add up in {{count}} places. Check the columns and the signs before importing.",
+      "mismatch_other": "The balance does not add up in {{count}} places. Check the columns and the signs before importing.",
+      "mismatchRow": "Row {{row}}: expected {{expected}}, the file says {{actual}}",
+      "balanceOk": "The balance adds up from row to row.",
+      "table": "First rows of the file"
     }
   },
   "categories": {

@@ -16,6 +16,7 @@ import {
   importListSchema,
   importRowsSchema,
   monobankStatusSchema,
+  pdfPreviewSchema,
   notificationListSchema,
   importSchema,
   refreshResponseSchema,
@@ -549,6 +550,29 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "POST",
         body: form,
         schema: importSchema,
+      });
+    },
+
+    previewStatement(input: {
+      walletId: string;
+      file: File;
+      mapping?: GenericMappingInput | undefined;
+      headerLine?: number | undefined;
+    }) {
+      const form = new FormData();
+
+      form.append("wallet_id", input.walletId);
+
+      if (input.mapping) form.append("mapping", JSON.stringify(input.mapping));
+
+      if (input.headerLine) form.append("header_line", String(input.headerLine));
+
+      form.append("file", input.file, input.file.name);
+
+      return request("/api/v1/transactions/import/preview", {
+        method: "POST",
+        body: form,
+        schema: pdfPreviewSchema,
       });
     },
 

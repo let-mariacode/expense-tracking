@@ -439,7 +439,35 @@ export interface GenericMappingInput {
   settlement_amount?: string | number;
   external_id?: string | number;
   decimal_separator: "auto" | "." | ",";
+  balance?: string | number;
+  pdf_header_line?: number;
 }
+
+export const pdfPreviewSchema = z.object({
+  lines: z.array(z.array(z.string())),
+  header_line: z.number().int().nullable(),
+  columns: z.array(z.string()),
+  mapping: z.custom<GenericMappingInput>((value) => typeof value === "object").nullable(),
+  template_used: z.boolean(),
+  rows: z.array(
+    z.object({
+      row_number: z.number().int(),
+      cells: z.array(z.string()),
+      error: z.object({ code: z.string(), message: z.string() }).nullable(),
+    }),
+  ),
+  total_rows: z.number().int(),
+  error_count: z.number().int(),
+  balance: z.object({
+    checked: z.number().int(),
+    mismatch_count: z.number().int(),
+    mismatches: z.array(
+      z.object({ row_number: z.number().int(), expected: z.string(), actual: z.string() }),
+    ),
+  }),
+});
+
+export type PdfPreview = z.infer<typeof pdfPreviewSchema>;
 
 export const notificationListSchema = z.object({
   notifications: z.array(

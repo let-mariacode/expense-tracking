@@ -7,6 +7,7 @@ const FAILURE: Record<string, TranslationKey> = {
   invalid_xlsx: "imports.failure.invalid_xlsx",
   invalid_pdf: "imports.failure.invalid_pdf",
   pdf_encrypted: "imports.failure.pdf_encrypted",
+  pdf_no_text: "imports.failure.pdf_no_text",
   too_many_pages: "imports.failure.too_many_pages",
   pdf_not_supported: "imports.failure.pdf_not_supported",
   malformed_csv: "imports.failure.malformed_csv",

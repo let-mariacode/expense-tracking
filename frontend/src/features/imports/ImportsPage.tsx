@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FileText, Loader2 } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils.ts";
 import { GenericMappingFields } from "./GenericMappingFields.tsx";
 import { ImportResult } from "./ImportResult.tsx";
 import { buildMapping, emptyMappingForm, type MappingForm } from "./mapping.ts";
+import { blankDraft, completeMapping, type PdfDraft } from "./pdf-draft.ts";
+import { PdfPreview } from "./PdfPreview.tsx";
 import { importsQueryKey, importsQueryOptions } from "./queries.ts";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -53,6 +55,56 @@ export function ImportsPage() {
   const [inputKey, setInputKey] = useState(0);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // What the user changed in the preview of a PDF; until then the server's reading stands.
+  const [pdfDraft, setPdfDraft] = useState<PdfDraft>();
+  const [headerLine, setHeaderLine] = useState<number>();
+
+  const activeWallets = wallets.data?.filter(
+    (wallet) => !wallet.archived && wallet.source !== "monobank",
+  );
+
+  const previewWallet = (
+    activeWallets?.find((wallet) => wallet.id === walletId) ?? activeWallets?.[0]
+  )?.id;
+
+  const isPdf =
+    format === "generic" &&
+    file !== null &&
+    /\.pdf$/i.test(file.name) &&
+    file.size > 0 &&
+    file.size <= MAX_FILE_BYTES;
+
+  const chosen = pdfDraft ? completeMapping(pdfDraft) : undefined;
+
+  const preview = useQuery({
+    queryKey: [
+      "pdf-preview",
+      previewWallet,
+      file?.name,
+      file?.size,
+      file?.lastModified,
+      headerLine,
+      chosen,
+    ],
+    enabled: isPdf && previewWallet !== undefined,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    retry: false,
+
+    queryFn: () =>
+      api.previewStatement({
+        walletId: previewWallet ?? "",
+        file: file as File,
+        mapping: chosen,
+        headerLine,
+      }),
+  });
+
+  const forgetPreview = () => {
+    setPdfDraft(undefined);
+    setHeaderLine(undefined);
+  };
 
   const upload = useMutation({
     mutationFn: (input: Parameters<typeof api.uploadStatement>[0]) => api.uploadStatement(input),
@@ -122,6 +174,7 @@ export function ImportsPage() {
     if (!next) return;
 
     setFile(next);
+    forgetPreview();
     setInvalid(undefined);
     upload.reset();
   }
@@ -146,7 +199,16 @@ export function ImportsPage() {
 
     let built: ReturnType<typeof buildMapping> | undefined;
 
-    if (format === "generic") {
+    if (isPdf) {
+      const found = preview.data?.mapping;
+
+      // The figures on screen must be those of what is sent: wait for a change to be read.
+      if (!found || preview.isFetching || (pdfDraft && !chosen)) {
+        return setInvalid("imports.pdf.incomplete");
+      }
+
+      built = { ok: true, mapping: found };
+    } else if (format === "generic") {
       built = buildMapping(mapping);
 
       if (!built.ok) return setInvalid(built.error);
@@ -163,7 +225,8 @@ export function ImportsPage() {
   }
 
   const serverError = upload.isError ? uploadErrorKey(upload.error) : undefined;
-  const error = invalid ?? serverError;
+  const previewError = isPdf && preview.isError ? uploadErrorKey(preview.error) : undefined;
+  const error = invalid ?? serverError ?? previewError;
 
   const formatChips = (
     <ToggleGroup.Root
@@ -171,7 +234,10 @@ export function ImportsPage() {
       value={format}
       aria-label={t("imports.format")}
       onValueChange={(next) => {
-        if (next) setFormat(bankFormatSchema.parse(next));
+        if (next) {
+          setFormat(bankFormatSchema.parse(next));
+          forgetPreview();
+        }
       }}
       className={cn("flex gap-2", mobile ? "flex-col" : "flex-wrap")}
     >
@@ -223,7 +289,7 @@ export function ImportsPage() {
         <span className={cn("text-muted-foreground", mobile ? "text-12" : "text-13")}>
           {file
             ? t("imports.fileNote", { size: sizeLabel(file.size, t) })
-            : t(format === "generic" ? "imports.fileEmptyHint" : "imports.fileEmptyHintPdf")}
+            : t("imports.fileEmptyHintPdf")}
         </span>
       </span>
 
@@ -260,7 +326,10 @@ export function ImportsPage() {
           className="w-full"
           fieldClassName="h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold"
           value={selected?.id ?? ""}
-          onChange={(event) => setWalletId(event.target.value)}
+          onChange={(event) => {
+            setWalletId(event.target.value);
+            forgetPreview();
+          }}
         >
           {active.map((wallet) => (
             <NativeSelectOption key={wallet.id} value={wallet.id}>
@@ -280,7 +349,9 @@ export function ImportsPage() {
         </p>
       </div>
 
-      {format === "generic" ? <GenericMappingFields value={mapping} onChange={setMapping} /> : null}
+      {format === "generic" && !isPdf ? (
+        <GenericMappingFields value={mapping} onChange={setMapping} />
+      ) : null}
 
       {selected ? (
         <p className="text-13 leading-normal text-muted-soft">
@@ -289,6 +360,25 @@ export function ImportsPage() {
       ) : null}
 
       {fileZone}
+
+      {isPdf && preview.isFetching ? (
+        <output className="text-13 text-muted-foreground">{t("imports.pdf.reading")}</output>
+      ) : null}
+
+      {isPdf && preview.data ? (
+        <PdfPreview
+          preview={preview.data}
+          draft={pdfDraft ?? preview.data.mapping ?? blankDraft}
+          onDraft={(next) => {
+            setPdfDraft(next);
+            setInvalid(undefined);
+          }}
+          onHeaderLine={(line) => {
+            setPdfDraft(undefined);
+            setHeaderLine(line);
+          }}
+        />
+      ) : null}
 
       {error ? (
         <ErrorNotice
@@ -408,6 +498,12 @@ const UPLOAD_ERRORS: Record<string, TranslationKey> = {
   queue_unavailable: "imports.errors.queue_unavailable",
   invalid_upload: "imports.errors.invalid_upload",
   import_quota: "imports.errors.import_quota",
+  pdf_no_text: "imports.failure.pdf_no_text",
+  pdf_encrypted: "imports.failure.pdf_encrypted",
+  invalid_pdf: "imports.failure.invalid_pdf",
+  too_many_pages: "imports.failure.too_many_pages",
+  too_many_rows: "imports.failure.too_many_rows",
+  layout_not_recognized: "imports.failure.layout_not_recognized",
 };
 
 function uploadErrorKey(error: unknown): TranslationKey {
