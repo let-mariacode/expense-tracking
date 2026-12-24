@@ -39,6 +39,7 @@ import {
   type SplitInput,
   type TransactionFilters,
   type TransactionInput,
+  type TransferInput,
   type TrendInterval,
   type User,
   type Wallet,
@@ -444,6 +445,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
         schema: transactionPageSchema,
       });
     },
+
+    createTransfer: (body: TransferInput, idempotencyKey?: string) =>
+      request("/api/v1/transactions/transfer", {
+        method: "POST",
+        body,
+        schema: transferResponseSchema,
+        ...(idempotencyKey ? { headers: { "idempotency-key": idempotencyKey } } : {}),
+      }),
 
     createTransaction: (body: TransactionInput, idempotencyKey?: string) =>
       request("/api/v1/transactions/quick", {

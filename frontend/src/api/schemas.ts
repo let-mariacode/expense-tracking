@@ -215,6 +215,15 @@ export interface TransactionInput {
   refund_of?: string | null;
 }
 
+export interface TransferInput {
+  from_wallet_id: string;
+  to_wallet_id: string;
+  amount: string;
+  received_amount?: string;
+  description: string;
+  occurred_at?: string;
+}
+
 export interface TransactionFilters {
   wallet_id?: string;
   category_id?: string;

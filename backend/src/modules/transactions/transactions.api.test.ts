@@ -762,3 +762,75 @@ describe("payee name and query strings", () => {
     expect(response.json()).toMatchObject({ error: { code: "validation_error" } });
   });
 });
+
+describe("creating a transfer in one request", () => {
+  const rows = async () =>
+    (await alice.get("/transactions")).json<{ transactions: Record<string, unknown>[] }>()
+      .transactions;
+
+  const post = (body: object, key?: string) =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/transactions/transfer",
+      headers: { ...alice.headers, ...(key ? { "idempotency-key": key } : {}) },
+      payload: body,
+    });
+
+  async function pair(currency = "UAH") {
+    const from = await createWallet(alice, { name: "From" });
+    const to = await createWallet(alice, { name: "To", currency });
+
+    return { from_wallet_id: from.id, to_wallet_id: to.id, amount: "100" };
+  }
+
+  it("stores both sides, linked and dated alike, once per key", async () => {
+    const body = { ...(await pair()), occurred_at: "2026-12-01T10:00:00.000Z" };
+
+    const first = await post(body, "transfer-key-1");
+
+    expect(first.statusCode).toBe(201);
+
+    const { transaction, counterpart } = first.json();
+
+    expect(transaction).toMatchObject({
+      amount: "-100.00",
+      transfer_transaction_id: counterpart.id,
+    });
+    expect(counterpart).toMatchObject({
+      amount: "100.00",
+      occurred_at: transaction.occurred_at,
+      transfer_transaction_id: transaction.id,
+    });
+
+    expect((await post(body, "transfer-key-1")).json().counterpart.id).toBe(counterpart.id);
+    expect(await rows()).toHaveLength(2);
+    expect((await post({ ...body, amount: "5" }, "transfer-key-1")).statusCode).toBe(409);
+  });
+
+  it("needs the credited amount when the currencies differ", async () => {
+    const body = await pair("USD");
+
+    expect((await post(body)).statusCode).toBe(400);
+
+    const done = await post({ ...body, received_amount: "2.40" });
+
+    expect(done.json().counterpart).toMatchObject({ amount: "2.40", currency: "USD" });
+  });
+
+  it("stores nothing when the second side cannot be stored", async () => {
+    const body = await pair("JPY");
+
+    expect((await post({ ...body, received_amount: "1.5" })).statusCode).toBe(400);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("refuses one wallet twice, a negative amount and another user's wallet", async () => {
+    const body = await pair();
+    const other = await createWallet(bob);
+
+    expect((await post({ ...body, to_wallet_id: body.from_wallet_id })).statusCode).toBe(400);
+    expect((await post({ ...body, amount: "-100" })).statusCode).toBe(400);
+    expect((await post({ ...body, to_wallet_id: other.id })).statusCode).toBe(404);
+    expect(await rows()).toHaveLength(0);
+  });
+});

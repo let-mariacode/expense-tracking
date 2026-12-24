@@ -8,7 +8,7 @@ import type {
   WalletRow,
 } from "../../infrastructure/database/schema/index.js";
 import { wallets } from "../../infrastructure/database/schema/index.js";
-import { AppError, notFound } from "../../shared/errors/app-error.js";
+import { AppError, invalidField, notFound } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { serializeMoney } from "../../shared/money/money.js";
 import { normalizeText } from "../../shared/text/normalize.js";
@@ -37,6 +37,15 @@ export interface NewTransactionInput {
   settlementAmount?: string | undefined;
   description: string;
   categoryId?: string | null | undefined;
+  occurredAt?: Date | undefined;
+}
+
+export interface NewTransferInput {
+  fromWalletId: string;
+  toWalletId: string;
+  amount: string;
+  receivedAmount?: string | undefined;
+  description: string;
   occurredAt?: Date | undefined;
 }
 
@@ -244,6 +253,53 @@ async function relinkRefund(
   return true;
 }
 
+const reversed = (amount: string) => new Decimal(amount).negated().toFixed();
+
+/** Stores a hand-entered row with its history; the wallet must already be locked. */
+async function insertManual(
+  tx: Database,
+  userId: string,
+  wallet: WalletRow,
+  input: Omit<NewTransactionInput, "walletId">,
+): Promise<TransactionRow> {
+  const currency = input.currency ?? wallet.currency;
+
+  const amounts = resolveAmounts({
+    amount: input.amount,
+    currency,
+    walletCurrency: wallet.currency,
+    settlementAmount: input.settlementAmount,
+  });
+
+  const repo = createTransactionsRepository(tx);
+
+  const row = await repo.insert({
+    userId,
+    walletId: wallet.id,
+    source: "manual",
+    occurredAt: input.occurredAt ?? new Date(),
+    ...amounts,
+    currency,
+    settlementCurrency: wallet.currency,
+    description: input.description,
+    normalizedDescription: normalizeText(input.description),
+    categoryId: input.categoryId ?? null,
+    categorySource: input.categoryId ? "manual" : null,
+    categoryOverridden: Boolean(input.categoryId),
+  });
+
+  await repo.addAuditEntry({
+    userId,
+    transactionId: row.id,
+    action: "create",
+    changes: diff(null, row),
+  });
+
+  await assertBalanceInRange(tx, wallet.id);
+
+  return row;
+}
+
 const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
 
 async function lockWallet(
@@ -337,48 +393,125 @@ export function createTransactionsService(deps: { db: Database }) {
 
         const wallet = await lockWallet(tx, userId, input.walletId, { mustBeActive: true });
 
-        const currency = input.currency ?? wallet.currency;
-
-        const amounts = resolveAmounts({
-          amount: input.amount,
-          currency,
-          walletCurrency: wallet.currency,
-          settlementAmount: input.settlementAmount,
-        });
-
         const repo = createTransactionsRepository(tx);
 
-        if (category) assertCategoryFits(category, kindOf(amounts), false);
+        if (category) {
+          const money = resolveAmounts({
+            amount: input.amount,
+            currency: input.currency ?? wallet.currency,
+            walletCurrency: wallet.currency,
+            settlementAmount: input.settlementAmount,
+          });
 
-        const row = await repo.insert({
-          userId,
-          walletId: wallet.id,
-          source: "manual",
-          occurredAt: input.occurredAt ?? new Date(),
-          ...amounts,
-          currency,
-          settlementCurrency: wallet.currency,
-          description: input.description,
-          normalizedDescription: normalizeText(input.description),
-          categoryId: input.categoryId ?? null,
-          categorySource: input.categoryId ? "manual" : null,
-          categoryOverridden: Boolean(input.categoryId),
-        });
+          assertCategoryFits(category, kindOf(money), false);
+        }
 
-        await repo.addAuditEntry({
-          userId,
-          transactionId: row.id,
-          action: "create",
-          changes: diff(null, row),
-        });
-
-        await assertBalanceInRange(tx, wallet.id);
+        const row = await insertManual(tx, userId, wallet, input);
 
         if (idempotencyKey !== undefined) await completeKey(tx, userId, idempotencyKey, row.id);
 
         await applyCategories(tx, [row]);
 
         return (await repo.find(userId, row.id)) as TransactionRow;
+      });
+    },
+
+    /** Both sides of a transfer and the link between them: all of it is stored, or nothing. */
+    async createTransfer(
+      userId: string,
+      input: NewTransferInput,
+      idempotencyKey?: string,
+    ): Promise<{ transaction: TransactionRow; counterpart: TransactionRow }> {
+      if (input.fromWalletId === input.toWalletId) {
+        throw new AppError(
+          400,
+          "transfer_same_wallet",
+          "The two sides of a transfer must be in different wallets",
+        );
+      }
+
+      return db.transaction(async (tx) => {
+        const repo = createTransactionsRepository(tx);
+
+        // One key covers both rows: the second one is kept under a name derived from it.
+        const incomingKey = `${idempotencyKey}:in`;
+
+        if (idempotencyKey !== undefined) {
+          const known = await claimKey(tx, userId, idempotencyKey, input);
+          const knownIncoming = await claimKey(tx, userId, incomingKey, input);
+
+          if (known && knownIncoming) {
+            const rows = await repo.findAnyForUpdate(userId, [known, knownIncoming]);
+
+            return {
+              transaction: rows.find((row) => row.id === known) as TransactionRow,
+              counterpart: rows.find((row) => row.id === knownIncoming) as TransactionRow,
+            };
+          }
+        }
+
+        if (input.occurredAt) await assertNotTooFarAhead(tx, userId, input.occurredAt);
+
+        // Always locked in the same order, so that opposite transfers cannot block each other.
+        const locked = new Map<string, WalletRow>();
+
+        for (const walletId of [input.fromWalletId, input.toWalletId].toSorted()) {
+          locked.set(walletId, await lockWallet(tx, userId, walletId, { mustBeActive: true }));
+        }
+
+        const source = locked.get(input.fromWalletId) as WalletRow;
+        const target = locked.get(input.toWalletId) as WalletRow;
+
+        if (source.currency !== target.currency && input.receivedAmount === undefined) {
+          throw invalidField("received_amount", "Required when the wallets' currencies differ");
+        }
+
+        const shared = {
+          description: input.description,
+          occurredAt: input.occurredAt ?? new Date(),
+        };
+
+        const out = await insertManual(tx, userId, source, {
+          ...shared,
+          amount: reversed(input.amount),
+        });
+
+        const incoming = await insertManual(tx, userId, target, {
+          ...shared,
+          amount: input.receivedAmount ?? input.amount,
+        });
+
+        const transaction = await repo.update(userId, out.id, {
+          transferTransactionId: incoming.id,
+        });
+
+        const counterpart = await repo.update(userId, incoming.id, {
+          transferTransactionId: out.id,
+        });
+
+        for (const [before, after] of [
+          [out, transaction],
+          [incoming, counterpart],
+        ] as const) {
+          await repo.addAuditEntry({
+            userId,
+            transactionId: before.id,
+            action: "update",
+            changes: diff(before, after),
+          });
+        }
+
+        if (idempotencyKey !== undefined) {
+          await completeKey(tx, userId, idempotencyKey, out.id);
+          await completeKey(tx, userId, incomingKey, incoming.id);
+        }
+
+        await applyCategories(tx, [transaction, counterpart]);
+
+        return {
+          transaction: (await repo.find(userId, out.id)) as TransactionRow,
+          counterpart: (await repo.find(userId, incoming.id)) as TransactionRow,
+        };
       });
     },
 

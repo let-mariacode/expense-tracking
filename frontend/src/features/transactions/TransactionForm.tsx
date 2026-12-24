@@ -114,7 +114,7 @@ export function TransactionForm({
   const minorUnits = (code: string) =>
     currencies.data?.find((c) => c.code === code)?.minor_units ?? 2;
 
-  const keys = useRef({ signature: "", out: "", in: "" });
+  const keys = useRef({ signature: "", key: "" });
 
   const save = useMutation({
     mutationFn: async (
@@ -128,46 +128,29 @@ export function TransactionForm({
       const signature = JSON.stringify([input, received, toWallet?.id]);
 
       if (keys.current.signature !== signature) {
-        keys.current = { signature, out: newKey(), in: newKey() };
+        keys.current = { signature, key: newKey() };
       }
 
-      if (mode !== "transfer") return api.createTransaction(input, keys.current.out);
-
-      const created: string[] = [];
+      if (mode !== "transfer") return api.createTransaction(input, keys.current.key);
 
       const receivedAmount =
         toWallet && wallet && toWallet.currency !== wallet.currency
           ? (parseAmountInput(received, { minorUnits: minorUnits(toWallet.currency) }) ?? undefined)
           : undefined;
 
-      try {
-        const out = await api.createTransaction(input, keys.current.out);
+      const { transaction: out } = await api.createTransfer(
+        {
+          from_wallet_id: input.wallet_id,
+          to_wallet_id: toWallet?.id ?? "",
+          amount: input.amount.replace("-", ""),
+          ...(receivedAmount ? { received_amount: receivedAmount } : {}),
+          description: input.description,
+          ...(input.occurred_at ? { occurred_at: input.occurred_at } : {}),
+        },
+        keys.current.key,
+      );
 
-        created.push(out.id);
-
-        const incoming = await api.createTransaction(
-          {
-            wallet_id: toWallet?.id ?? "",
-            amount: receivedAmount ?? input.amount.replace("-", ""),
-            currency: toWallet?.currency ?? input.currency,
-            description: input.description,
-          },
-          keys.current.in,
-        );
-
-        created.push(incoming.id);
-
-        await api.markTransfer(out.id, incoming.id);
-
-        return out;
-      } catch (error) {
-        await Promise.allSettled(created.map((id) => api.deleteTransaction(id)));
-
-        // A key whose row was just removed would answer with that removed row.
-        if (created.length > 0) keys.current.signature = "";
-
-        throw error;
-      }
+      return out;
     },
 
     onSuccess: async (updated, input) => {

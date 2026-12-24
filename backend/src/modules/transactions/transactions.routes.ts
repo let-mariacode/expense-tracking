@@ -9,6 +9,7 @@ import type { SplitsService } from "./splits.service.js";
 import {
   listTransactionsQuerySchema,
   markTransferBodySchema,
+  createTransferBodySchema,
   quickTransactionBodySchema,
   quickTransactionHeadersSchema,
   toTransactionResponse,
@@ -139,6 +140,45 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
       );
 
       return reply.status(201).send(toTransactionResponse(row));
+    },
+  );
+
+  app.post(
+    "/transactions/transfer",
+    {
+      schema: {
+        ...common,
+        summary: "Move money between two wallets: both rows and their link at once",
+        body: createTransferBodySchema,
+        headers: quickTransactionHeadersSchema,
+        response: { 201: transferResponseSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body;
+
+      const result = await transactionsService.createTransfer(
+        request.userId,
+        {
+          fromWalletId: body.from_wallet_id,
+          toWalletId: body.to_wallet_id,
+          amount: body.amount,
+          receivedAmount: body.received_amount,
+          description: body.description,
+          occurredAt: toDate(body.occurred_at),
+        },
+        request.headers["idempotency-key"],
+      );
+
+      const jars = await transactionsService.jarWalletIds(request.userId);
+
+      const respond = (row: typeof result.transaction) =>
+        toTransactionResponse(row, undefined, jars.has(row.walletId));
+
+      return reply.status(201).send({
+        transaction: respond(result.transaction),
+        counterpart: respond(result.counterpart),
+      });
     },
   );
 

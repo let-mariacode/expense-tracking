@@ -57,6 +57,24 @@ export const quickTransactionBodySchema = z
   })
   .strict();
 
+const positiveAmountSchema = moneyAmountSchema.refine(
+  (value) => new Decimal(value).gt(0),
+  "Must be greater than zero",
+);
+
+export const createTransferBodySchema = z
+  .object({
+    from_wallet_id: z.uuid(),
+    to_wallet_id: z.uuid(),
+    amount: positiveAmountSchema.describe("What leaves the first wallet, in its currency"),
+    received_amount: positiveAmountSchema
+      .optional()
+      .describe("What the second wallet receives; required when the currencies differ"),
+    description: descriptionSchema.default(""),
+    occurred_at: instantSchema.optional().describe("Defaults to now"),
+  })
+  .strict();
+
 export const quickTransactionHeadersSchema = z.object({
   "idempotency-key": z
     .string()

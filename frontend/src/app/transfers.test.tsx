@@ -206,18 +206,21 @@ describe("transfers", () => {
       await dialog.findByText("Enter the amount the other wallet receives"),
     ).toBeInTheDocument();
 
-    expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(0);
+    expect(backend.count("POST", "/api/v1/transactions/transfer")).toBe(0);
 
     await user.type(dialog.getByLabelText("Amount received in USD"), "96.5");
     await user.click(dialog.getByRole("button", { name: "Create transfer" }));
-    await waitFor(() => expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(2));
+    await waitFor(() => expect(backend.count("POST", "/api/v1/transactions/transfer")).toBe(1));
 
-    const bodies = backend.requests
-      .filter((r) => r.method === "POST" && r.path === "/api/v1/transactions/quick")
-      .map((r) => JSON.parse(r.body ?? "{}"));
+    const sent = backend.lastRequest("POST", "/api/v1/transactions/transfer")?.body;
 
-    expect(backend.count("PUT", "/api/v1/transactions/new-1/transfer")).toBe(1);
-    expect(bodies[0]).toMatchObject({ wallet_id: "wallet-1", amount: "-4000", currency: "UAH" });
-    expect(bodies[1]).toMatchObject({ wallet_id: "wallet-3", amount: "96.5", currency: "USD" });
+    expect(JSON.parse(sent ?? "{}")).toEqual({
+      from_wallet_id: "wallet-1",
+      to_wallet_id: "wallet-3",
+      amount: "4000",
+      received_amount: "96.5",
+      description: "",
+    });
+    expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(0);
   });
 });

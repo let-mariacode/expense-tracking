@@ -428,6 +428,38 @@ export function fakeBackend() {
         });
       }
 
+      if (method === "POST" && url.pathname.endsWith("/transactions/transfer")) {
+        const side = (walletId: unknown, amount: string, other: string, own: string) => ({
+          category_id: null,
+          id: own,
+          wallet_id: walletId,
+          amount,
+          settlement_amount: amount,
+          settlement_currency: "UAH",
+          currency: "UAH",
+          description: payload.description,
+          occurred_at: "2026-12-01T09:00:00.000Z",
+          source: "manual",
+          merchant_name: null,
+          transfer_transaction_id: other,
+        });
+
+        const [out, incoming] = [`new-${(nextId += 1)}`, `new-${(nextId += 1)}`];
+
+        const transaction = side(payload.from_wallet_id, `-${payload.amount}`, incoming, out);
+
+        const counterpart = side(
+          payload.to_wallet_id,
+          String(payload.received_amount ?? payload.amount),
+          out,
+          incoming,
+        );
+
+        state.transactions = [transaction, counterpart, ...state.transactions];
+
+        return json(201, { transaction, counterpart });
+      }
+
       if (method === "POST") {
         const transaction = {
           category_id: null,
