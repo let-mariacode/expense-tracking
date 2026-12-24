@@ -69,6 +69,17 @@
       "notice": "If this address is registered, we have sent a password reset link to it.",
       "unavailable": "This server cannot send mail, so the password cannot be reset here. Ask the person who runs it."
     },
+    "verify": {
+      "banner": "Confirm your email: open the link we sent to {{email}}.",
+      "resend": "Send again",
+      "sent": "Letter sent.",
+      "title": "Confirm your email",
+      "description": "Press the button to confirm this address.",
+      "submit": "Confirm email",
+      "done": "Email confirmed",
+      "doneText": "Thank you.",
+      "open": "Open the application"
+    },
     "newPassword": {
       "title": "New password",
       "description": "Set a new password. You will be signed out on every device.",
@@ -166,6 +177,7 @@
     "invalid_credentials": "Invalid email or password",
     "email_taken": "An account with this email already exists",
     "invalid_reset_token": "The link is not valid or has expired. Ask for a new one.",
+    "invalid_verification_token": "The link is not valid or has expired.",
     "mail_unavailable": "This server cannot send mail.",
     "unauthorized": "Your session has ended. Please log in again.",
     "invalid_refresh_token": "Your session has ended. Please log in again.",
@@ -1184,6 +1196,7 @@
       "nameHint": "Leave it empty to show the part of your email before the @.",
       "nameDescription": "The name shown in the sidebar.",
       "emailDescription": "You will sign in with the new address. Enter your password to confirm.",
+      "emailPending": "We sent a link to {{email}}. The email changes once you open it.",
       "emailChanged": "Email changed. Sign in with {{email}} from now on.",
       "nameSaved": "Name saved."
     },

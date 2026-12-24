@@ -5,6 +5,7 @@ import { Outlet } from "@tanstack/react-router";
 
 import { AiConsentDialog } from "@/features/auth/AiConsentDialog.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
+import { VerifyEmailBanner } from "@/features/auth/VerifyEmailBanner.tsx";
 import { DisplayCurrencyProvider } from "@/features/currencies/display-currency.tsx";
 import { SyncToast } from "@/features/monobank/SyncToast.tsx";
 import { NotificationsProvider } from "@/features/notifications/notifications.tsx";
@@ -31,6 +32,8 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       <NotificationsProvider>
         <TransactionDialogProvider>
           <AppShell layout={layout} user={user}>
+            {me.data ? <VerifyEmailBanner user={me.data} /> : null}
+
             {children ?? <Outlet />}
           </AppShell>
 

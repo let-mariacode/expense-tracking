@@ -8,8 +8,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+import { mailLanguage } from "@/lib/mail-language.ts";
 
 import { AuthField, AuthHeader, AuthLayout, AuthSwitch } from "./AuthCard.tsx";
+import { passwordResetQueryOptions } from "./queries.ts";
 import { emailSchema } from "./validation.ts";
 
 export function ForgotPasswordPage() {
@@ -19,14 +21,11 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<TranslationKey>();
 
-  const state = useQuery({ queryKey: ["password-reset"], queryFn: () => api.getPasswordReset() });
+  const state = useQuery(passwordResetQueryOptions(api));
 
   const send = useMutation({
     mutationFn: (address: string) =>
-      api.requestPasswordReset({
-        email: address,
-        language: i18n.language.startsWith("uk") ? "uk" : "en",
-      }),
+      api.requestPasswordReset({ email: address, language: mailLanguage(i18n.language) }),
   });
 
   // Without mail there is no letter to promise, so there is nothing to fill in.

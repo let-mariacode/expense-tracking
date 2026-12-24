@@ -126,6 +126,20 @@ describe("settings page", () => {
     });
   });
 
+  it("says that a new e-mail waits for confirmation", async () => {
+    backend.emailNeedsConfirmation = true;
+
+    const user = renderApp();
+    const dialog = await openEmailDialog(user);
+
+    await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
+    await user.type(within(dialog).getByLabelText("Current password"), "correct horse");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(/We sent a link to new@example.com/)).toBeInTheDocument();
+    expect(screen.getByText("nick@example.com")).toBeInTheDocument();
+  });
+
   it("changes the e-mail with the current password", async () => {
     const user = renderApp();
 
@@ -141,6 +155,7 @@ describe("settings page", () => {
       {
         email: "new@example.com",
         current_password: "correct horse",
+        language: "en",
       },
     );
 

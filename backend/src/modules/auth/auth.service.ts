@@ -6,6 +6,7 @@ import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, unauthorized } from "../../shared/errors/app-error.js";
 import { createUsersRepository } from "../users/users.repository.js";
 
+import { createEmailVerificationRepository } from "./email-verification.repository.js";
 import { createPasswordResetRepository } from "./password-reset.repository.js";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh-token.js";
@@ -168,6 +169,8 @@ export function createAuthService(deps: {
         await users.update(userId, { passwordHash });
         await createRefreshTokensRepository(tx).revokeAllForUser(userId);
         await createPasswordResetRepository(tx).deleteAllForUser(userId);
+        await users.update(userId, { pendingEmail: null });
+        await createEmailVerificationRepository(tx).deleteAllForUser(userId);
 
         const sessionVersion = await users.bumpSessionVersion(userId);
 
@@ -195,7 +198,60 @@ export function createAuthService(deps: {
         await users.bumpSessionVersion(userId);
         await createRefreshTokensRepository(tx).revokeAllForUser(userId);
         await resets.deleteAllForUser(userId);
+
+        // Whoever takes the account back must not be left with an address change they never made.
+        await users.update(userId, { pendingEmail: null });
+        await createEmailVerificationRepository(tx).deleteAllForUser(userId);
       });
+    },
+
+    /**
+     * Opens the link of a verification letter. Returns the address the account had before, when
+     * the link changed it.
+     */
+    async verifyEmail(token: string): Promise<{ oldEmail: string; newEmail: string } | null> {
+      const invalid = () =>
+        new AppError(400, "invalid_verification_token", "The link is not valid or has expired");
+
+      try {
+        return await db.transaction(async (tx) => {
+          const tokens = createEmailVerificationRepository(tx);
+          const users = createUsersRepository(tx);
+
+          const found = await tokens.consume(hashRefreshToken(token), now());
+
+          const user = found && (await users.findById(found.userId));
+
+          if (!found || !user || user.deletedAt) throw invalid();
+
+          if (found.email === user.email) {
+            await users.update(user.id, { emailVerifiedAt: user.emailVerifiedAt ?? now() });
+
+            return null;
+          }
+
+          if (found.email !== user.pendingEmail) throw invalid();
+
+          await users.update(user.id, {
+            email: found.email,
+            pendingEmail: null,
+            emailVerifiedAt: now(),
+          });
+
+          await tokens.deleteAllForUser(user.id);
+
+          // A reset letter sent to the old address must not open the account any more.
+          await createPasswordResetRepository(tx).deleteAllForUser(user.id);
+
+          return { oldEmail: user.email, newEmail: found.email };
+        });
+      } catch (err) {
+        if (isUniqueViolation(err, "users_email_unique")) {
+          throw new AppError(409, "email_taken", "An account with this email already exists");
+        }
+
+        throw err;
+      }
     },
 
     async logoutEverywhere(userId: string): Promise<void> {

@@ -24,6 +24,7 @@ import type { TranslationKey } from "@/i18n/index.ts";
 import { activeLanguage, LANGUAGES } from "@/i18n/index.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
 import { downloadJson, exportFilename } from "@/lib/download.ts";
+import { mailLanguage } from "@/lib/mail-language.ts";
 import { cn } from "@/lib/utils.ts";
 import { applyTheme, THEME_PREFERENCES } from "@/theme/theme.ts";
 import { useThemePreference } from "@/theme/useTheme.ts";
@@ -151,7 +152,11 @@ function ProfileSection({ user }: { user: User }) {
         title={t("settings.profile.email")}
         description={user.email}
         note={
-          note === "email" ? (
+          user.pending_email ? (
+            <SavedNote>
+              {t("settings.profile.emailPending", { email: user.pending_email })}
+            </SavedNote>
+          ) : note === "email" ? (
             <SavedNote>{t("settings.profile.emailChanged", { email: user.email })}</SavedNote>
           ) : null
         }
@@ -260,10 +265,11 @@ function ChangeEmailDialog(props: {
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const update = useMutation({
-    mutationFn: (input: { email: string; current_password: string }) => api.changeEmail(input),
+    mutationFn: (input: { email: string; current_password: string }) =>
+      api.changeEmail({ ...input, language: mailLanguage(i18n.language) }),
 
     onSuccess: (updated) => {
       queryClient.setQueryData(meQueryKey, updated);

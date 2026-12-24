@@ -176,6 +176,13 @@
       "when": 1798108922672,
       "tag": "0024_password_reset_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798109622159,
+      "tag": "0025_email_verification",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   invalid_password: "errors.invalid_password",
   email_taken: "errors.email_taken",
   invalid_reset_token: "errors.invalid_reset_token",
+  invalid_verification_token: "errors.invalid_verification_token",
   mail_unavailable: "errors.mail_unavailable",
   unauthorized: "errors.unauthorized",
   invalid_refresh_token: "errors.invalid_refresh_token",

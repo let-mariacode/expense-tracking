@@ -5,10 +5,16 @@ import { currencyCodeSchema } from "../../shared/validation/currency.js";
 import { emailSchema } from "../../shared/validation/email.js";
 import { nameSchema } from "../../shared/validation/text.js";
 import { timeZoneSchema } from "../../shared/validation/timezone.js";
+import { MAIL_LANGUAGES } from "../auth/password-reset.mail.js";
 
 export const userResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),
+  email_verified: z.boolean(),
+  pending_email: z
+    .string()
+    .nullable()
+    .describe("The address a change waits for, until the link sent there is opened"),
   name: z.string().nullable().describe("Display name; null until the user sets one"),
   base_currency: z.string(),
   timezone: z.string().describe("IANA time zone used for daily and monthly analytics"),
@@ -34,7 +40,15 @@ export const updateMeBodySchema = z
   .strict();
 
 export const changeEmailBodySchema = z
-  .object({ email: emailSchema, current_password: z.string().min(1).max(128) })
+  .object({
+    email: emailSchema,
+    current_password: z.string().min(1).max(128),
+    language: z.enum(MAIL_LANGUAGES).default("uk"),
+  })
+  .strict();
+
+export const resendVerificationBodySchema = z
+  .object({ language: z.enum(MAIL_LANGUAGES).default("uk") })
   .strict();
 
 export const deleteAccountBodySchema = z
@@ -45,6 +59,8 @@ export function toUserResponse(user: UserRow): UserResponse {
   return {
     id: user.id,
     email: user.email,
+    email_verified: user.emailVerifiedAt !== null,
+    pending_email: user.pendingEmail,
     name: user.name,
     base_currency: user.baseCurrency,
     timezone: user.timezone,

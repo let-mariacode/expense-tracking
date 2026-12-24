@@ -1,14 +1,10 @@
 import { z } from "zod";
 
 import type { Database } from "../../infrastructure/database/client.js";
-import {
-  defineJob,
-  PermanentJobError,
-  type RegisteredJob,
-} from "../../infrastructure/jobs/jobs.js";
+import { defineJob, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import { emailSchema } from "../../shared/validation/email.js";
 import type { MailSetup } from "../mail/config.js";
-import { MailError } from "../mail/mailer.js";
+import { sendMail } from "../mail/send.js";
 import { createUsersRepository } from "../users/users.repository.js";
 
 import {
@@ -60,13 +56,7 @@ export function passwordResetMailJob(deps: {
 
       const { appBaseUrl, mailer } = deps.mail;
 
-      try {
-        await mailer.send(passwordResetMail({ to: user.email, language, appBaseUrl, token }));
-      } catch (err) {
-        if (err instanceof MailError && err.permanent) throw new PermanentJobError(err.message);
-
-        throw err;
-      }
+      await sendMail(mailer, passwordResetMail({ to: user.email, language, appBaseUrl, token }));
 
       return { sent: true };
     },

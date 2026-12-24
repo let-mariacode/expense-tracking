@@ -2,7 +2,6 @@ import { createDatabase } from "../infrastructure/database/client.js";
 import { bullmqConnection, QUEUES } from "../infrastructure/jobs/jobs.js";
 import { createQueue } from "../infrastructure/jobs/runtime.js";
 import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
-import { PASSWORD_RESET_MAIL_JOB } from "../modules/auth/password-reset.job.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { MONOBANK_SYNC_JOB } from "../modules/bank-integrations/monobank/jobs.js";
 import { CATEGORIZE_JOB } from "../modules/categorization/job.js";
@@ -52,7 +51,7 @@ const categorizationQueue = config.redisUrl
 
 const mail = createMailSetup(config.mail);
 
-if (!mail) logger.warn("Mail is off: password reset letters cannot be sent");
+if (!mail) logger.warn("Mail is off: no letters can be sent");
 
 const mailQueue =
   mail && config.redisUrl
@@ -66,10 +65,10 @@ const app = await buildApp(
     docs: config.docs,
     redis,
     monobank,
-    requestPasswordReset: mailQueue
-      ? async (request) => {
-          // Not kept once done: the data is an email address.
-          await mailQueue.add(PASSWORD_RESET_MAIL_JOB, request, {
+    enqueueMail: mailQueue
+      ? async (job, data) => {
+          // Not kept once done: the data holds email addresses.
+          await mailQueue.add(job, data, {
             removeOnComplete: true,
             removeOnFail: { age: 24 * 60 * 60 },
           });

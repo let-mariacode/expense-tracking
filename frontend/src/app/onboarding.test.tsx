@@ -152,6 +152,31 @@ describe("registration form", () => {
   });
 });
 
+describe("email verification", () => {
+  it("reminds about an unconfirmed address and sends the letter again", async () => {
+    backend.unverified = true;
+
+    const { user } = renderApp("/transactions");
+
+    await user.click(await screen.findByRole("button", { name: "Send again" }));
+
+    expect(await screen.findByText("Letter sent.")).toBeVisible();
+    expect(backend.count("POST", "/api/v1/users/me/email/verification")).toBe(1);
+  });
+
+  it("confirms the address by the link of the letter, on a press", async () => {
+    const { user } = renderApp("/verify-email#token=good-token");
+
+    const button = await screen.findByRole("button", { name: "Confirm email" });
+
+    expect(backend.count("POST", "/api/v1/auth/verify-email")).toBe(0);
+
+    await user.click(button);
+
+    expect(await screen.findByRole("heading", { name: "Email confirmed" })).toBeVisible();
+  });
+});
+
 describe("password reset", () => {
   beforeEach(() => {
     backend.hasRefreshCookie = false;

@@ -12,6 +12,8 @@ export interface RecordedRequest {
 export const testUser = {
   id: "8b3e6d1c-5d3a-4f7e-9d61-2f0c4a1b7e55",
   email: "nick@example.com",
+  email_verified: true,
+  pending_email: null as string | null,
   name: null as string | null,
   base_currency: "UAH",
   timezone: "Europe/Kyiv",
@@ -479,6 +481,8 @@ export function fakeBackend() {
     monobankAccounts: null as Record<string, unknown>[] | null,
     monobankAvailable: true,
     mailAvailable: true,
+    unverified: false,
+    emailNeedsConfirmation: false,
     monobankConnected: false,
     monobankPolls: 0,
     monobankNextStatementAt: null as string | null,
@@ -632,6 +636,11 @@ export function fakeBackend() {
             : error(400, "invalid_reset_token", "The link is not valid or has expired");
         }
 
+        case "POST /api/v1/users/me/email/verification":
+        case "POST /api/v1/auth/verify-email": {
+          return new Response(null, { status: input.endsWith("verify-email") ? 204 : 202 });
+        }
+
         case "POST /api/v1/auth/login": {
           if (payload.email !== user.email || payload.password !== PASSWORD) {
             return error(401, "invalid_credentials", "Invalid email or password");
@@ -668,7 +677,9 @@ export function fakeBackend() {
         case "GET /api/v1/users/me": {
           if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
 
-          return json(200, state.malformedMe ? { id: 1 } : user);
+          const current = { ...user, email_verified: !state.unverified };
+
+          return json(200, state.malformedMe ? { id: 1 } : current);
         }
 
         case "PATCH /api/v1/users/me": {
@@ -732,7 +743,9 @@ export function fakeBackend() {
             return error(409, "email_taken", "An account with this email already exists");
           }
 
-          user = { ...user, email: payload.email };
+          user = state.emailNeedsConfirmation
+            ? { ...user, pending_email: payload.email }
+            : { ...user, email: payload.email };
 
           return json(200, user);
         }

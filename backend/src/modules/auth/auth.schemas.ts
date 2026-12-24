@@ -23,6 +23,7 @@ export const registerBodySchema = z
     email: emailSchema,
     password: passwordSchema,
     base_currency: currencyCodeSchema.default(DEFAULT_BASE_CURRENCY),
+    language: z.enum(MAIL_LANGUAGES).default("uk"),
   })
   .strict();
 
@@ -46,6 +47,10 @@ export const passwordResetBodySchema = z
 
 export const passwordResetConfirmBodySchema = z
   .object({ token: z.string().min(1).max(200), new_password: passwordSchema })
+  .strict();
+
+export const verifyEmailBodySchema = z
+  .object({ token: z.string().min(1).max(200), language: z.enum(MAIL_LANGUAGES).default("uk") })
   .strict();
 
 export const tokensResponseSchema = z.object({

@@ -195,6 +195,7 @@ describe("registration", () => {
       email: "new@example.com",
       password: "long enough password",
       base_currency: "EUR",
+      language: "en",
     });
   });
 

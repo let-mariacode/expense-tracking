@@ -80,6 +80,8 @@ export function createUsersRepository(db: Database) {
         name?: string | null;
         email?: string;
         passwordHash?: string;
+        emailVerifiedAt?: Date | null;
+        pendingEmail?: string | null;
         deletedAt?: Date | null;
       },
     ): Promise<UserRow | undefined> {

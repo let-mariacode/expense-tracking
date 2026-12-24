@@ -11,6 +11,10 @@ import {
   type QueueSettings,
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
+import {
+  emailChangedMailJob,
+  verificationMailJob,
+} from "../modules/auth/email-verification.job.js";
 import { passwordResetMailJob } from "../modules/auth/password-reset.job.js";
 import {
   refreshTokenCleanupJob,
@@ -152,7 +156,11 @@ export async function startWorkerApp(
     workers.push(
       createWorker(
         QUEUES.mail,
-        [passwordResetMailJob({ db: deps.db, mail: deps.mail, now: deps.now })],
+        [
+          passwordResetMailJob({ db: deps.db, mail: deps.mail, now: deps.now }),
+          verificationMailJob({ db: deps.db, mail: deps.mail, now: deps.now }),
+          emailChangedMailJob({ mail: deps.mail }),
+        ],
         { ...settings, logger: deps.logger, alert: deps.alert },
       ),
     );

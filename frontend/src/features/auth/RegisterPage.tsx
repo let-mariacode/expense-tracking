@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
+import { mailLanguage } from "@/lib/mail-language.ts";
 
 import { AuthField, AuthHeader, AuthLayout, AuthSwitch, FieldError } from "./AuthCard.tsx";
 import { meQueryKey } from "./queries.ts";
@@ -21,7 +22,7 @@ export function RegisterPage() {
   const api = useApi();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +32,7 @@ export function RegisterPage() {
 
   const register = useMutation({
     mutationFn: (input: { email: string; password: string; base_currency: string }) =>
-      api.register(input),
+      api.register({ ...input, language: mailLanguage(i18n.language) }),
 
     onSuccess: async (user) => {
       queryClient.setQueryData(meQueryKey, user);

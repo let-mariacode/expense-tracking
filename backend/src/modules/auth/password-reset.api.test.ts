@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { pino } from "pino";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Database } from "../../infrastructure/database/client.js";
 import { passwordResetTokens } from "../../infrastructure/database/schema/index.js";
@@ -8,7 +8,7 @@ import { registerClient, type TestClient } from "../../test/api-client.js";
 import { createTestApp, createTestDatabase, truncateAll } from "../../test/test-app.js";
 import { createFakeMailer } from "../mail/mailer.js";
 
-import { passwordResetMailJob, type PasswordResetRequest } from "./password-reset.job.js";
+import { PASSWORD_RESET_MAIL_JOB, passwordResetMailJob } from "./password-reset.job.js";
 
 let db: Database;
 let closeDb: () => Promise<void>;
@@ -17,20 +17,21 @@ let alice: TestClient;
 
 const mailer = createFakeMailer();
 
-const request = vi.fn<(data: PasswordResetRequest) => Promise<void>>(
-  async (data: PasswordResetRequest) => {
-    await passwordResetMailJob({ db, mail: { mailer, appBaseUrl: "https://app.test" } }).run(data, {
-      logger: pino({ level: "silent" }),
-      jobId: "1",
-      attempt: 1,
-    });
-  },
-);
+// Registration queues a letter of its own; these tests run the reset jobs only.
+const enqueueMail = async (job: string, data: object) => {
+  if (job !== PASSWORD_RESET_MAIL_JOB) return;
+
+  await passwordResetMailJob({ db, mail: { mailer, appBaseUrl: "https://app.test" } }).run(data, {
+    logger: pino({ level: "silent" }),
+    jobId: "1",
+    attempt: 1,
+  });
+};
 
 beforeAll(async () => {
   ({ db, close: closeDb } = await createTestDatabase());
 
-  app = await createTestApp(db, {}, { requestPasswordReset: request });
+  app = await createTestApp(db, {}, { enqueueMail });
 });
 
 afterAll(async () => {
@@ -110,7 +111,7 @@ describe("password reset", () => {
     const limited = await createTestApp(
       db,
       { rateLimit: { max: 100, windowSeconds: 60 } },
-      { requestPasswordReset: request },
+      { enqueueMail },
     );
 
     for (const email of ["alice@example.com", "nobody@example.com"]) {

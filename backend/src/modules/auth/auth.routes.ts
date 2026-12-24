@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { AuthConfig } from "../../app/config/env.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import type { EnqueueMail } from "../mail/queue.js";
 import { toUserResponse } from "../users/users.schemas.js";
 
 import {
@@ -17,9 +18,11 @@ import {
   passwordResetConfirmBodySchema,
   registerBodySchema,
   toTokensResponse,
+  verifyEmailBodySchema,
 } from "./auth.schemas.js";
 import type { AuthService } from "./auth.service.js";
-import type { PasswordResetRequest } from "./password-reset.job.js";
+import { EMAIL_CHANGED_MAIL_JOB, VERIFICATION_MAIL_JOB } from "./email-verification.job.js";
+import { PASSWORD_RESET_MAIL_JOB } from "./password-reset.job.js";
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "./refresh-cookie.js";
 
 const LOGIN_EMAIL_WINDOW_MS = 15 * 60 * 1000;
@@ -33,8 +36,8 @@ export const authRoutes: FastifyPluginAsyncZod<{
   authService: AuthService;
   config: AuthConfig;
   /** Absent when the application cannot send mail. */
-  requestPasswordReset?: ((request: PasswordResetRequest) => Promise<void>) | undefined;
-}> = async (app, { authService, config, requestPasswordReset }) => {
+  enqueueMail?: EnqueueMail | undefined;
+}> = async (app, { authService, config, enqueueMail }) => {
   const rateLimit = config.rateLimit
     ? { max: config.rateLimit.max, timeWindow: config.rateLimit.windowSeconds * 1000 }
     : false;
@@ -82,7 +85,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
         response: { 200: z.object({ available: z.boolean() }) },
       },
     },
-    async () => ({ available: requestPasswordReset !== undefined }),
+    async () => ({ available: enqueueMail !== undefined }),
   );
 
   app.post(
@@ -105,7 +108,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
       },
     },
     async (request, reply) => {
-      if (!requestPasswordReset) {
+      if (!enqueueMail) {
         throw new AppError(503, "mail_unavailable", "This server cannot send mail");
       }
 
@@ -119,7 +122,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
         }
       }
 
-      await requestPasswordReset(request.body);
+      await enqueueMail(PASSWORD_RESET_MAIL_JOB, request.body);
 
       return reply.status(202).send(null);
     },
@@ -148,6 +151,38 @@ export const authRoutes: FastifyPluginAsyncZod<{
   );
 
   app.post(
+    "/auth/verify-email",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Confirm an address with the token of a verification letter",
+        description: "When the letter was for a new address, the account now uses it.",
+        body: verifyEmailBodySchema,
+        response: {
+          204: z.null(),
+          400: errorResponseSchema,
+          409: errorResponseSchema,
+          429: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const changed = await authService.verifyEmail(request.body.token);
+
+      if (changed) {
+        await enqueueMail?.(EMAIL_CHANGED_MAIL_JOB, {
+          to: changed.oldEmail,
+          newEmail: changed.newEmail,
+          language: request.body.language,
+        }).catch((err: unknown) => request.log.error({ err }, "Change notice not queued"));
+      }
+
+      return reply.status(204).send(null);
+    },
+  );
+
+  app.post(
     "/auth/register",
     {
       config: routeConfig,
@@ -165,6 +200,13 @@ export const authRoutes: FastifyPluginAsyncZod<{
         password: request.body.password,
         baseCurrency: request.body.base_currency,
       });
+
+      // The account exists by now: a letter that cannot be queued can be asked for again.
+      await enqueueMail?.(VERIFICATION_MAIL_JOB, {
+        userId: user.id,
+        email: user.email,
+        language: request.body.language,
+      }).catch((err: unknown) => request.log.error({ err }, "Verification letter not queued"));
 
       setRefreshCookie(reply, config, tokens);
 

@@ -40,7 +40,7 @@ export async function createTestApp(
     rateProviders?: AppDependencies["rateProviders"];
     now?: () => Date;
     enqueueImport?: AppDependencies["enqueueImport"];
-    requestPasswordReset?: AppDependencies["requestPasswordReset"];
+    enqueueMail?: AppDependencies["enqueueMail"];
     trustProxy?: FastifyServerOptions["trustProxy"];
   } = {},
 ): Promise<FastifyInstance> {
@@ -52,7 +52,7 @@ export async function createTestApp(
       rateProviders: extra.rateProviders,
       now: extra.now,
       enqueueImport: extra.enqueueImport,
-      requestPasswordReset: extra.requestPasswordReset,
+      enqueueMail: extra.enqueueMail,
     },
     extra.trustProxy === undefined ? {} : { trustProxy: extra.trustProxy },
   );

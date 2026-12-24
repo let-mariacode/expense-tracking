@@ -3,6 +3,8 @@ import type { AuthResponse } from "@/api/schemas.ts";
 export const userFixture: AuthResponse["user"] = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "demo@example.com",
+  email_verified: true,
+  pending_email: null,
   name: null,
   base_currency: "UAH",
   timezone: "Europe/Kyiv",

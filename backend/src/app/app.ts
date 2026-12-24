@@ -19,7 +19,7 @@ import { analyticsRoutes } from "../modules/analytics/analytics.routes.js";
 import { createAnalyticsService } from "../modules/analytics/analytics.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
-import type { PasswordResetRequest } from "../modules/auth/password-reset.job.js";
+import { VERIFICATION_MAIL_JOB } from "../modules/auth/email-verification.job.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import {
   monobankRoutes,
@@ -40,6 +40,7 @@ import type {
   CurrentRateProvider,
   HistoricalRateProvider,
 } from "../modules/currencies/rates.types.js";
+import type { EnqueueMail } from "../modules/mail/queue.js";
 import { createNotificationsRepository } from "../modules/notifications/notifications.repository.js";
 import { notificationsRoutes } from "../modules/notifications/notifications.routes.js";
 import { importsRoutes } from "../modules/statement-import/imports.routes.js";
@@ -69,7 +70,7 @@ export interface AppDependencies {
   rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
   enqueueImport?: EnqueueImport | undefined;
   /** Given only when mail can be sent. */
-  requestPasswordReset?: ((request: PasswordResetRequest) => Promise<void>) | undefined;
+  enqueueMail?: EnqueueMail | undefined;
   enqueueRateBackfill?: ((dates: string[]) => Promise<void>) | undefined;
   monobank?: MonobankSetup | undefined;
   enqueueMonobankSync?: (() => Promise<void>) | undefined;
@@ -147,8 +148,16 @@ export async function buildApp(
     signAccessToken: (userId, sessionVersion) => app.signAccessToken(userId, sessionVersion),
   });
 
+  const { enqueueMail } = deps;
+
   const usersService = createUsersService({
     db: deps.db,
+    ...(enqueueMail
+      ? {
+          requestVerification: (userId, email, language) =>
+            enqueueMail(VERIFICATION_MAIL_JOB, { userId, email, language }),
+        }
+      : {}),
     ...(deps.now ? { now: deps.now } : {}),
     // Takes the webhook off the bank before the account goes. The token is deleted either way.
     beforeDelete: async (userId) => {
@@ -203,7 +212,7 @@ export async function buildApp(
       await api.register(authRoutes, {
         authService,
         config: deps.auth,
-        requestPasswordReset: deps.requestPasswordReset,
+        enqueueMail,
       });
       await api.register(usersRoutes, { usersService, config: deps.auth });
       await api.register(currenciesRoutes);

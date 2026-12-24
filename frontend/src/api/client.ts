@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { MailLanguage } from "../lib/mail-language.ts";
+
 import {
   accountExportSchema,
   analyticsSummarySchema,
@@ -289,8 +291,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return () => sessionEndedListeners.delete(listener);
     },
 
-    register: (input: { email: string; password: string; base_currency: string }) =>
-      authenticate("/api/v1/auth/register", input),
+    register: (input: {
+      email: string;
+      password: string;
+      base_currency: string;
+      language?: MailLanguage;
+    }) => authenticate("/api/v1/auth/register", input),
 
     login: (input: { email: string; password: string }) =>
       authenticate("/api/v1/auth/login", input),
@@ -298,7 +304,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     getPasswordReset: () =>
       request("/api/v1/auth/password-reset", { schema: passwordResetStateSchema, auth: false }),
 
-    requestPasswordReset: (input: { email: string; language: "uk" | "en" }) =>
+    requestPasswordReset: (input: { email: string; language: MailLanguage }) =>
       request("/api/v1/auth/password-reset", {
         method: "POST",
         body: input,
@@ -331,8 +337,23 @@ export function createApiClient(options: ApiClientOptions = {}) {
       name?: string | null;
     }) => request("/api/v1/users/me", { method: "PATCH", body: changes, schema: userSchema }),
 
-    changeEmail: (input: { email: string; current_password: string }) =>
+    changeEmail: (input: { email: string; current_password: string; language?: MailLanguage }) =>
       request("/api/v1/users/me/email", { method: "POST", body: input, schema: userSchema }),
+
+    resendVerification: (language: MailLanguage) =>
+      request("/api/v1/users/me/email/verification", {
+        method: "POST",
+        body: { language },
+        schema: noContent,
+      }),
+
+    verifyEmail: (input: { token: string; language: MailLanguage }) =>
+      request("/api/v1/auth/verify-email", {
+        method: "POST",
+        body: input,
+        schema: noContent,
+        auth: false,
+      }),
 
     async changePassword(input: { current_password: string; new_password: string }): Promise<void> {
       const result = await request("/api/v1/auth/change-password", {

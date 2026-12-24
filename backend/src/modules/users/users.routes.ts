@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -8,11 +9,14 @@ import { clearRefreshCookie } from "../auth/refresh-cookie.js";
 import {
   changeEmailBodySchema,
   deleteAccountBodySchema,
+  resendVerificationBodySchema,
   toUserResponse,
   updateMeBodySchema,
   userResponseSchema,
 } from "./users.schemas.js";
 import type { UsersService } from "./users.service.js";
+
+const VERIFICATION_LETTERS_PER_HOUR = 3;
 
 export const usersRoutes: FastifyPluginAsyncZod<{
   usersService: UsersService;
@@ -78,7 +82,9 @@ export const usersRoutes: FastifyPluginAsyncZod<{
         tags: ["users"],
         summary: "Change the login e-mail",
         description:
-          "Needs the current password. The new address is not verified by mail yet; sessions stay signed in.",
+          "Needs the current password. When the server can send mail, the change takes effect " +
+          "once the link sent to the new address is opened (`pending_email` until then), and the " +
+          "old address is told. Sessions stay signed in.",
         security: [{ bearerAuth: [] }],
         body: changeEmailBodySchema,
         response: {
@@ -95,8 +101,45 @@ export const usersRoutes: FastifyPluginAsyncZod<{
         await usersService.changeEmail(request.userId, {
           email: request.body.email,
           currentPassword: request.body.current_password,
+          language: request.body.language,
         }),
       ),
+  );
+
+  app.post(
+    "/users/me/email/verification",
+    {
+      // Each call sends a letter, and the free plan has a hundred a day.
+      ...(config.rateLimit
+        ? {
+            config: {
+              rateLimit: {
+                max: VERIFICATION_LETTERS_PER_HOUR,
+                timeWindow: 60 * 60 * 1000,
+                hook: "preHandler" as const,
+                keyGenerator: (request: FastifyRequest) => `verify-email:${request.userId}`,
+              },
+            },
+          }
+        : {}),
+      schema: {
+        tags: ["users"],
+        summary: "Send the verification letter again",
+        security: [{ bearerAuth: [] }],
+        body: resendVerificationBodySchema,
+        response: {
+          202: z.null(),
+          401: errorResponseSchema,
+          429: errorResponseSchema,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      await usersService.resendVerification(request.userId, request.body.language);
+
+      return reply.status(202).send(null);
+    },
   );
 
   app.get(

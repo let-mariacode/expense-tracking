@@ -3,6 +3,8 @@ import { z } from "zod";
 export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
+  email_verified: z.boolean(),
+  pending_email: z.string().nullable(),
   name: z.string().nullable(),
   base_currency: z.string().regex(/^[A-Z]{3}$/),
   timezone: z.string().min(1),
