@@ -120,12 +120,16 @@ const passwordResetStateSchema = z.object({ available: z.boolean() });
 const resource = (collection: string, id: string) =>
   `/api/v1/${collection}/${encodeURIComponent(id)}`;
 
+/** The largest purchases never include transfers, so that query takes no such switch. */
+const withTransfers = (params: AnalyticsParams) => ({
+  exclude_transfers: String(params.exclude_transfers),
+});
+
 function analyticsQuery(params: AnalyticsParams, extra: Record<string, string> = {}): string {
   return new URLSearchParams({
-    from: params.from,
-    to: params.to,
+    date_from: params.from,
+    date_to: params.to,
     display_currency: params.display_currency,
-    exclude_transfers: String(params.exclude_transfers),
     ...(params.wallet_id ? { wallet_id: params.wallet_id } : {}),
     ...extra,
   }).toString();
@@ -584,7 +588,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request("/api/v1/notifications/read-all", { method: "POST", schema: noContent }),
 
     getAnalyticsSummary: (params: AnalyticsParams) =>
-      request(`/api/v1/analytics/summary?${analyticsQuery(params)}`, {
+      request(`/api/v1/analytics/summary?${analyticsQuery(params, withTransfers(params))}`, {
         schema: analyticsSummarySchema,
       }),
 
@@ -594,9 +598,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
       }),
 
     getAnalyticsTrends: (params: AnalyticsParams, interval: TrendInterval) =>
-      request(`/api/v1/analytics/trends?${analyticsQuery(params, { interval })}`, {
-        schema: analyticsTrendsSchema,
-      }),
+      request(
+        `/api/v1/analytics/trends?${analyticsQuery(params, { ...withTransfers(params), interval })}`,
+        {
+          schema: analyticsTrendsSchema,
+        },
+      ),
   };
 }
 

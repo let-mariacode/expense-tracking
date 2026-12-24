@@ -10,7 +10,7 @@ import {
   type MonobankAccountRow,
   type MonobankIntegrationRow,
 } from "../../../infrastructure/database/schema/index.js";
-import { AppError, notFound } from "../../../shared/errors/app-error.js";
+import { AppError, invalidField, notFound } from "../../../shared/errors/app-error.js";
 import { Decimal } from "../../../shared/money/decimal.js";
 import { serializeMoney } from "../../../shared/money/money.js";
 import { normalizeText } from "../../../shared/text/normalize.js";
@@ -117,6 +117,32 @@ function providerError(err: unknown): unknown {
   }
 
   return new AppError(502, "monobank_unavailable", "Monobank is not available, try again later");
+}
+
+export interface SyncPeriod {
+  from: Date;
+  to: Date;
+}
+
+function assertPeriod({ from, to }: SyncPeriod, now: Date): void {
+  const earliest = historyTarget(now, MAX_HISTORY_MONTHS) as Date;
+
+  if (from >= to) throw invalidField("to", "Must be later than from");
+
+  if (from > now) throw invalidField("from", "Must not be in the future");
+
+  if (from < earliest) {
+    throw invalidField("from", `Must be within the last ${MAX_HISTORY_MONTHS} months`);
+  }
+}
+
+/** Moves the forward cursor back over the part of the period that has been read already. */
+function reread(account: MonobankAccountRow, period: SyncPeriod | undefined) {
+  if (!period || period.to <= account.historyFrom || period.from >= account.syncedTo) return {};
+
+  const syncedTo = period.from > account.historyFrom ? period.from : account.historyFrom;
+
+  return { syncedTo, forwardWindowTo: null, forwardPageTo: null };
 }
 
 function freeName(wanted: string, taken: ReadonlySet<string>): string {
@@ -331,7 +357,11 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       return { ...(await status(userId)), skipped_accounts: skipped };
     },
 
-    async requestSync(userId: string, historyMonths: number) {
+    /**
+     * Asks for a synchronization. A period makes the statements from its start be read again, as
+     * far back as needed; reading always goes on to the present, so that history has no holes.
+     */
+    async requestSync(userId: string, historyMonths: number, period?: SyncPeriod) {
       const integration = await findIntegration(userId);
 
       if (!integration) throw notConnected();
@@ -347,7 +377,12 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       if (!deps.enqueueSync) throw queueUnavailable();
 
       const at = now();
-      const target = historyTarget(at, historyMonths);
+
+      if (period) assertPeriod(period, at);
+
+      const months = historyTarget(at, historyMonths);
+
+      const target = period && (!months || period.from < months) ? period.from : months;
 
       const accounts = await db
         .select()
@@ -357,7 +392,7 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       for (const account of accounts) {
         await db
           .update(monobankAccounts)
-          .set({ syncRequestedAt: at, ...deepen(account, target) })
+          .set({ syncRequestedAt: at, ...deepen(account, target), ...reread(account, period) })
           .where(eq(monobankAccounts.id, account.id));
       }
 

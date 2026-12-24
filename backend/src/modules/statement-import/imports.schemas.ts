@@ -13,7 +13,7 @@ export const importFieldsSchema = z.object({
   bank_format: z.enum(IMPORT_FORMATS),
 });
 
-export const importRowsQuerySchema = z.object({
+export const importRowsQuerySchema = z.strictObject({
   status: z.enum(IMPORT_ROW_STATUSES).optional(),
   after: z.coerce
     .number()
@@ -24,7 +24,7 @@ export const importRowsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(100),
 });
 
-export const listImportsQuerySchema = z.object({
+export const listImportsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 

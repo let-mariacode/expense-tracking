@@ -85,7 +85,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-const range = "from=2026-12-01&to=2026-12-03";
+const range = "date_from=2026-12-01&date_to=2026-12-03";
 
 describe("reading a range in pages", () => {
   it.each([1, 2, 5, 100])("returns every row once with pages of %i", async (pageSize) => {

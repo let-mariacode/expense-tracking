@@ -126,22 +126,22 @@ describe("analytics page", () => {
     ).toBeInTheDocument();
 
     expect(lastQuery("trends")).toEqual({
-      from: "2026-07-01",
-      to: "2026-12-15",
+      date_from: "2026-07-01",
+      date_to: "2026-12-15",
       display_currency: "UAH",
       exclude_transfers: "true",
       interval: "month",
     });
 
     expect(asked("summary")).toContainEqual({
-      from: "2026-12-01",
-      to: "2026-12-15",
+      date_from: "2026-12-01",
+      date_to: "2026-12-15",
       display_currency: "UAH",
       exclude_transfers: "true",
     });
 
     expect(asked("summary")).toContainEqual(
-      expect.objectContaining({ from: "2026-11-01", to: "2026-11-30" }),
+      expect.objectContaining({ date_from: "2026-11-01", date_to: "2026-11-30" }),
     );
   });
 
@@ -168,7 +168,7 @@ describe("analytics page", () => {
 
     await waitFor(() =>
       expect(asked("summary")).toContainEqual(
-        expect.objectContaining({ from: "2026-10-01", to: "2026-10-31" }),
+        expect.objectContaining({ date_from: "2026-10-01", date_to: "2026-10-31" }),
       ),
     );
 
@@ -184,12 +184,12 @@ describe("analytics page", () => {
     await user.click(screen.getByRole("radio", { name: "Year" }));
 
     await waitFor(() =>
-      expect(lastQuery("trends")).toMatchObject({ from: "2026-01-01", interval: "month" }),
+      expect(lastQuery("trends")).toMatchObject({ date_from: "2026-01-01", interval: "month" }),
     );
 
     await user.click(screen.getByRole("radio", { name: "All" }));
 
-    await waitFor(() => expect(lastQuery("trends")).toMatchObject({ from: "2022-01-01" }));
+    await waitFor(() => expect(lastQuery("trends")).toMatchObject({ date_from: "2022-01-01" }));
   });
 
   it("narrows every figure to one wallet, keeping transfers in its balance", async () => {

@@ -116,6 +116,11 @@ async function carryOver(
 
   if (hold.refundOfTransactionId) values.refundOfTransactionId = hold.refundOfTransactionId;
 
+  // A payee name that is not the bank's own was chosen for this purchase: keep it.
+  if (hold.merchantName && hold.merchantName !== hold.counterpartyName) {
+    values.merchantName = hold.merchantName;
+  }
+
   const parts = await splits.forTransaction(userId, hold.id);
 
   if (parts.length > 0 && (await splits.forTransaction(userId, next.id)).length === 0) {

@@ -72,6 +72,12 @@ export const updateTransactionBodySchema = z
     currency: currencyCodeSchema.optional(),
     settlement_amount: moneyAmountSchema.optional(),
     description: descriptionSchema.optional(),
+    merchant_name: textSchema(200)
+      .nullable()
+      .optional()
+      .describe(
+        "The cleaned name of the payee; null removes it. Allowed on any transaction: the bank's description is kept as it is",
+      ),
     category_id: z.uuid().nullable().optional(),
     occurred_at: instantSchema.optional(),
     refund_of: z
@@ -84,14 +90,14 @@ export const updateTransactionBodySchema = z
   })
   .strict();
 
-export const listTransactionsQuerySchema = z.object({
+export const listTransactionsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().max(200).optional(),
   wallet_id: z.uuid().optional(),
   category_id: z.union([z.uuid(), z.literal("none")]).optional(),
   type: z.enum(["income", "expense"]).optional(),
-  from: instantSchema.optional().describe("Inclusive"),
-  to: instantSchema.optional().describe("Exclusive"),
+  date_from: instantSchema.optional().describe("Inclusive"),
+  date_to: instantSchema.optional().describe("Exclusive"),
   search: textSchema(100).optional(),
   flag: z
     .enum(["flagged", "online_store", "unclear"])

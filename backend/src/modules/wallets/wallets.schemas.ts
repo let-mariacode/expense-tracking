@@ -33,7 +33,7 @@ export const updateWalletBodySchema = z
   })
   .strict();
 
-export const listWalletsQuerySchema = z.object({
+export const listWalletsQuerySchema = z.strictObject({
   include_archived: z.enum(["true", "false"]).default("false"),
   display_currency: displayCurrencySchema.optional(),
 });

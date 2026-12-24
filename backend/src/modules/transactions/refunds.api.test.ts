@@ -92,7 +92,9 @@ describe("refund link", () => {
 
     const summary = async () =>
       (
-        await alice.get("/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH")
+        await alice.get(
+          "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&display_currency=UAH",
+        )
       ).json<{ total_income: string; total_expenses: string; net: string }>();
 
     expect(await summary()).toMatchObject({ total_income: "40.00", total_expenses: "100.00" });
@@ -262,7 +264,9 @@ describe("refund limits", () => {
     await link(alice, refund.id, purchase.id);
 
     const summary = (
-      await alice.get("/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH")
+      await alice.get(
+        "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&display_currency=UAH",
+      )
     ).json<{
       total_expenses: string;
       expense_categories: { category_id: string; total: string }[];
@@ -285,7 +289,9 @@ describe("deleting and restoring", () => {
 
   const expenses = async () =>
     (
-      await alice.get("/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH")
+      await alice.get(
+        "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&display_currency=UAH",
+      )
     ).json<{ total_expenses: string }>().total_expenses;
 
   it("unlinks the refunds of a deleted purchase and links them again on restore", async () => {

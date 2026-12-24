@@ -110,8 +110,8 @@ describe("transactions screen", () => {
 
     const query = backend.analyticsQueries.at(-1);
 
-    expect(query?.get("from")).toBe("2026-12-01");
-    expect(query?.get("to")).toBe("2026-12-31");
+    expect(query?.get("date_from")).toBe("2026-12-01");
+    expect(query?.get("date_to")).toBe("2026-12-31");
   });
 
   it("preselects the first row and shows the one that is picked in the aside", async () => {

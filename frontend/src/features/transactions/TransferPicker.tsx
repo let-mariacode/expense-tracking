@@ -40,8 +40,8 @@ export function TransferPicker(props: {
         {
           type: moneyOut ? "income" : "expense",
           transfer: "unlinked",
-          from: new Date(occurred - WINDOW_DAYS * DAY_MS).toISOString(),
-          to: new Date(occurred + WINDOW_DAYS * DAY_MS).toISOString(),
+          date_from: new Date(occurred - WINDOW_DAYS * DAY_MS).toISOString(),
+          date_to: new Date(occurred + WINDOW_DAYS * DAY_MS).toISOString(),
         },
         null,
       ),

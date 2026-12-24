@@ -346,6 +346,41 @@ describe("synchronization", () => {
     expect(await stored()).toHaveLength(1);
   });
 
+  it("reads a period again when asked for it, and goes further back for an older one", async () => {
+    bank.items = [movement("old", "2026-10-05T10:00:00Z", -10_000)];
+    await connect();
+    clock = new Date("2026-12-20T12:00:00Z");
+    await sync();
+
+    bank.requests = [];
+    bank.items.push(movement("late", "2026-12-08T09:00:00Z", -25_000));
+
+    const asked = await alice.post("/integrations/monobank/sync", {
+      from: "2026-10-01T00:00:00Z",
+      to: "2026-12-09T00:00:00Z",
+    });
+
+    expect(asked.statusCode).toBe(202);
+    await sync();
+
+    expect((await stored()).map((t) => t.providerTransactionId).toSorted()).toEqual([
+      "late",
+      "old",
+    ]);
+  });
+
+  it.each([
+    { to: "2026-12-01T00:00:00Z" },
+    { from: "2026-12-01T00:00:00Z", to: "2026-11-01T00:00:00Z" },
+    { from: "2027-01-01T00:00:00Z" },
+    { from: "2000-01-01T00:00:00Z" },
+    { from: "2026-12-01" },
+  ])("refuses the period %o", async (period) => {
+    await connect();
+
+    expect((await alice.post("/integrations/monobank/sync", period)).statusCode).toBe(400);
+  });
+
   it("pages through a window with more than 500 movements", async () => {
     const start = at("2026-11-20T00:00:00Z");
 

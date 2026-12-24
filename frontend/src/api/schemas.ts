@@ -219,8 +219,8 @@ export interface TransactionFilters {
   wallet_id?: string;
   category_id?: string;
   type?: CategoryKind;
-  from?: string;
-  to?: string;
+  date_from?: string;
+  date_to?: string;
   search?: string;
   transfer?: "linked" | "unlinked";
   flag?: "flagged";

@@ -31,8 +31,8 @@ const booleanFlag = z
   .default(false);
 
 const rangeFields = {
-  from: calendarDate.describe("First day, inclusive, in the user's time zone (YYYY-MM-DD)"),
-  to: calendarDate.describe("Last day, inclusive, in the user's time zone (YYYY-MM-DD)"),
+  date_from: calendarDate.describe("First day, inclusive, in the user's time zone (YYYY-MM-DD)"),
+  date_to: calendarDate.describe("Last day, inclusive, in the user's time zone (YYYY-MM-DD)"),
   display_currency: currencyCodeSchema
     .optional()
     .describe("Currency of every amount in the answer. Defaults to the user's base currency."),
@@ -42,30 +42,34 @@ const rangeFields = {
   ),
 };
 
-type RangeQuery = { from: string; to: string };
+type RangeQuery = { date_from: string; date_to: string };
 
 function checkRange(query: RangeQuery, context: z.RefinementCtx, maxDays: number, what: string) {
-  if (query.from > query.to) {
-    context.addIssue({ code: "custom", path: ["to"], message: "Must not be before from" });
+  if (query.date_from > query.date_to) {
+    context.addIssue({
+      code: "custom",
+      path: ["date_to"],
+      message: "Must not be before date_from",
+    });
 
     return;
   }
 
-  if (daysBetween(query.from, query.to) > maxDays) {
+  if (daysBetween(query.date_from, query.date_to) > maxDays) {
     context.addIssue({
       code: "custom",
-      path: ["to"],
+      path: ["date_to"],
       message: `${what} is at most ${maxDays} days`,
     });
   }
 }
 
 export const summaryQuerySchema = z
-  .object(rangeFields)
+  .strictObject(rangeFields)
   .superRefine((query, context) => checkRange(query, context, MAX_RANGE_DAYS, "The range"));
 
 export const trendsQuerySchema = z
-  .object({
+  .strictObject({
     ...rangeFields,
     interval: z.enum(["day", "month"]).default("day"),
   })
@@ -76,9 +80,9 @@ export const trendsQuerySchema = z
   });
 
 export const topExpensesQuerySchema = z
-  .object({
-    from: rangeFields.from,
-    to: rangeFields.to,
+  .strictObject({
+    date_from: rangeFields.date_from,
+    date_to: rangeFields.date_to,
     display_currency: rangeFields.display_currency,
     wallet_id: rangeFields.wallet_id,
     limit: z.coerce.number().int().min(1).max(20).default(5),

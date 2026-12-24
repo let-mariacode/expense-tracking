@@ -110,7 +110,7 @@ const split = (client: TestClient, id: string, splits: object[]) =>
   client.put(`/transactions/${id}/splits`, { splits });
 
 const summary = async (client: TestClient) =>
-  (await client.get("/analytics/summary?from=2026-12-01&to=2026-12-31")).json<Summary>();
+  (await client.get("/analytics/summary?date_from=2026-12-01&date_to=2026-12-31")).json<Summary>();
 
 describe("PUT /transactions/:id/splits", () => {
   it("stores parts that cover the whole amount and leaves the transaction untouched", async () => {
@@ -414,7 +414,7 @@ describe("analytics with splits", () => {
     await alice.get("/currencies/rates?date=2026-12-01").catch(() => undefined);
 
     const res = await alice.get(
-      "/analytics/summary?from=2026-12-01&to=2026-12-31&display_currency=UAH",
+      "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&display_currency=UAH",
     );
 
     const body = res.json<Summary & { unconverted: { count: number } }>();

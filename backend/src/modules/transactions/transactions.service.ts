@@ -46,12 +46,14 @@ export interface TransactionChanges {
   currency?: string | undefined;
   settlementAmount?: string | undefined;
   description?: string | undefined;
+  merchantName?: string | null | undefined;
   categoryId?: string | null | undefined;
   occurredAt?: Date | undefined;
   refundOf?: string | null | undefined;
 }
 
 const AUDITED: Record<string, (row: TransactionRow) => string | null> = {
+  merchant_name: (row) => row.merchantName,
   wallet_id: (row) => row.walletId,
   occurred_at: (row) => row.occurredAt.toISOString(),
   amount: (row) => serializeMoney(new Decimal(row.amount), row.currency),
@@ -388,7 +390,7 @@ export function createTransactionsService(deps: { db: Database }) {
 
         const { row: before } = await lockWithCounterpart(tx, userId, id);
 
-        const { categoryId, refundOf, ...sourceChanges } = changes;
+        const { categoryId, refundOf, merchantName, ...sourceChanges } = changes;
 
         const editsSourceData = Object.values(sourceChanges).some((value) => value !== undefined);
 
@@ -409,6 +411,13 @@ export function createTransactionsService(deps: { db: Database }) {
         }
 
         if (refundOf !== undefined) values.refundOfTransactionId = refundOf;
+
+        if (merchantName !== undefined) {
+          values.merchantName = merchantName;
+
+          // A purchase whose payee the user has named is no longer unclear.
+          if (merchantName && before.merchantFlag === "unclear") values.merchantFlag = "none";
+        }
 
         if (editsSourceData) {
           const walletId = changes.walletId ?? before.walletId;

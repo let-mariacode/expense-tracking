@@ -45,8 +45,8 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
       const query = request.query;
 
       const result = await analyticsService.summary(request.userId, {
-        from: query.from,
-        to: query.to,
+        from: query.date_from,
+        to: query.date_to,
         excludeTransfers: query.exclude_transfers,
         displayCurrency: query.display_currency,
         walletId: query.wallet_id,
@@ -61,8 +61,8 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
         }));
 
       return {
-        from: query.from,
-        to: query.to,
+        from: query.date_from,
+        to: query.date_to,
         timezone: result.timezone,
         display_currency: result.displayCurrency,
         exclude_transfers: query.exclude_transfers,
@@ -95,8 +95,8 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
       const query = request.query;
 
       const result = await analyticsService.topExpenses(request.userId, {
-        from: query.from,
-        to: query.to,
+        from: query.date_from,
+        to: query.date_to,
         limit: query.limit,
         displayCurrency: query.display_currency,
         walletId: query.wallet_id,
@@ -131,8 +131,8 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
       const query = request.query;
 
       const result = await analyticsService.trends(request.userId, {
-        from: query.from,
-        to: query.to,
+        from: query.date_from,
+        to: query.date_to,
         interval: query.interval,
         excludeTransfers: query.exclude_transfers,
         displayCurrency: query.display_currency,
@@ -140,8 +140,8 @@ export const analyticsRoutes: FastifyPluginAsyncZod<{
       });
 
       return {
-        from: query.from,
-        to: query.to,
+        from: query.date_from,
+        to: query.date_to,
         interval: query.interval,
         timezone: result.timezone,
         display_currency: result.displayCurrency,

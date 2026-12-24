@@ -484,7 +484,9 @@ describe("list", () => {
     expect(await ids(`?category_id=${groceries}`)).toEqual([food.id]);
     expect(await ids("?category_id=none")).toEqual([pay.id]);
     expect(await ids(`?wallet_id=${cash.id}`)).toEqual([pay.id]);
-    expect(await ids("?from=2026-11-10T00:00:00Z&to=2026-11-20T00:00:00Z")).toEqual([food.id]);
+    expect(await ids("?date_from=2026-11-10T00:00:00Z&date_to=2026-11-20T00:00:00Z")).toEqual([
+      food.id,
+    ]);
     expect(await ids(`?search=${encodeURIComponent("0%")}`)).toEqual([food.id]);
   });
 
@@ -727,5 +729,36 @@ describe("wallet names", () => {
     expect((await alice.patch(`/wallets/${card.id}`, { name: "MAIN CARD" })).statusCode).toBe(200);
 
     await createWallet(bob, { name: "Main card" });
+  });
+});
+
+describe("payee name and query strings", () => {
+  it("renames the payee and keeps the bank's description", async () => {
+    const card = await createWallet(alice);
+    const tx = await addTx(alice, {
+      wallet_id: card.id,
+      amount: "-10",
+      description: "POS 1234 KYIV",
+    });
+
+    const renamed = await alice.patch(`/transactions/${tx.id}`, { merchant_name: "Silpo" });
+
+    expect(renamed.json()).toMatchObject({ merchant_name: "Silpo", description: "POS 1234 KYIV" });
+
+    const cleared = await alice.patch(`/transactions/${tx.id}`, { merchant_name: null });
+
+    expect(cleared.json()).toMatchObject({ merchant_name: null });
+  });
+
+  it.each([
+    "/transactions?from=2026-12-01T00:00:00Z",
+    "/transactions?limt=5",
+    "/wallets?archived=true",
+    "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&from=2026-12-01",
+  ])("refuses a parameter it does not know: %s", async (url) => {
+    const response = await alice.get(url);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: "validation_error" } });
   });
 });

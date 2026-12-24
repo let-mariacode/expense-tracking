@@ -40,8 +40,8 @@ export function toQuery(
     ...(values.categoryId ? { category_id: values.categoryId } : {}),
     ...(type.success ? { type: type.data } : {}),
     ...(values.flag === "flagged" ? { flag: "flagged" as const } : {}),
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
+    ...(from ? { date_from: from } : {}),
+    ...(to ? { date_to: to } : {}),
     ...(displayCurrency ? { display_currency: displayCurrency } : {}),
   };
 }

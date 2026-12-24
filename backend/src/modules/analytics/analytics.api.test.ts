@@ -139,7 +139,7 @@ describe("GET /analytics/summary", () => {
   it("requires authentication", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/analytics/summary?from=2026-12-01&to=2026-12-31",
+      url: "/api/v1/analytics/summary?date_from=2026-12-01&date_to=2026-12-31",
     });
 
     expect(res.statusCode).toBe(401);
@@ -157,7 +157,7 @@ describe("GET /analytics/summary", () => {
     await add(alice, uah, "1000", "2026-12-02T09:00:00Z", salary);
     await add(alice, usd, "-5", "2026-12-02T09:00:00Z", transport);
 
-    const result = await summary(alice, "from=2026-12-01&to=2026-12-31");
+    const result = await summary(alice, "date_from=2026-12-01&date_to=2026-12-31");
 
     expect(result).toMatchObject({
       from: "2026-12-01",
@@ -190,7 +190,10 @@ describe("GET /analytics/summary", () => {
     await add(alice, uah, "-410", "2026-12-02T09:00:00Z");
     await add(alice, usd, "-3", "2026-12-01T09:00:00Z");
 
-    const result = await summary(alice, "from=2026-12-01&to=2026-12-02&display_currency=USD");
+    const result = await summary(
+      alice,
+      "date_from=2026-12-01&date_to=2026-12-02&display_currency=USD",
+    );
 
     expect(result).toMatchObject({ display_currency: "USD", total_expenses: "13.00" });
   });
@@ -202,7 +205,7 @@ describe("GET /analytics/summary", () => {
 
     await add(alice, uah, "-82", "2026-12-02T09:00:00Z");
 
-    expect(await summary(alice, "from=2026-12-02&to=2026-12-02")).toMatchObject({
+    expect(await summary(alice, "date_from=2026-12-02&date_to=2026-12-02")).toMatchObject({
       display_currency: "USD",
       total_expenses: "2.00",
     });
@@ -215,7 +218,7 @@ describe("GET /analytics/summary", () => {
     await add(alice, uah, "-100", "2026-12-01T10:00:00Z");
     await add(alice, usd, "-10", "2026-11-20T10:00:00Z");
 
-    const result = await summary(alice, "from=2026-11-01&to=2026-12-31");
+    const result = await summary(alice, "date_from=2026-11-01&date_to=2026-12-31");
 
     expect(result.total_expenses).toBe("100.00");
 
@@ -232,7 +235,7 @@ describe("GET /analytics/summary", () => {
 
     nbu.state.down = true;
 
-    const result = await summary(alice, "from=2026-11-01&to=2026-11-30");
+    const result = await summary(alice, "date_from=2026-11-01&date_to=2026-11-30");
 
     expect(result.total_expenses).toBe("0.00");
 
@@ -255,14 +258,14 @@ describe("GET /analytics/summary", () => {
         .statusCode,
     ).toBe(200);
 
-    expect(await summary(alice, "from=2026-12-01&to=2026-12-01")).toMatchObject({
+    expect(await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).toMatchObject({
       total_expenses: "550.00",
       total_income: "500.00",
       exclude_transfers: false,
     });
 
     expect(
-      await summary(alice, "from=2026-12-01&to=2026-12-01&exclude_transfers=true"),
+      await summary(alice, "date_from=2026-12-01&date_to=2026-12-01&exclude_transfers=true"),
     ).toMatchObject({
       total_expenses: "50.00",
       total_income: "0.00",
@@ -277,9 +280,9 @@ describe("GET /analytics/summary", () => {
 
     await add(alice, uah, "-30", "2026-12-01T10:00:00Z");
 
-    expect((await summary(alice, "from=2026-12-01&to=2026-12-01")).expense_categories).toEqual([
-      { category_id: null, total: "30.00", percentage: "100.00", count: 1 },
-    ]);
+    expect(
+      (await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).expense_categories,
+    ).toEqual([{ category_id: null, total: "30.00", percentage: "100.00", count: 1 }]);
   });
 
   it("puts a transaction on the day of the user's time zone", async () => {
@@ -287,19 +290,25 @@ describe("GET /analytics/summary", () => {
 
     await add(alice, uah, "-70", "2026-12-01T22:30:00Z");
 
-    expect((await summary(alice, "from=2026-12-02&to=2026-12-02")).total_expenses).toBe("70.00");
-    expect((await summary(alice, "from=2026-12-01&to=2026-12-01")).total_expenses).toBe("0.00");
+    expect((await summary(alice, "date_from=2026-12-02&date_to=2026-12-02")).total_expenses).toBe(
+      "70.00",
+    );
+    expect((await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).total_expenses).toBe(
+      "0.00",
+    );
 
     const res = await alice.patch("/users/me", { timezone: "UTC" });
 
     expect(res.statusCode).toBe(200);
 
-    expect(await summary(alice, "from=2026-12-01&to=2026-12-01")).toMatchObject({
+    expect(await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).toMatchObject({
       timezone: "UTC",
       total_expenses: "70.00",
     });
 
-    expect((await summary(alice, "from=2026-12-02&to=2026-12-02")).total_expenses).toBe("0.00");
+    expect((await summary(alice, "date_from=2026-12-02&date_to=2026-12-02")).total_expenses).toBe(
+      "0.00",
+    );
   });
 
   it("includes the whole last day and excludes the day after", async () => {
@@ -310,7 +319,9 @@ describe("GET /analytics/summary", () => {
     await add(alice, uah, "-4", "2026-12-01T21:59:59Z");
     await add(alice, uah, "-8", "2026-12-01T22:00:00Z");
 
-    expect((await summary(alice, "from=2026-12-01&to=2026-12-01")).total_expenses).toBe("6.00");
+    expect((await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).total_expenses).toBe(
+      "6.00",
+    );
   });
 
   it("counts only the user's own live transactions", async () => {
@@ -332,7 +343,9 @@ describe("GET /analytics/summary", () => {
       deletedAt: new Date(),
     });
 
-    expect((await summary(alice, "from=2026-12-01&to=2026-12-01")).total_expenses).toBe("10.00");
+    expect((await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).total_expenses).toBe(
+      "10.00",
+    );
   });
 
   it("counts one wallet when asked, and nothing from another user's wallet", async () => {
@@ -344,7 +357,7 @@ describe("GET /analytics/summary", () => {
     await add(alice, cash, "-3", "2026-12-01T10:00:00Z");
     await add(bob, theirs, "-999", "2026-12-01T10:00:00Z");
 
-    const range = "from=2026-12-01&to=2026-12-01";
+    const range = "date_from=2026-12-01&date_to=2026-12-01";
 
     expect((await summary(alice, `${range}&wallet_id=${cash}`)).total_expenses).toBe("3.00");
     expect((await summary(alice, `${range}&wallet_id=${theirs}`)).total_expenses).toBe("0.00");
@@ -360,7 +373,7 @@ describe("GET /analytics/summary", () => {
     await add(alice, jpy, "-1000", "2026-12-01T10:00:00Z");
 
     expect(
-      await summary(alice, "from=2026-12-01&to=2026-12-01&display_currency=JPY"),
+      await summary(alice, "date_from=2026-12-01&date_to=2026-12-01&display_currency=JPY"),
     ).toMatchObject({
       total_expenses: "1000",
       net: "-1000",
@@ -369,13 +382,13 @@ describe("GET /analytics/summary", () => {
 
   it.each([
     ["missing from", "to=2026-12-31"],
-    ["missing to", "from=2026-12-01"],
-    ["a date that does not exist", "from=2026-02-30&to=2026-03-01"],
-    ["a malformed date", "from=2026-12-1&to=2026-12-31"],
-    ["from after to", "from=2026-12-31&to=2026-12-01"],
-    ["a range longer than 1830 days", "from=2020-01-01&to=2026-12-31"],
-    ["an unknown currency", "from=2026-12-01&to=2026-12-31&display_currency=XYZ"],
-    ["a bad exclude_transfers", "from=2026-12-01&to=2026-12-31&exclude_transfers=yes"],
+    ["missing to", "date_from=2026-12-01"],
+    ["a date that does not exist", "date_from=2026-02-30&date_to=2026-03-01"],
+    ["a malformed date", "date_from=2026-12-1&date_to=2026-12-31"],
+    ["from after to", "date_from=2026-12-31&date_to=2026-12-01"],
+    ["a range longer than 1830 days", "date_from=2020-01-01&date_to=2026-12-31"],
+    ["an unknown currency", "date_from=2026-12-01&date_to=2026-12-31&display_currency=XYZ"],
+    ["a bad exclude_transfers", "date_from=2026-12-01&date_to=2026-12-31&exclude_transfers=yes"],
   ])("rejects %s", async (_name, query) => {
     const res = await alice.get(`/analytics/summary?${query}`);
 
@@ -395,7 +408,7 @@ describe("linked refunds", () => {
 
     const refund = await add(alice, uah, "30", "2026-12-02T10:00:00Z");
 
-    expect(await summary(alice, "from=2026-12-01&to=2026-12-31")).toMatchObject({
+    expect(await summary(alice, "date_from=2026-12-01&date_to=2026-12-31")).toMatchObject({
       total_expenses: "150.00",
       total_income: "30.00",
     });
@@ -404,7 +417,7 @@ describe("linked refunds", () => {
       200,
     );
 
-    const result = await summary(alice, "from=2026-12-01&to=2026-12-31");
+    const result = await summary(alice, "date_from=2026-12-01&date_to=2026-12-31");
 
     expect(result).toMatchObject({
       total_expenses: "120.00",
@@ -420,7 +433,7 @@ describe("linked refunds", () => {
     ]);
 
     const trends = await alice.get(
-      "/analytics/trends?from=2026-12-01&to=2026-12-31&interval=month",
+      "/analytics/trends?date_from=2026-12-01&date_to=2026-12-31&interval=month",
     );
 
     expect(trends.json<Trends>().series).toEqual([
@@ -438,7 +451,9 @@ describe("GET /analytics/trends", () => {
     await add(alice, usd, "-10", "2026-12-01T12:00:00Z");
     await add(alice, uah, "1000", "2026-12-03T09:00:00Z");
 
-    const res = await alice.get("/analytics/trends?from=2026-12-01&to=2026-12-04&interval=day");
+    const res = await alice.get(
+      "/analytics/trends?date_from=2026-12-01&date_to=2026-12-04&interval=day",
+    );
 
     expect(res.statusCode).toBe(200);
 
@@ -455,7 +470,7 @@ describe("GET /analytics/trends", () => {
   });
 
   it("defaults to days", async () => {
-    const res = await alice.get("/analytics/trends?from=2026-12-01&to=2026-12-02");
+    const res = await alice.get("/analytics/trends?date_from=2026-12-01&date_to=2026-12-02");
 
     expect(res.json<Trends>().interval).toBe("day");
     expect(res.json<Trends>().series).toHaveLength(2);
@@ -468,7 +483,9 @@ describe("GET /analytics/trends", () => {
     await add(alice, uah, "-20", "2026-11-30T22:30:00Z");
     await add(alice, uah, "300", "2026-12-02T10:00:00Z");
 
-    const res = await alice.get("/analytics/trends?from=2026-10-01&to=2026-12-31&interval=month");
+    const res = await alice.get(
+      "/analytics/trends?date_from=2026-10-01&date_to=2026-12-31&interval=month",
+    );
 
     expect(res.json<Trends>().series).toEqual([
       { period: "2026-10", expenses: "10.00", income: "0.00", net: "-10.00" },
@@ -478,7 +495,9 @@ describe("GET /analytics/trends", () => {
 
     await alice.patch("/users/me", { timezone: "UTC" });
 
-    const utc = await alice.get("/analytics/trends?from=2026-10-01&to=2026-12-31&interval=month");
+    const utc = await alice.get(
+      "/analytics/trends?date_from=2026-10-01&date_to=2026-12-31&interval=month",
+    );
 
     expect(utc.json<Trends>().series.map((point) => point.expenses)).toEqual([
       "10.00",
@@ -488,7 +507,9 @@ describe("GET /analytics/trends", () => {
   });
 
   it("spans a year boundary", async () => {
-    const res = await alice.get("/analytics/trends?from=2026-11-15&to=2027-02-10&interval=month");
+    const res = await alice.get(
+      "/analytics/trends?date_from=2026-11-15&date_to=2027-02-10&interval=month",
+    );
 
     expect(res.json<Trends>().series.map((point) => point.period)).toEqual([
       "2026-11",
@@ -503,7 +524,9 @@ describe("GET /analytics/trends", () => {
 
     await add(alice, usd, "-10", "2026-11-20T10:00:00Z");
 
-    const res = await alice.get("/analytics/trends?from=2026-11-01&to=2026-11-30&interval=month");
+    const res = await alice.get(
+      "/analytics/trends?date_from=2026-11-01&date_to=2026-11-30&interval=month",
+    );
 
     expect(res.json<Trends>().unconverted).toEqual({
       count: 1,
@@ -521,7 +544,7 @@ describe("GET /analytics/trends", () => {
     await alice.put(`/transactions/${out}/transfer`, { transfer_transaction_id: into });
 
     const res = await alice.get(
-      "/analytics/trends?from=2026-12-01&to=2026-12-01&exclude_transfers=true",
+      "/analytics/trends?date_from=2026-12-01&date_to=2026-12-01&exclude_transfers=true",
     );
 
     expect(res.json<Trends>().series).toEqual([
@@ -531,22 +554,24 @@ describe("GET /analytics/trends", () => {
 
   it("limits daily series to 366 days, but not monthly ones", async () => {
     expect(
-      (await alice.get("/analytics/trends?from=2025-11-30&to=2026-12-01&interval=day")).statusCode,
+      (await alice.get("/analytics/trends?date_from=2025-11-30&date_to=2026-12-01&interval=day"))
+        .statusCode,
     ).toBe(400);
 
     expect(
-      (await alice.get("/analytics/trends?from=2025-12-01&to=2026-12-01&interval=day")).statusCode,
+      (await alice.get("/analytics/trends?date_from=2025-12-01&date_to=2026-12-01&interval=day"))
+        .statusCode,
     ).toBe(200);
 
     expect(
-      (await alice.get("/analytics/trends?from=2025-01-01&to=2026-12-01&interval=month"))
+      (await alice.get("/analytics/trends?date_from=2025-01-01&date_to=2026-12-01&interval=month"))
         .statusCode,
     ).toBe(200);
   });
 
   it.each([
-    ["an unknown interval", "from=2026-12-01&to=2026-12-31&interval=week"],
-    ["from after to", "from=2026-12-31&to=2026-12-01"],
+    ["an unknown interval", "date_from=2026-12-01&date_to=2026-12-31&interval=week"],
+    ["from after to", "date_from=2026-12-31&date_to=2026-12-01"],
   ])("rejects %s", async (_name, query) => {
     expect((await alice.get(`/analytics/trends?${query}`)).statusCode).toBe(400);
   });
@@ -583,7 +608,7 @@ describe("GET /analytics/top-expenses", () => {
       })),
     );
 
-    const [first, ...rest] = await top("from=2026-12-01&to=2026-12-31");
+    const [first, ...rest] = await top("date_from=2026-12-01&date_to=2026-12-31");
 
     expect(first).toMatchObject({ transaction: { id: oldest }, amount: "9000.00" });
     expect(rest).toHaveLength(4);
@@ -603,7 +628,7 @@ describe("GET /analytics/top-expenses", () => {
       .set({ refundOfTransactionId: returned })
       .where(eq(transactions.id, refund));
 
-    const result = await top("from=2026-12-01&to=2026-12-31");
+    const result = await top("date_from=2026-12-01&date_to=2026-12-31");
 
     expect(result.map((entry) => [entry.transaction.id, entry.amount])).toEqual([
       [dollars, "800.00"],
@@ -611,7 +636,7 @@ describe("GET /analytics/top-expenses", () => {
       [returned, "50.00"],
     ]);
 
-    const other = await bob.get("/analytics/top-expenses?from=2026-12-01&to=2026-12-31");
+    const other = await bob.get("/analytics/top-expenses?date_from=2026-12-01&date_to=2026-12-31");
 
     expect(other.json()).toMatchObject({ expenses: [] });
   });

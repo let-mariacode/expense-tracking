@@ -67,8 +67,8 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         walletId: query.wallet_id,
         categoryId: query.category_id === "none" ? null : query.category_id,
         type: query.type,
-        from: toDate(query.from),
-        to: toDate(query.to),
+        from: toDate(query.date_from),
+        to: toDate(query.date_to),
         search: query.search,
         transfer: query.transfer,
         flag: query.flag,
@@ -147,7 +147,8 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
     {
       schema: {
         ...common,
-        summary: "Edit a transaction (imported and bank ones: category only)",
+        summary:
+          "Edit a transaction (imported and bank ones: category, payee name and refund link only)",
         params,
         body: updateTransactionBodySchema,
         response: { 200: transactionResponseSchema, ...errors },
@@ -162,6 +163,7 @@ export const transactionsRoutes: FastifyPluginAsyncZod<{
         currency: body.currency,
         settlementAmount: body.settlement_amount,
         description: body.description,
+        merchantName: body.merchant_name,
         categoryId: body.category_id,
         occurredAt: toDate(body.occurred_at),
         refundOf: body.refund_of,

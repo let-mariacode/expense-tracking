@@ -101,7 +101,7 @@ const isoDate = z
   }, "Must be a real calendar date")
   .refine((value) => value >= "1996-01-01", "The NBU has no rates before 1996");
 
-export const ratesQuerySchema = z.object({
+export const ratesQuerySchema = z.strictObject({
   date: isoDate
     .optional()
     .describe("YYYY-MM-DD: official NBU rates of that day. Omit for current rates."),

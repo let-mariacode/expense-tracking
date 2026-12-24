@@ -78,6 +78,21 @@ const connectBodySchema = z
   })
   .strict();
 
+const syncBodySchema = z
+  .object({
+    history_months: historyMonths,
+    from: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe("Read the statements again from this moment"),
+    to: z.iso.datetime({ offset: true }).optional().describe("End of the period; now by default"),
+  })
+  .strict()
+  .refine((body) => body.from !== undefined || body.to === undefined, {
+    path: ["from"],
+    message: "Required with to",
+  });
+
 const unavailable = () =>
   new AppError(503, "integration_unavailable", "Monobank is not configured on this server");
 
@@ -160,12 +175,18 @@ export const monobankRoutes: FastifyPluginAsyncZod<{
       schema: {
         ...common,
         summary: "Synchronize now, in the background",
-        body: z.object({ history_months: historyMonths }).strict(),
+        body: syncBodySchema,
         response: { 202: statusSchema, ...errors },
       },
     },
     async (request, reply) => {
-      const result = await required().requestSync(request.userId, request.body.history_months);
+      const { history_months: months, from, to } = request.body;
+
+      const result = await required().requestSync(
+        request.userId,
+        months,
+        from ? { from: new Date(from), to: to ? new Date(to) : new Date() } : undefined,
+      );
 
       return reply.status(202).send(result);
     },

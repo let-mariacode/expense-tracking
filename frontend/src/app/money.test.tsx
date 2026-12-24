@@ -257,7 +257,8 @@ describe("transactions", () => {
 
     expect(
       backend.transactionQueries.filter(
-        (params) => params.get("type") === "income" && params.has("from") && params.has("to"),
+        (params) =>
+          params.get("type") === "income" && params.has("date_from") && params.has("date_to"),
       ),
     ).toHaveLength(1);
 

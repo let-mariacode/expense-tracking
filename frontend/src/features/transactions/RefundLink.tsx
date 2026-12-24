@@ -40,8 +40,8 @@ export function RefundLink(props: { transaction: Transaction }) {
         {
           type: "expense",
           transfer: "unlinked",
-          from: new Date(occurred - WINDOW_DAYS * DAY_MS).toISOString(),
-          to: new Date(occurred + DAY_MS).toISOString(),
+          date_from: new Date(occurred - WINDOW_DAYS * DAY_MS).toISOString(),
+          date_to: new Date(occurred + DAY_MS).toISOString(),
         },
         null,
       ),
