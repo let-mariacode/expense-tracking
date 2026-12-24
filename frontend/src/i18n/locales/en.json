@@ -66,7 +66,16 @@
       "submit": "Send link",
       "remember": "Remembered your password?",
       "back": "Back to log in",
-      "notice": "If this address is registered, we have sent a password reset link to it."
+      "notice": "If this address is registered, we have sent a password reset link to it.",
+      "unavailable": "This server cannot send mail, so the password cannot be reset here. Ask the person who runs it."
+    },
+    "newPassword": {
+      "title": "New password",
+      "description": "Set a new password. You will be signed out on every device.",
+      "submit": "Save password",
+      "done": "Password changed",
+      "doneText": "Log in with your new password.",
+      "askAgain": "Ask for a new link"
     },
     "promo": {
       "headline": "All your money in one place",
@@ -156,6 +165,8 @@
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "invalid_credentials": "Invalid email or password",
     "email_taken": "An account with this email already exists",
+    "invalid_reset_token": "The link is not valid or has expired. Ask for a new one.",
+    "mail_unavailable": "This server cannot send mail.",
     "unauthorized": "Your session has ended. Please log in again.",
     "invalid_refresh_token": "Your session has ended. Please log in again.",
     "validation_error": "Some fields are not valid. Check them and try again.",

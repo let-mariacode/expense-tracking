@@ -1,6 +1,7 @@
 import { isUniqueViolation, type Database } from "../../infrastructure/database/client.js";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, invalidField, unauthorized } from "../../shared/errors/app-error.js";
+import { createPasswordResetRepository } from "../auth/password-reset.repository.js";
 import { verifyPassword } from "../auth/password.js";
 import { createRefreshTokensRepository } from "../auth/refresh-tokens.repository.js";
 
@@ -80,6 +81,9 @@ export function createUsersService(deps: {
 
       try {
         const updated = await repo.update(userId, { email: input.email });
+
+        // A reset letter sent to the old address must not open the account any more.
+        await createPasswordResetRepository(deps.db).deleteAllForUser(userId);
 
         if (!updated) throw unauthorized();
 

@@ -17,6 +17,10 @@ const isTokenKeys = (text: string) => {
 // Placeholders that have stood in examples, documentation or tests: public, so no secret at all.
 const EXAMPLE_SECRET = /replace[_-]?me|change[_-]?me|your[_-]secret|example|test-secret/i;
 
+/** Mail is sent as soon as there is a key, unless the mode says otherwise. */
+const mailMode = (env: { MAIL_MODE?: MailConfig["mode"] | undefined; RESEND_API_KEY?: unknown }) =>
+  env.MAIL_MODE ?? (env.RESEND_API_KEY ? "resend" : "disabled");
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -43,6 +47,10 @@ const envSchema = z
     LLM_MODE: optional(z.enum(["disabled", "fake", "gemini"])),
     GEMINI_API_KEY: optional(z.string().min(1)),
     GEMINI_MODEL: optional(z.string().regex(/^[a-z0-9.-]+$/)),
+    MAIL_MODE: optional(z.enum(["disabled", "fake", "resend"])),
+    RESEND_API_KEY: optional(z.string().min(1)),
+    MAIL_FROM: optional(z.string().min(3).max(320)),
+    APP_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
     PUBLIC_BASE_URL: optional(z.url({ protocol: /^https$/ })),
     DOCS_MODE: optional(z.enum(["off", "protected", "open"])),
     DOCS_USERNAME: optional(z.string().min(3).max(64)),
@@ -67,6 +75,25 @@ const envSchema = z
     path: ["GEMINI_API_KEY"],
     message: "Required when LLM_MODE is gemini",
   })
+  .refine((env) => env.NODE_ENV !== "production" || env.MAIL_MODE !== "fake", {
+    path: ["MAIL_MODE"],
+    message: "The fake mailer cannot be used in production",
+  })
+  .refine((env) => env.MAIL_MODE !== "resend" || env.RESEND_API_KEY !== undefined, {
+    path: ["RESEND_API_KEY"],
+    message: "Required when MAIL_MODE is resend",
+  })
+  .refine((env) => mailMode(env) !== "resend" || env.APP_BASE_URL !== undefined, {
+    path: ["APP_BASE_URL"],
+    message: "Required to send mail: the letters link to the web app",
+  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== "production" ||
+      env.APP_BASE_URL === undefined ||
+      /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$))/.test(env.APP_BASE_URL),
+    { path: ["APP_BASE_URL"], message: "Use https; plain http only for localhost" },
+  )
   .refine((env) => env.NODE_ENV !== "production" || env.DOCS_MODE !== "open", {
     path: ["DOCS_MODE"],
     message: "Open API documentation cannot be used in production; use protected or off",
@@ -96,10 +123,18 @@ export interface AppConfig {
   auth: AuthConfig;
   monobank: MonobankConfig;
   llm: LlmConfig;
+  mail: MailConfig;
   docs: DocsConfig;
   logLevel: string;
   trustProxy: boolean;
   alertWebhookUrl: string | undefined;
+}
+
+export interface MailConfig {
+  mode: "disabled" | "fake" | "resend";
+  apiKey: string | undefined;
+  from: string;
+  appBaseUrl: string;
 }
 
 export interface LlmConfig {
@@ -160,6 +195,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/+$/, ""),
     },
     docs: resolveDocs(env),
+    mail: {
+      mode: mailMode(env),
+      apiKey: env.RESEND_API_KEY,
+      from: env.MAIL_FROM ?? "onboarding@resend.dev",
+      appBaseUrl: (env.APP_BASE_URL ?? "http://localhost:5173").replace(/\/+$/, ""),
+    },
     logLevel: env.LOG_LEVEL ?? "info",
     trustProxy: env.TRUST_PROXY ?? false,
     alertWebhookUrl: env.ALERT_WEBHOOK_URL,

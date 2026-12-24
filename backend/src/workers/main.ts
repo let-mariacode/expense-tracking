@@ -5,6 +5,7 @@ import { createWebhookAlertSink } from "../infrastructure/jobs/alerts.js";
 import { bullmqConnection } from "../infrastructure/jobs/jobs.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { createClassifier } from "../modules/categorization/config.js";
+import { createMailSetup } from "../modules/mail/config.js";
 
 import { startWorkerApp } from "./worker-app.js";
 
@@ -28,6 +29,7 @@ const app = await startWorkerApp(
     logger,
     monobank: createMonobankSetup(config.monobank),
     classifier: createClassifier(config.llm),
+    mail: createMailSetup(config.mail),
     alert: config.alertWebhookUrl
       ? createWebhookAlertSink(config.alertWebhookUrl, logger)
       : undefined,

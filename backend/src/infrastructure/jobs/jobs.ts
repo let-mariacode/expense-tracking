@@ -10,6 +10,7 @@ export const QUEUES = {
   imports: "statement-import",
   monobank: "monobank-sync",
   categorization: "categorization",
+  mail: "mail",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

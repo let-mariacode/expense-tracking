@@ -157,7 +157,7 @@ describe("password reset", () => {
     backend.hasRefreshCookie = false;
   });
 
-  it("is linked from the login page and shows the notice without sending anything", async () => {
+  it("is linked from the login page, sends the request and shows the notice", async () => {
     const { user } = renderApp("/login");
 
     await user.click(await screen.findByRole("link", { name: "Forgot password?" }));
@@ -168,7 +168,43 @@ describe("password reset", () => {
       "If this address is registered, we have sent a password reset link to it.",
     );
 
-    expect(backend.requests.some((r) => /reset|forgot/i.test(r.path))).toBe(false);
+    expect(backend.count("POST", "/api/v1/auth/password-reset")).toBe(1);
+  });
+
+  it("promises no letter when the server cannot send mail", async () => {
+    backend.mailAvailable = false;
+
+    renderApp("/forgot-password");
+
+    expect(await screen.findByText(/This server cannot send mail/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send link" })).not.toBeInTheDocument();
+  });
+
+  it("sets a new password with the token of the link", async () => {
+    const { user } = renderApp("/reset-password#token=good-token");
+
+    await user.type(await screen.findByLabelText("New password"), "a quite new passphrase");
+    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
+    await user.click(screen.getByRole("button", { name: "Save password" }));
+
+    expect(await screen.findByRole("heading", { name: "Password changed" })).toBeVisible();
+
+    const sent = backend.requests.find((r) => r.path === "/api/v1/auth/password-reset/confirm");
+
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({
+      token: "good-token",
+      new_password: "a quite new passphrase",
+    });
+  });
+
+  it("says so when the link is no longer valid", async () => {
+    const { user } = renderApp("/reset-password#token=old");
+
+    await user.type(await screen.findByLabelText("New password"), "a quite new passphrase");
+    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
+    await user.click(screen.getByRole("button", { name: "Save password" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("has expired");
   });
 
   it("rejects an invalid email and goes back to the login", async () => {

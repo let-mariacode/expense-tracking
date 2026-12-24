@@ -478,6 +478,7 @@ export function fakeBackend() {
     monobankWebhook: false,
     monobankAccounts: null as Record<string, unknown>[] | null,
     monobankAvailable: true,
+    mailAvailable: true,
     monobankConnected: false,
     monobankPolls: 0,
     monobankNextStatementAt: null as string | null,
@@ -615,6 +616,20 @@ export function fakeBackend() {
           };
 
           return json(201, { user, tokens: issueTokens() });
+        }
+
+        case "GET /api/v1/auth/password-reset": {
+          return json(200, { available: state.mailAvailable });
+        }
+
+        case "POST /api/v1/auth/password-reset": {
+          return new Response(null, { status: 202 });
+        }
+
+        case "POST /api/v1/auth/password-reset/confirm": {
+          return payload.token === "good-token"
+            ? new Response(null, { status: 204 })
+            : error(400, "invalid_reset_token", "The link is not valid or has expired");
         }
 
         case "POST /api/v1/auth/login": {

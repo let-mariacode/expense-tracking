@@ -13,13 +13,18 @@ import {
   authResponseSchema,
   changePasswordBodySchema,
   loginBodySchema,
+  passwordResetBodySchema,
+  passwordResetConfirmBodySchema,
   registerBodySchema,
   toTokensResponse,
 } from "./auth.schemas.js";
 import type { AuthService } from "./auth.service.js";
+import type { PasswordResetRequest } from "./password-reset.job.js";
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "./refresh-cookie.js";
 
 const LOGIN_EMAIL_WINDOW_MS = 15 * 60 * 1000;
+
+const RESET_LETTERS_PER_HOUR = 3;
 
 const REFRESH_COOKIE_NOTE =
   "Sets the refresh token as an HttpOnly, SameSite=Strict cookie scoped to /api/v1/auth.";
@@ -27,7 +32,9 @@ const REFRESH_COOKIE_NOTE =
 export const authRoutes: FastifyPluginAsyncZod<{
   authService: AuthService;
   config: AuthConfig;
-}> = async (app, { authService, config }) => {
+  /** Absent when the application cannot send mail. */
+  requestPasswordReset?: ((request: PasswordResetRequest) => Promise<void>) | undefined;
+}> = async (app, { authService, config, requestPasswordReset }) => {
   const rateLimit = config.rateLimit
     ? { max: config.rateLimit.max, timeWindow: config.rateLimit.windowSeconds * 1000 }
     : false;
@@ -52,6 +59,93 @@ export const authRoutes: FastifyPluginAsyncZod<{
         return `login-email:${createHash("sha256").update(email).digest("hex")}`;
       },
     });
+
+  // Counted for any address, registered or not, so the answer says nothing about it.
+  const resetByEmail =
+    config.rateLimit &&
+    app.createRateLimit({
+      max: RESET_LETTERS_PER_HOUR,
+      timeWindow: 60 * 60 * 1000,
+      keyGenerator: (request: FastifyRequest) => {
+        const { email } = request.body as { email: string };
+
+        return `reset-email:${createHash("sha256").update(email).digest("hex")}`;
+      },
+    });
+
+  app.get(
+    "/auth/password-reset",
+    {
+      schema: {
+        tags: ["auth"],
+        summary: "Whether a password reset letter can be sent at all",
+        response: { 200: z.object({ available: z.boolean() }) },
+      },
+    },
+    async () => ({ available: requestPasswordReset !== undefined }),
+  );
+
+  app.post(
+    "/auth/password-reset",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Ask for a letter with a link to set a new password",
+        description:
+          "Answers the same whether the address is registered or not. The link works for 30 " +
+          "minutes and once.",
+        body: passwordResetBodySchema,
+        response: {
+          202: z.null(),
+          400: errorResponseSchema,
+          429: errorResponseSchema,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!requestPasswordReset) {
+        throw new AppError(503, "mail_unavailable", "This server cannot send mail");
+      }
+
+      if (resetByEmail) {
+        const limit = await resetByEmail(request);
+
+        if (!limit.isAllowed && limit.isExceeded) {
+          reply.header("retry-after", limit.ttlInSeconds);
+
+          throw new AppError(429, "rate_limited", "Too many attempts, try again later");
+        }
+      }
+
+      await requestPasswordReset(request.body);
+
+      return reply.status(202).send(null);
+    },
+  );
+
+  app.post(
+    "/auth/password-reset/confirm",
+    {
+      config: routeConfig,
+      schema: {
+        tags: ["auth"],
+        summary: "Set a new password with the token of a reset letter",
+        description: "Ends every session of the account; sign in with the new password.",
+        body: passwordResetConfirmBodySchema,
+        response: { 204: z.null(), 400: errorResponseSchema, 429: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      await authService.resetPassword({
+        token: request.body.token,
+        newPassword: request.body.new_password,
+      });
+
+      return reply.status(204).send(null);
+    },
+  );
 
   app.post(
     "/auth/register",

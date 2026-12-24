@@ -11,6 +11,7 @@ import {
   type QueueSettings,
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
+import { passwordResetMailJob } from "../modules/auth/password-reset.job.js";
 import {
   refreshTokenCleanupJob,
   refreshTokenCleanupSchedule,
@@ -37,6 +38,7 @@ import { createMonobankProvider } from "../modules/currencies/providers/monobank
 import { createNbuProvider } from "../modules/currencies/providers/nbu.provider.js";
 import { createRateCache } from "../modules/currencies/rate-cache.js";
 import { createRatesService, type RatesService } from "../modules/currencies/rates.service.js";
+import type { MailSetup } from "../modules/mail/config.js";
 import {
   importRetentionJob,
   importRetentionSchedule,
@@ -67,6 +69,7 @@ export async function startWorkerApp(
     ratesService?: RatesService;
     monobank?: MonobankSetup | undefined;
     classifier?: CategoryClassifier | undefined;
+    mail?: MailSetup | undefined;
     alert?: AlertSink | undefined;
   },
   settings: QueueSettings,
@@ -79,7 +82,10 @@ export async function startWorkerApp(
 
   const categorization = createQueue(QUEUES.categorization, settings);
 
+  const mail = createQueue(QUEUES.mail, settings);
+
   const queues = new Map<QueueName, Queue>([
+    [QUEUES.mail, mail],
     [QUEUES.categorization, categorization],
     [QUEUES.monobank, monobank],
     [QUEUES.maintenance, maintenance],
@@ -141,6 +147,16 @@ export async function startWorkerApp(
       { ...settings, logger: deps.logger, alert: deps.alert },
     ),
   );
+
+  if (deps.mail) {
+    workers.push(
+      createWorker(
+        QUEUES.mail,
+        [passwordResetMailJob({ db: deps.db, mail: deps.mail, now: deps.now })],
+        { ...settings, logger: deps.logger, alert: deps.alert },
+      ),
+    );
+  }
 
   if (deps.monobank) {
     workers.push(

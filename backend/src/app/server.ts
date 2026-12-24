@@ -2,10 +2,12 @@ import { createDatabase } from "../infrastructure/database/client.js";
 import { bullmqConnection, QUEUES } from "../infrastructure/jobs/jobs.js";
 import { createQueue } from "../infrastructure/jobs/runtime.js";
 import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
+import { PASSWORD_RESET_MAIL_JOB } from "../modules/auth/password-reset.job.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { MONOBANK_SYNC_JOB } from "../modules/bank-integrations/monobank/jobs.js";
 import { CATEGORIZE_JOB } from "../modules/categorization/job.js";
 import { SYNC_NBU_RATES_JOB } from "../modules/currencies/exchange-rates.job.js";
+import { createMailSetup } from "../modules/mail/config.js";
 import { PROCESS_IMPORT_JOB } from "../modules/statement-import/imports.job.js";
 
 import { buildApp } from "./app.js";
@@ -48,6 +50,15 @@ const categorizationQueue = config.redisUrl
   ? createQueue(QUEUES.categorization, { connection: bullmqConnection(config.redisUrl) })
   : undefined;
 
+const mail = createMailSetup(config.mail);
+
+if (!mail) logger.warn("Mail is off: password reset letters cannot be sent");
+
+const mailQueue =
+  mail && config.redisUrl
+    ? createQueue(QUEUES.mail, { connection: bullmqConnection(config.redisUrl) })
+    : undefined;
+
 const app = await buildApp(
   {
     db: database.db,
@@ -55,6 +66,15 @@ const app = await buildApp(
     docs: config.docs,
     redis,
     monobank,
+    requestPasswordReset: mailQueue
+      ? async (request) => {
+          // Not kept once done: the data is an email address.
+          await mailQueue.add(PASSWORD_RESET_MAIL_JOB, request, {
+            removeOnComplete: true,
+            removeOnFail: { age: 24 * 60 * 60 },
+          });
+        }
+      : undefined,
     enqueueMonobankSync: monobankQueue
       ? async () => {
           await monobankQueue.add(MONOBANK_SYNC_JOB, {});
@@ -84,6 +104,7 @@ app.addHook("onClose", async () => {
   await ratesQueue?.close();
   await monobankQueue?.close();
   await categorizationQueue?.close();
+  await mailQueue?.close();
   await database.close();
 
   if (redis) await closeRedis(redis);

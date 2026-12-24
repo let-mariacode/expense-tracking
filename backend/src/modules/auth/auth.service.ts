@@ -6,6 +6,7 @@ import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, unauthorized } from "../../shared/errors/app-error.js";
 import { createUsersRepository } from "../users/users.repository.js";
 
+import { createPasswordResetRepository } from "./password-reset.repository.js";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh-token.js";
 import { createRefreshTokensRepository } from "./refresh-tokens.repository.js";
@@ -166,10 +167,34 @@ export function createAuthService(deps: {
 
         await users.update(userId, { passwordHash });
         await createRefreshTokensRepository(tx).revokeAllForUser(userId);
+        await createPasswordResetRepository(tx).deleteAllForUser(userId);
 
         const sessionVersion = await users.bumpSessionVersion(userId);
 
         return issueTokens(tx, { id: userId, sessionVersion });
+      });
+    },
+
+    /** Sets a new password by the token of a reset letter and ends every session. */
+    async resetPassword(input: { token: string; newPassword: string }): Promise<void> {
+      // Hashed first: the time of the answer does not depend on whether the token was good.
+      const passwordHash = await hashPassword(input.newPassword);
+
+      await db.transaction(async (tx) => {
+        const resets = createPasswordResetRepository(tx);
+
+        const userId = await resets.consume(hashRefreshToken(input.token), now());
+
+        if (!userId) {
+          throw new AppError(400, "invalid_reset_token", "The link is not valid or has expired");
+        }
+
+        const users = createUsersRepository(tx);
+
+        await users.update(userId, { passwordHash });
+        await users.bumpSessionVersion(userId);
+        await createRefreshTokensRepository(tx).revokeAllForUser(userId);
+        await resets.deleteAllForUser(userId);
       });
     },
 

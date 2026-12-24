@@ -10,3 +10,4 @@ export * from "./categorization.js";
 export * from "./splits.js";
 export * from "./notifications.js";
 export * from "./idempotency.js";
+export * from "./password-reset.js";

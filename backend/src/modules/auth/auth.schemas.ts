@@ -6,6 +6,7 @@ import { weakPasswordReason } from "../../shared/validation/password-rules.js";
 import { userResponseSchema } from "../users/users.schemas.js";
 
 import type { IssuedTokens } from "./auth.service.js";
+import { MAIL_LANGUAGES } from "./password-reset.mail.js";
 
 export const passwordSchema = z
   .string()
@@ -37,6 +38,14 @@ export const changePasswordBodySchema = z
     current_password: z.string().min(1).max(128),
     new_password: passwordSchema,
   })
+  .strict();
+
+export const passwordResetBodySchema = z
+  .object({ email: emailSchema, language: z.enum(MAIL_LANGUAGES).default("uk") })
+  .strict();
+
+export const passwordResetConfirmBodySchema = z
+  .object({ token: z.string().min(1).max(200), new_password: passwordSchema })
   .strict();
 
 export const tokensResponseSchema = z.object({

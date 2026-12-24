@@ -19,6 +19,7 @@ import { analyticsRoutes } from "../modules/analytics/analytics.routes.js";
 import { createAnalyticsService } from "../modules/analytics/analytics.service.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
+import type { PasswordResetRequest } from "../modules/auth/password-reset.job.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import {
   monobankRoutes,
@@ -67,6 +68,8 @@ export interface AppDependencies {
   redis?: RedisClient | undefined;
   rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
   enqueueImport?: EnqueueImport | undefined;
+  /** Given only when mail can be sent. */
+  requestPasswordReset?: ((request: PasswordResetRequest) => Promise<void>) | undefined;
   enqueueRateBackfill?: ((dates: string[]) => Promise<void>) | undefined;
   monobank?: MonobankSetup | undefined;
   enqueueMonobankSync?: (() => Promise<void>) | undefined;
@@ -197,7 +200,11 @@ export async function buildApp(
 
   await app.register(
     async (api) => {
-      await api.register(authRoutes, { authService, config: deps.auth });
+      await api.register(authRoutes, {
+        authService,
+        config: deps.auth,
+        requestPasswordReset: deps.requestPasswordReset,
+      });
       await api.register(usersRoutes, { usersService, config: deps.auth });
       await api.register(currenciesRoutes);
       await api.register(ratesRoutes, { ratesService });

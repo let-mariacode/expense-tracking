@@ -113,6 +113,8 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 const noContent = z.undefined();
 
+const passwordResetStateSchema = z.object({ available: z.boolean() });
+
 const resource = (collection: string, id: string) =>
   `/api/v1/${collection}/${encodeURIComponent(id)}`;
 
@@ -292,6 +294,25 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     login: (input: { email: string; password: string }) =>
       authenticate("/api/v1/auth/login", input),
+
+    getPasswordReset: () =>
+      request("/api/v1/auth/password-reset", { schema: passwordResetStateSchema, auth: false }),
+
+    requestPasswordReset: (input: { email: string; language: "uk" | "en" }) =>
+      request("/api/v1/auth/password-reset", {
+        method: "POST",
+        body: input,
+        schema: noContent,
+        auth: false,
+      }),
+
+    confirmPasswordReset: (input: { token: string; new_password: string }) =>
+      request("/api/v1/auth/password-reset/confirm", {
+        method: "POST",
+        body: input,
+        schema: noContent,
+        auth: false,
+      }),
 
     async logout(): Promise<void> {
       accessToken = null;
