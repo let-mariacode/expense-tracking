@@ -245,7 +245,7 @@ function BalanceCard(props: { wallets: readonly Wallet[]; today: string; layout:
         {change === null ? null : (
           <span className="rounded-pill bg-accent-from/14 px-3 py-1.5 text-13 font-bold text-accent-text">
             {change.startsWith("-") ? "▼ " : "▲ +"}
-            {t("home.monthChange", { change })}
+            {t("home.monthChange", { change: change.replace(/^-/, "") })}
           </span>
         )}
       </div>
@@ -408,7 +408,7 @@ function Spending({ today }: { today: string }) {
 
   return (
     <section aria-label={title} className={cn(CARD, "flex min-w-0 flex-col gap-4 p-6")}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-18 font-extrabold">{title}</h2>
 
         <span className="text-13 text-muted-foreground tabular-nums">

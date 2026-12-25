@@ -16,8 +16,15 @@ export const CODE_MAX_ATTEMPTS = 5;
 export const invalidCode = () =>
   new AppError(400, "invalid_code", "The code is not correct or has expired");
 
-export function generateCode(): string {
-  return String(randomInt(0, 10 ** CODE_LENGTH)).padStart(CODE_LENGTH, "0");
+/** With a `seed` the same letter gets the same code again, without the code being kept anywhere. */
+export function generateCode(key: string, seed?: string): string {
+  const number =
+    seed === undefined
+      ? randomInt(0, 10 ** CODE_LENGTH)
+      : createHmac("sha256", key).update(`letter\0${seed}`).digest().readUIntBE(0, 6) %
+        10 ** CODE_LENGTH;
+
+  return String(number).padStart(CODE_LENGTH, "0");
 }
 
 export function hashCode(key: string, purpose: CodePurpose, subject: string, code: string): string {
@@ -36,13 +43,15 @@ export async function issueCode(
     email: string;
     userId: string | null;
     at: Date;
+    /** Names the request: a retry of its letter then carries the same code. */
+    seed?: string | undefined;
   },
 ): Promise<string> {
-  const { key, purpose, subject, email, userId, at } = input;
+  const { key, purpose, subject, email, userId, at, seed } = input;
 
   const repo = createEmailCodesRepository(db);
 
-  const code = generateCode();
+  const code = generateCode(key, seed && `${seed}\0${purpose}\0${subject}`);
 
   await repo.deleteExpired(at);
 

@@ -21,6 +21,7 @@ import { meQueryKey, meQueryOptions, passwordResetQueryOptions } from "@/feature
 import { newPasswordSchema, emailSchema } from "@/features/auth/validation.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
+import { monobankQueryOptions } from "@/features/monobank/queries.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { activeLanguage, LANGUAGES } from "@/i18n/index.ts";
 import { errorMessageKey, fieldErrorKeys } from "@/lib/api-errors.ts";
@@ -47,7 +48,11 @@ export function SettingsPage() {
 
   const mobile = useLayout() === "mobile";
 
-  const me = useQuery(meQueryOptions(useApi()));
+  const api = useApi();
+
+  const me = useQuery(meQueryOptions(api));
+
+  const monobank = useQuery(monobankQueryOptions(api)).data?.available !== false;
 
   return (
     <div className={cn("grid grid-cols-1 gap-5", mobile ? "gap-3.5 pb-25" : "max-w-225")}>
@@ -59,7 +64,7 @@ export function SettingsPage() {
         {mobile ? null : <p className="text-14 text-muted-foreground">{t("settings.subtitle")}</p>}
       </header>
 
-      {mobile ? <MobileSections /> : null}
+      {mobile ? <MobileSections monobank={monobank} /> : null}
 
       {me.isPending ? <SettingsSkeleton /> : null}
 
@@ -94,7 +99,7 @@ export function SettingsPage() {
 
 const MOBILE_SECTIONS = new Set(["/wallets", "/imports", "/monobank", "/categories"]);
 
-export function MobileSections() {
+export function MobileSections({ monobank = true }: { monobank?: boolean }) {
   const { t } = useTranslation();
 
   return (
@@ -102,7 +107,9 @@ export function MobileSections() {
       aria-label={t("settings.sections")}
       className="grid gap-1 rounded-22 border border-border bg-card p-2"
     >
-      {NAV_ITEMS.filter((item) => MOBILE_SECTIONS.has(item.to)).map((item) => (
+      {NAV_ITEMS.filter(
+        (item) => MOBILE_SECTIONS.has(item.to) && (monobank || item.to !== "/monobank"),
+      ).map((item) => (
         <Link
           key={item.to}
           to={item.to}
@@ -525,13 +532,19 @@ function ChangePasswordDialog(props: {
   onDone(): void;
 }) {
   const api = useApi();
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   const change = useMutation({
     mutationFn: (input: { current_password: string; new_password: string }) =>
       api.changePassword(input),
 
-    onSuccess: props.onDone,
+    onSuccess: () => {
+      // The server drops a change of e-mail that was waiting for its code.
+      void queryClient.invalidateQueries({ queryKey: meQueryKey });
+
+      props.onDone();
+    },
   });
 
   const wrongPassword =

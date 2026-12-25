@@ -17,11 +17,14 @@ export const EMAIL_CHANGED_MAIL_JOB = "mail.email-changed";
 
 const language = z.enum(MAIL_LANGUAGES);
 
+// Not a secret: without the key of the server it says nothing about the code.
+const seed = z.uuid().optional();
+
 const codeRequestSchema = z.discriminatedUnion("purpose", [
-  z.object({ purpose: z.literal("register"), email: emailSchema, language }).strict(),
-  z.object({ purpose: z.literal("reset"), email: emailSchema, language }).strict(),
+  z.object({ purpose: z.literal("register"), email: emailSchema, language, seed }).strict(),
+  z.object({ purpose: z.literal("reset"), email: emailSchema, language, seed }).strict(),
   z
-    .object({ purpose: z.literal("verify"), userId: z.uuid(), email: emailSchema, language })
+    .object({ purpose: z.literal("verify"), userId: z.uuid(), email: emailSchema, language, seed })
     .strict(),
 ]);
 
@@ -57,6 +60,7 @@ export function codeMailJob(deps: {
           email,
           userId,
           at: deps.now?.() ?? new Date(),
+          seed: request.seed,
         });
 
         await sendMail(

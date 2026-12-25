@@ -32,6 +32,9 @@ export const PDF_PARSE_TIMEOUT_MS = 20_000;
 
 export const PDF_WORKER_HEAP_MB = 768;
 
+// How much the process may grow while one PDF is read, buffers outside the heap included.
+export const PDF_MEMORY_GROWTH_MB = 600;
+
 // What the compressed streams of a PDF may unpack to, together.
 export const MAX_PDF_INFLATED_BYTES = 100 * 1024 * 1024;
 

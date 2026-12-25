@@ -14,6 +14,10 @@ function memoryCounter(): SendCounter {
 
       return count;
     },
+
+    async remove(key) {
+      counts.set(key, (counts.get(key) ?? 1) - 1);
+    },
   };
 }
 
@@ -30,6 +34,33 @@ describe("limited mailer", () => {
 
     expect(inner.sent).toHaveLength(11);
     expect(inner.sent.at(-1)?.to).toBe("bob@example.com");
+  });
+
+  it("does not count a letter that was not sent", async () => {
+    const inner = createFakeMailer();
+
+    let down = true;
+
+    const mailer = createLimitedMailer(
+      {
+        async send(mail) {
+          if (down) throw new Error("down");
+
+          await inner.send(mail);
+        },
+      },
+      memoryCounter(),
+      { warn: vi.fn<() => void>() },
+    );
+
+    for (let n = 0; n < 12; n += 1) {
+      await expect(mailer.send(letter("alice@example.com"))).rejects.toThrowError("down");
+    }
+
+    down = false;
+    await mailer.send(letter("alice@example.com"));
+
+    expect(inner.sent).toHaveLength(1);
   });
 
   it("warns once when the day reaches eighty letters", async () => {

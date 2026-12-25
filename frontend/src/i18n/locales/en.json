@@ -667,6 +667,7 @@
     "empty": "No transactions yet.",
     "noMatches": "No transactions match these filters.",
     "needWallet": "Create a wallet before adding transactions.",
+    "allArchived": "All wallets are archived. Restore one to add a transaction.",
     "goToWallets": "Go to wallets",
     "add": "Add transaction",
     "editTitle": "Edit transaction",

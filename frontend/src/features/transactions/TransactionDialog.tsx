@@ -72,7 +72,7 @@ export function TransactionDialogProvider({ children }: { children: ReactNode })
     wallets.data && categories.data ? (
       choosable.length === 0 ? (
         <p className="text-14">
-          {t("transactions.needWallet")}{" "}
+          {t(wallets.data.length === 0 ? "transactions.needWallet" : "transactions.allArchived")}{" "}
           <Link to="/wallets" onClick={close} className="font-bold text-accent-text underline">
             {t("transactions.goToWallets")}
           </Link>

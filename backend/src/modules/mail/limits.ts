@@ -13,11 +13,14 @@ export const DAILY_LETTERS_WARNING = 80;
 export interface SendCounter {
   /** Adds one and returns the new number; the count is forgotten after `ttlSeconds`. */
   add(key: string, ttlSeconds: number): Promise<number>;
+  /** Takes one back: the letter it counted was not sent. */
+  remove(key: string): Promise<void>;
 }
 
 export function redisSendCounter(redis: {
   incr(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<number>;
+  decr(key: string): Promise<number>;
 }): SendCounter {
   return {
     async add(key, ttlSeconds) {
@@ -26,6 +29,10 @@ export function redisSendCounter(redis: {
       if (count === 1) await redis.expire(key, ttlSeconds);
 
       return count;
+    },
+
+    async remove(key) {
+      await redis.decr(key);
     },
   };
 }
@@ -43,7 +50,11 @@ export function createLimitedMailer(
 
       const recipient = createHash("sha256").update(mail.to.toLowerCase()).digest("hex");
 
-      const toRecipient = await counter.add(`mail:to:${recipient}:${day}`, 24 * 60 * 60);
+      const toRecipientKey = `mail:to:${recipient}:${day}`;
+
+      const totalKey = `mail:total:${day}`;
+
+      const toRecipient = await counter.add(toRecipientKey, 24 * 60 * 60);
 
       if (toRecipient > LETTERS_PER_ADDRESS_PER_DAY) {
         logger.warn({ limit: LETTERS_PER_ADDRESS_PER_DAY }, "Letter dropped: address at its limit");
@@ -51,13 +62,21 @@ export function createLimitedMailer(
         return;
       }
 
-      const total = await counter.add(`mail:total:${day}`, 24 * 60 * 60);
+      const total = await counter.add(totalKey, 24 * 60 * 60);
 
       if (total === DAILY_LETTERS_WARNING) {
         logger.warn({ alert: "mail_volume", letters: total }, "Many letters were sent today");
       }
 
-      await mailer.send(mail);
+      try {
+        await mailer.send(mail);
+      } catch (err) {
+        // A retry of the same letter must not use up the day of the address.
+        await counter.remove(toRecipientKey);
+        await counter.remove(totalKey);
+
+        throw err;
+      }
     },
   };
 }

@@ -63,6 +63,8 @@ services:
     build: ./backend
     image: expense-tracking-backend
     restart: unless-stopped
+    # A ceiling for whatever the readers of uploaded files do not catch themselves.
+    mem_limit: 2g
     environment: &backend-env
       DATABASE_URL: postgres://${POSTGRES_USER:-expense}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/${POSTGRES_DB:-expense_tracking}
       REDIS_URL: redis://redis:6379
@@ -97,6 +99,7 @@ services:
     image: expense-tracking-backend
     command: ["node", "dist/workers/main.js"]
     restart: unless-stopped
+    mem_limit: 2g
     # No port, so no HTTP health check of its own.
     healthcheck:
       disable: true

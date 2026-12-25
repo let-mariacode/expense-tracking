@@ -10,6 +10,8 @@ export const MAX_PDF_PAGES = 300;
 
 export const MAX_PDF_TEXT_ITEMS = 500_000;
 
+const MAX_PACKED_LAYERS = 8;
+
 const CELL_GAP_FACTOR = 1.2;
 
 const LINE_TOLERANCE_FACTOR = 0.5;
@@ -57,16 +59,23 @@ export function assertInflatedSize(bytes: Uint8Array, limit = MAX_PDF_INFLATED_B
 
     if (end === -1) return;
 
-    try {
-      const unpacked = inflateSync(file.subarray(start, end), {
-        maxOutputLength: Math.max(left, 1),
-        finishFlush: constants.Z_SYNC_FLUSH,
-      });
+    let data: Uint8Array = file.subarray(start, end);
 
-      left -= unpacked.length;
-    } catch (err) {
-      // Anything else is a stream packed in another way, or not packed at all.
-      if ((err as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") left = -1;
+    // A stream may be packed more than once, so what comes out is unpacked again.
+    for (let layer = 0; layer < MAX_PACKED_LAYERS && left >= 0; layer++) {
+      try {
+        data = inflateSync(data, {
+          maxOutputLength: Math.max(left, 1),
+          finishFlush: constants.Z_SYNC_FLUSH,
+        });
+
+        left -= data.length;
+      } catch (err) {
+        // Anything else is a stream packed in another way, or not packed at all.
+        if ((err as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") left = -1;
+
+        break;
+      }
     }
 
     if (left < 0) throw new StatementFileError("too_many_rows", "The PDF has too much content");

@@ -32,7 +32,12 @@ export interface AppShellProps {
   user: ShellUser | undefined;
   children: ReactNode;
   className?: string;
+  /** False once the server has said it is not set up for Monobank. */
+  monobank?: boolean | undefined;
 }
+
+const useNavItems = (monobank: boolean) =>
+  monobank ? NAV_ITEMS : NAV_ITEMS.filter((item) => item.to !== "/monobank");
 
 const FOCUS =
   "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -69,9 +74,10 @@ function Logo(props: { box: string; icon: string }) {
   );
 }
 
-function Sidebar({ user }: { user: ShellUser | undefined }) {
+function Sidebar({ user, monobank }: { user: ShellUser | undefined; monobank: boolean }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
+  const items = useNavItems(monobank);
 
   const language = activeLanguage(i18n) === "uk" ? "UA" : "EN";
 
@@ -91,7 +97,7 @@ function Sidebar({ user }: { user: ShellUser | undefined }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <Link
             key={item.to}
             to={item.to}
@@ -127,8 +133,9 @@ function Sidebar({ user }: { user: ShellUser | undefined }) {
   );
 }
 
-function Rail({ user }: { user: ShellUser | undefined }) {
+function Rail({ user, monobank }: { user: ShellUser | undefined; monobank: boolean }) {
   const { t } = useTranslation();
+  const items = useNavItems(monobank);
 
   return (
     <nav
@@ -137,7 +144,7 @@ function Rail({ user }: { user: ShellUser | undefined }) {
     >
       <Logo box="mb-4 size-10 rounded-12" icon="size-5" />
 
-      {NAV_ITEMS.map((item) => (
+      {items.map((item) => (
         <Link
           key={item.to}
           to={item.to}
@@ -244,7 +251,11 @@ export function AppShell(props: AppShellProps) {
 
   return (
     <div className={cn("flex min-h-svh bg-background text-foreground", props.className)}>
-      {props.layout === "desktop" ? <Sidebar user={props.user} /> : <Rail user={props.user} />}
+      {props.layout === "desktop" ? (
+        <Sidebar user={props.user} monobank={props.monobank ?? true} />
+      ) : (
+        <Rail user={props.user} monobank={props.monobank ?? true} />
+      )}
 
       <main className="min-w-0 flex-1 px-10 py-8">{props.children}</main>
     </div>

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -113,7 +113,7 @@ export const authRoutes: FastifyPluginAsyncZod<{
 
       if (resetLetters) await resetLetters(request, reply);
 
-      await enqueueMail(CODE_MAIL_JOB, { purpose: "reset", ...request.body });
+      await enqueueMail(CODE_MAIL_JOB, { purpose: "reset", ...request.body, seed: randomUUID() });
 
       return reply.status(202).send();
     },
@@ -169,7 +169,12 @@ export const authRoutes: FastifyPluginAsyncZod<{
       if (enqueueMail && request.body.code === undefined) {
         if (registerLetters) await registerLetters(request, reply);
 
-        await enqueueMail(CODE_MAIL_JOB, { purpose: "register", email, language });
+        await enqueueMail(CODE_MAIL_JOB, {
+          purpose: "register",
+          email,
+          language,
+          seed: randomUUID(),
+        });
 
         return reply.status(202).send({ status: "code_sent" as const });
       }

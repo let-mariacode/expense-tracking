@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
@@ -156,7 +158,13 @@ export async function buildApp(
     ...(enqueueMail
       ? {
           requestVerification: (userId, email, language) =>
-            enqueueMail(CODE_MAIL_JOB, { purpose: "verify", userId, email, language }),
+            enqueueMail(CODE_MAIL_JOB, {
+              purpose: "verify",
+              userId,
+              email,
+              language,
+              seed: randomUUID(),
+            }),
         }
       : {}),
     ...(deps.now ? { now: deps.now } : {}),
