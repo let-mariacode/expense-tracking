@@ -1,6 +1,6 @@
 import type { Database } from "../../infrastructure/database/client.js";
 import type { IMPORT_FORMATS, ImportRow } from "../../infrastructure/database/schema/index.js";
-import { createTurns } from "../../shared/concurrency/one-at-a-time.js";
+import { createKeyedTurns, createTurns } from "../../shared/concurrency/one-at-a-time.js";
 import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
@@ -10,6 +10,7 @@ import { genericMappingSchema, type GenericMapping } from "./parsers/generic.map
 import { previewPdf, type PdfPreview } from "./pdf-table/preview.js";
 import {
   MAX_IMPORTS_PER_DAY,
+  MAX_PREVIEWS_PER_ACCOUNT,
   MAX_QUEUED_PREVIEWS,
   MAX_STORED_FILE_BYTES,
   MAX_UNFINISHED_IMPORTS,
@@ -82,10 +83,10 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
   const repo: ImportsRepository = createImportsRepository(db);
 
   // Read one after another: the memory limit of a reading counts the whole process.
-  const inPreviewTurn = createTurns(
-    MAX_QUEUED_PREVIEWS,
-    () => new AppError(429, "rate_limited", "The server is busy, try again in a moment"),
-  );
+  const busy = () => new AppError(429, "server_busy", "The server is busy, try again in a moment");
+
+  const inPreviewTurn = createTurns(MAX_QUEUED_PREVIEWS, busy);
+  const inAccountTurn = createKeyedTurns(MAX_PREVIEWS_PER_ACCOUNT, busy);
 
   return {
     async create(
@@ -223,7 +224,9 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
         return await previewPdf(db, {
           userId,
           walletCurrency: wallet.currency,
-          lines: await inPreviewTurn(() => readPdfIsolated(upload.content)),
+          lines: await inAccountTurn(userId, () =>
+            inPreviewTurn(() => readPdfIsolated(upload.content)),
+          ),
           mapping,
           headerLine: upload.headerLine,
         });

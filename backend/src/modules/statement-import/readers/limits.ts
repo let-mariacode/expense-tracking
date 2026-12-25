@@ -39,4 +39,9 @@ export const PDF_MEMORY_GROWTH_MB = 600;
 export const MAX_PDF_INFLATED_BYTES = 100 * 1024 * 1024;
 
 // PDF previews one API process holds at once: one being read, the rest waiting for their turn.
-export const MAX_QUEUED_PREVIEWS = 6;
+// Three readings of the longest allowed time still end about when the proxy stops waiting.
+export const MAX_QUEUED_PREVIEWS = 3;
+
+// Previews of one account waiting at once. Only the first of them holds a place in the queue
+// above, so one account cannot fill it.
+export const MAX_PREVIEWS_PER_ACCOUNT = 3;

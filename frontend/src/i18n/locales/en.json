@@ -367,6 +367,7 @@
       "file_content_mismatch": "The content of the file does not match its type. Export the statement again as CSV or XLSX.",
       "pdf_not_supported": "This PDF cannot be imported in the chosen format. Export the statement as CSV or XLSX.",
       "mapping_invalid": "The column settings are not valid. Check them and try again.",
+      "server_busy": "The server is busy reading other files. Try again in a moment.",
       "queue_unavailable": "The import could not be started. Try again in a few minutes.",
       "invalid_upload": "The upload was not understood. Choose the file again and retry.",
       "import_quota": "Too many files uploaded. Wait until the earlier ones have been imported; the daily limit is 50 files."
