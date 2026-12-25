@@ -138,7 +138,8 @@ export async function startWorkerApp(
           },
         }),
       ],
-      { ...settings, logger: deps.logger, alert: deps.alert, concurrency: 2 },
+      // One file at a time: the memory limit of a reading counts the whole process.
+      { ...settings, logger: deps.logger, alert: deps.alert, concurrency: 1 },
     ),
   ];
 

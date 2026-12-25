@@ -38,5 +38,6 @@ export const PDF_MEMORY_GROWTH_MB = 600;
 // What the compressed streams of a PDF may unpack to, together.
 export const MAX_PDF_INFLATED_BYTES = 100 * 1024 * 1024;
 
-// PDF previews read at the same time by one API process.
-export const MAX_PARALLEL_PREVIEWS = 2;
+// PDF previews read at the same time by one API process. One, so that the memory limit of a
+// reading is not used up by its neighbour.
+export const MAX_PARALLEL_PREVIEWS = 1;
