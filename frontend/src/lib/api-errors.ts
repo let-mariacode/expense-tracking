@@ -19,6 +19,7 @@ const MESSAGE_BY_CODE: Record<string, TranslationKey> = {
   transaction_not_found: "errors.transaction_not_found",
   wallet_archived: "errors.wallet_archived",
   category_exists: "errors.category_exists",
+  no_merchant: "errors.no_merchant",
   source_data_immutable: "errors.source_data_immutable",
   transfer_same_transaction: "errors.transfer_same_transaction",
   transfer_same_wallet: "errors.transfer_same_wallet",

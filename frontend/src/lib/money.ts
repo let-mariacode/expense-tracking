@@ -144,11 +144,17 @@ export function formatThousands(amount: string, currency: string, locale?: strin
 
   const abs = value.abs();
 
+  // Under one unit, rounding to a whole number would read as no money at all.
+  const small = abs.lt(1) && !abs.toDecimalPlaces(2).isZero();
+
   const shown = abs.lt(1000)
-    ? abs.toDecimalPlaces(0).toFixed()
+    ? abs.toDecimalPlaces(small ? 2 : 0).toFixed()
     : abs.dividedBy(1000).toDecimalPlaces(1).toFixed();
 
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(shown as never);
+  const number = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: small ? 2 : 0,
+    maximumFractionDigits: small ? 2 : 1,
+  }).format(shown as never);
 
   const unit = abs.lt(1000) ? "" : ukrainian ? " тис." : "k";
 

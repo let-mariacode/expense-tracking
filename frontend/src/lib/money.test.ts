@@ -122,6 +122,9 @@ describe("analytics helpers", () => {
     expect(formatThousands("-32700", "UAH", "uk")).toBe("−32,7 тис. ₴");
     expect(formatThousands("640", "USD", "en")).toBe("$640");
     expect(formatThousands("1500", "PLN", "en")).toBe("1.5k PLN");
+    expect(formatThousands("0.28", "USD", "en")).toBe("$0.28");
+    expect(formatThousands("-0.5", "USD", "uk")).toBe("−$0,50");
+    expect(formatThousands("0.001", "USD", "en")).toBe("$0");
   });
 
   it("puts $ and € first in Ukrainian, but ₴ last", () => {

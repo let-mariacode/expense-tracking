@@ -196,6 +196,7 @@
     "category_not_found": "This category no longer exists.",
     "transaction_not_found": "This transaction no longer exists.",
     "wallet_archived": "This wallet is archived. Restore it to add transactions.",
+    "no_merchant": "The merchant name needs letters: digits and symbols alone cannot be matched.",
     "category_exists": "A category with this name already exists.",
     "wallet_name_taken": "A wallet with this name already exists.",
     "source_data_immutable": "Only the category of a bank or imported transaction can be changed.",

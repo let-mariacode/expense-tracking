@@ -244,7 +244,8 @@ function BalanceCard(props: { wallets: readonly Wallet[]; today: string; layout:
 
         {change === null ? null : (
           <span className="rounded-pill bg-accent-from/14 px-3 py-1.5 text-13 font-bold text-accent-text">
-            {change.startsWith("-") ? "▼ " : "▲ +"}
+            {/* A change that rounds to nothing is neither a rise nor a fall. */}
+            {change === "0" ? "" : change.startsWith("-") ? "▼ " : "▲ +"}
             {t("home.monthChange", { change: change.replace(/^-/, "") })}
           </span>
         )}
