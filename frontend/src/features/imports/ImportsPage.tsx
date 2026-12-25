@@ -361,10 +361,6 @@ export function ImportsPage() {
 
       {fileZone}
 
-      {isPdf && preview.isFetching ? (
-        <output className="text-13 text-muted-foreground">{t("imports.pdf.reading")}</output>
-      ) : null}
-
       {isPdf && preview.data ? (
         <PdfPreview
           preview={preview.data}
@@ -391,13 +387,13 @@ export function ImportsPage() {
         type="submit"
         size="lg"
         className="h-12.5 w-full font-extrabold"
-        disabled={upload.isPending}
+        disabled={upload.isPending || (isPdf && preview.isFetching)}
       >
-        {upload.isPending ? (
+        {upload.isPending || (isPdf && preview.isFetching) ? (
           <>
             <Loader2 aria-hidden className="size-4 animate-spin" />
 
-            {t("imports.uploading")}
+            <output>{t(upload.isPending ? "imports.uploading" : "imports.pdf.reading")}</output>
           </>
         ) : (
           t("imports.upload")

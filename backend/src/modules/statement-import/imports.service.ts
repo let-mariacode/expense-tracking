@@ -1,5 +1,6 @@
 import type { Database } from "../../infrastructure/database/client.js";
 import type { IMPORT_FORMATS, ImportRow } from "../../infrastructure/database/schema/index.js";
+import { createTurns } from "../../shared/concurrency/one-at-a-time.js";
 import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
@@ -9,7 +10,7 @@ import { genericMappingSchema, type GenericMapping } from "./parsers/generic.map
 import { previewPdf, type PdfPreview } from "./pdf-table/preview.js";
 import {
   MAX_IMPORTS_PER_DAY,
-  MAX_PARALLEL_PREVIEWS,
+  MAX_QUEUED_PREVIEWS,
   MAX_STORED_FILE_BYTES,
   MAX_UNFINISHED_IMPORTS,
   MAX_UPLOAD_BYTES,
@@ -80,8 +81,11 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
   const repo: ImportsRepository = createImportsRepository(db);
 
-  // PDF previews being read right now, by this process.
-  let previews = 0;
+  // Read one after another: the memory limit of a reading counts the whole process.
+  const inPreviewTurn = createTurns(
+    MAX_QUEUED_PREVIEWS,
+    () => new AppError(429, "rate_limited", "The server is busy, try again in a moment"),
+  );
 
   return {
     async create(
@@ -215,18 +219,11 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
       const mapping = upload.mapping === undefined ? undefined : parseMapping(upload.mapping);
 
-      // Each reading takes its own thread and memory, so only a few run side by side.
-      if (previews >= MAX_PARALLEL_PREVIEWS) {
-        throw new AppError(429, "rate_limited", "The server is busy, try again in a moment");
-      }
-
-      previews += 1;
-
       try {
         return await previewPdf(db, {
           userId,
           walletCurrency: wallet.currency,
-          lines: await readPdfIsolated(upload.content),
+          lines: await inPreviewTurn(() => readPdfIsolated(upload.content)),
           mapping,
           headerLine: upload.headerLine,
         });
@@ -234,8 +231,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
         if (err instanceof StatementFileError) throw invalidUpload(err.code, err.message);
 
         throw err;
-      } finally {
-        previews -= 1;
       }
     },
 

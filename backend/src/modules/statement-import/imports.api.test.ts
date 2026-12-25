@@ -1226,6 +1226,16 @@ describe("a PDF of an unknown bank", () => {
     });
   });
 
+  it("answers previews asked at the same moment, each in its turn", async () => {
+    const walletId = await wallet(alice, "UAH");
+
+    const answers = await Promise.all(
+      [1, 2, 3].map(() => preview(alice, walletId, statement(WORDS))),
+    );
+
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+  });
+
   it("imports it and remembers the layout for the next statement", async () => {
     const walletId = await wallet(alice, "UAH");
     const file = statement(WORDS, "1450.00");
