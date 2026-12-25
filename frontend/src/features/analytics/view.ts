@@ -132,19 +132,34 @@ export const SWATCHES = ["bg-accent-from", "bg-indigo", "bg-avatar-7", "bg-avata
 
 const OTHER_SWATCH = "bg-muted-soft";
 
+/**
+ * What refunds of purchases from other periods took back: the categories they left below zero.
+ * Null when there is none.
+ */
+export function unmatchedRefunds(totals: readonly CategoryTotal[]): string | null {
+  const below = totals.filter((entry) => compareAmounts(entry.total, "0") < 0);
+
+  return below.length === 0 ? null : sumAmounts(below.map((entry) => entry.total));
+}
+
+const spentOnly = (totals: readonly CategoryTotal[]) =>
+  totals.filter((entry) => compareAmounts(entry.total, "0") > 0);
+
+/** Shares of the categories that spent something; see `unmatchedRefunds` for the others. */
 export function categoryShares(
   totals: readonly CategoryTotal[],
-  totalExpenses: string,
   nameOf: (id: string | null) => string,
   otherName: string,
 ): CategoryShare[] {
-  const sorted = totals.toSorted((a, b) => compareAmounts(b.total, a.total));
+  const sorted = spentOnly(totals).toSorted((a, b) => compareAmounts(b.total, a.total));
+
+  const spent = sumAmounts(sorted.map((entry) => entry.total));
 
   const top = sorted.slice(0, SWATCHES.length).map((entry, index) => ({
     key: entry.category_id ?? "none",
     name: nameOf(entry.category_id),
     total: entry.total,
-    percent: percentOf(entry.total, totalExpenses) ?? "0",
+    percent: percentOf(entry.total, spent) ?? "0",
     swatch: SWATCHES[index] ?? OTHER_SWATCH,
   }));
 
@@ -160,7 +175,7 @@ export function categoryShares(
       key: "other",
       name: otherName,
       total,
-      percent: percentOf(total, totalExpenses) ?? "0",
+      percent: percentOf(total, spent) ?? "0",
       swatch: OTHER_SWATCH,
     },
   ];
@@ -170,7 +185,7 @@ export function categoryChanges(
   current: readonly CategoryTotal[],
   previous: readonly CategoryTotal[],
 ): { id: string | null; direction: Direction; percent: string }[] {
-  return current
+  return spentOnly(current)
     .toSorted((a, b) => compareAmounts(b.total, a.total))
     .slice(0, 3)
     .flatMap((entry) => {

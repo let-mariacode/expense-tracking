@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { ApiError } from "@/api/client.ts";
 import { useApi } from "@/app/api-context.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -14,6 +15,7 @@ import { mailLanguage } from "@/lib/mail-language.ts";
 
 import { AuthField, AuthHeader, AuthLayout, AuthSwitch, FieldError } from "./AuthCard.tsx";
 import { meQueryKey } from "./queries.ts";
+import { RegisterCodeStep } from "./RegisterCodeStep.tsx";
 import { issuesByField, registerFormSchema } from "./validation.ts";
 
 const DEFAULT_BASE_CURRENCY = "UAH";
@@ -30,17 +32,44 @@ export function RegisterPage() {
   const [baseCurrency, setBaseCurrency] = useState(DEFAULT_BASE_CURRENCY);
   const [errors, setErrors] = useState<Record<string, TranslationKey>>({});
 
-  const register = useMutation({
-    mutationFn: (input: { email: string; password: string; base_currency: string }) =>
-      api.register({ ...input, language: mailLanguage(i18n.language) }),
+  // Set while the code from the letter is awaited.
+  const [waiting, setWaiting] = useState<{
+    email: string;
+    password: string;
+    base_currency: string;
+  }>();
+  const [resent, setResent] = useState(false);
 
-    onSuccess: async (user) => {
+  const register = useMutation({
+    mutationFn: (input: {
+      email: string;
+      password: string;
+      base_currency: string;
+      code?: string;
+    }) => api.register({ ...input, language: mailLanguage(i18n.language) }),
+
+    onSuccess: async (user, { code: _code, ...input }) => {
+      if (!user) {
+        setResent(waiting !== undefined);
+        setWaiting(input);
+
+        return;
+      }
+
       queryClient.setQueryData(meQueryKey, user);
 
       await router.navigate({ to: "/welcome" });
     },
 
-    onError: (error) => setErrors(fieldErrorKeys(error)),
+    onError: (error, { code, ...input }) => {
+      setResent(false);
+      setErrors(fieldErrorKeys(error));
+
+      // Asked too soon: the code of the earlier letter still works, so let it be typed in.
+      if (code === undefined && error instanceof ApiError && error.code === "rate_limited") {
+        setWaiting(input);
+      }
+    },
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -69,6 +98,23 @@ export function RegisterPage() {
   const showBanner = register.isError && Object.keys(fieldErrorKeys(register.error)).length === 0;
 
   const message = (key: TranslationKey | undefined) => (key ? t(key) : undefined);
+
+  if (waiting) {
+    return (
+      <RegisterCodeStep
+        email={waiting.email}
+        error={register.error}
+        pending={register.isPending}
+        resent={resent}
+        onSubmit={(code) => register.mutate({ ...waiting, code })}
+        onResend={() => register.mutate(waiting)}
+        onBack={() => {
+          register.reset();
+          setWaiting(undefined);
+        }}
+      />
+    );
+  }
 
   return (
     <AuthLayout>

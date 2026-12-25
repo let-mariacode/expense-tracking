@@ -190,6 +190,20 @@
       "when": 1798115290990,
       "tag": "0026_pdf_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798190312865,
+      "tag": "0027_email_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798190314783,
+      "tag": "0028_drop_link_tokens",
+      "breakpoints": true
     }
   ]
 }

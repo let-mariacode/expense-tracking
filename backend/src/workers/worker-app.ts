@@ -11,11 +11,7 @@ import {
   type QueueSettings,
   type RecurringJob,
 } from "../infrastructure/jobs/runtime.js";
-import {
-  emailChangedMailJob,
-  verificationMailJob,
-} from "../modules/auth/email-verification.job.js";
-import { passwordResetMailJob } from "../modules/auth/password-reset.job.js";
+import { codeMailJob, emailChangedMailJob } from "../modules/auth/auth-mail.jobs.js";
 import {
   refreshTokenCleanupJob,
   refreshTokenCleanupSchedule,
@@ -74,6 +70,8 @@ export async function startWorkerApp(
     monobank?: MonobankSetup | undefined;
     classifier?: CategoryClassifier | undefined;
     mail?: MailSetup | undefined;
+    /** The secret the codes of the letters are hashed with; needed when `mail` is given. */
+    codeKey?: string | undefined;
     alert?: AlertSink | undefined;
   },
   settings: QueueSettings,
@@ -153,12 +151,12 @@ export async function startWorkerApp(
   );
 
   if (deps.mail) {
+    if (!deps.codeKey) throw new Error("A key for the mail codes is required to send mail");
     workers.push(
       createWorker(
         QUEUES.mail,
         [
-          passwordResetMailJob({ db: deps.db, mail: deps.mail, now: deps.now }),
-          verificationMailJob({ db: deps.db, mail: deps.mail, now: deps.now }),
+          codeMailJob({ db: deps.db, mail: deps.mail, codeKey: deps.codeKey, now: deps.now }),
           emailChangedMailJob({ mail: deps.mail }),
         ],
         { ...settings, logger: deps.logger, alert: deps.alert },

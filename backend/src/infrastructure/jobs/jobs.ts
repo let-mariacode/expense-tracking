@@ -2,8 +2,6 @@ import { UnrecoverableError, type ConnectionOptions, type Job, type JobsOptions 
 import type { Logger } from "pino";
 import type { z } from "zod";
 
-import { serializeError } from "../../shared/logging/errors.js";
-
 export const QUEUES = {
   maintenance: "maintenance",
   rates: "exchange-rates",
@@ -123,7 +121,8 @@ export function logJobFailure(
     attemptsMade: job?.attemptsMade,
     maxAttempts,
     final,
-    err: serializeError(err),
+    // Serialized by the logger; doing it here too would leave only "[object Object]".
+    err,
   };
 
   if (final) {

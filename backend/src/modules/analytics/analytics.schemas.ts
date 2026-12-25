@@ -117,7 +117,12 @@ const unconvertedSchema = z.object({
 const categoryTotalSchema = z.object({
   category_id: z.uuid().nullable().describe("null: transactions without a category"),
   total: z.string().describe("Positive, in the display currency"),
-  percentage: z.string().describe("Share of the total of its kind, 2 decimal places"),
+  percentage: z
+    .string()
+    .describe(
+      "Share of the categories of its kind that have a positive total, 2 decimal places. " +
+        '"0.00" for a total of zero or below, which refunds of earlier purchases can cause.',
+    ),
   count: z.number().int(),
 });
 

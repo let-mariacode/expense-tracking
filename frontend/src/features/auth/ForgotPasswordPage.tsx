@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { ApiError } from "@/api/client.ts";
 import { useApi } from "@/app/api-context.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -12,6 +13,7 @@ import { mailLanguage } from "@/lib/mail-language.ts";
 
 import { AuthField, AuthHeader, AuthLayout, AuthSwitch } from "./AuthCard.tsx";
 import { passwordResetQueryOptions } from "./queries.ts";
+import { ResetCodeStep } from "./ResetCodeStep.tsx";
 import { emailSchema } from "./validation.ts";
 
 export function ForgotPasswordPage() {
@@ -23,9 +25,23 @@ export function ForgotPasswordPage() {
 
   const state = useQuery(passwordResetQueryOptions(api));
 
+  // Set once a code has been asked for: the next step takes it with the new password.
+  const [sentTo, setSentTo] = useState<string>();
+  const [resent, setResent] = useState(false);
+
   const send = useMutation({
     mutationFn: (address: string) =>
       api.requestPasswordReset({ email: address, language: mailLanguage(i18n.language) }),
+
+    onSuccess: (_result, address) => {
+      setResent(sentTo !== undefined);
+      setSentTo(address);
+    },
+
+    // Asked too soon: the code of the earlier letter still works, so let it be typed in.
+    onError: (failure, address) => {
+      if (failure instanceof ApiError && failure.code === "rate_limited") setSentTo(address);
+    },
   });
 
   // Without mail there is no letter to promise, so there is nothing to fill in.
@@ -57,6 +73,23 @@ export function ForgotPasswordPage() {
     );
   }
 
+  if (sentTo) {
+    return (
+      <ResetCodeStep
+        email={sentTo}
+        sendError={send.error}
+        resent={resent && send.isSuccess}
+        sending={send.isPending}
+        onResend={() => send.mutate(sentTo)}
+        onBack={() => {
+          send.reset();
+          setResent(false);
+          setSentTo(undefined);
+        }}
+      />
+    );
+  }
+
   return (
     <AuthLayout>
       <AuthHeader title={t("auth.reset.title")} description={t("auth.reset.description")} />
@@ -77,12 +110,6 @@ export function ForgotPasswordPage() {
           onChange={(event) => setEmail(event.target.value)}
           error={error ? t(error) : undefined}
         />
-
-        {send.isSuccess ? (
-          <output className="block rounded-14 border border-accent-from/35 bg-accent-from/10 px-3.5 py-3 text-13 leading-normal text-chip-foreground">
-            {t("auth.reset.notice")}
-          </output>
-        ) : null}
 
         <Button type="submit" size="lg" className="h-13 font-extrabold" disabled={send.isPending}>
           {t("auth.reset.submit")}

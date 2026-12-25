@@ -1,13 +1,13 @@
 import { parentPort, workerData } from "node:worker_threads";
 
-import { StatementFileError } from "../types.js";
+import { StatementFileError, type Grid } from "../types.js";
 
-import type { XlsxWorkerReply } from "./xlsx.isolated.js";
+import type { ReaderReply } from "./isolated.js";
 import { readXlsx } from "./xlsx.reader.js";
 
-function reply(): XlsxWorkerReply {
+function reply(): ReaderReply<Grid> {
   try {
-    return { ok: true, grid: readXlsx(workerData as Uint8Array) };
+    return { ok: true, value: readXlsx(workerData as Uint8Array) };
   } catch (err) {
     if (err instanceof StatementFileError) {
       return { ok: false, code: err.code, message: err.message };

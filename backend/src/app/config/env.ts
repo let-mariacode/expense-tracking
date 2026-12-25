@@ -50,7 +50,7 @@ const envSchema = z
     MAIL_MODE: optional(z.enum(["disabled", "fake", "resend"])),
     RESEND_API_KEY: optional(z.string().min(1)),
     MAIL_FROM: optional(z.string().min(3).max(320)),
-    APP_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
+
     PUBLIC_BASE_URL: optional(z.url({ protocol: /^https$/ })),
     DOCS_MODE: optional(z.enum(["off", "protected", "open"])),
     DOCS_USERNAME: optional(z.string().min(3).max(64)),
@@ -83,17 +83,7 @@ const envSchema = z
     path: ["RESEND_API_KEY"],
     message: "Required when MAIL_MODE is resend",
   })
-  .refine((env) => mailMode(env) !== "resend" || env.APP_BASE_URL !== undefined, {
-    path: ["APP_BASE_URL"],
-    message: "Required to send mail: the letters link to the web app",
-  })
-  .refine(
-    (env) =>
-      env.NODE_ENV !== "production" ||
-      env.APP_BASE_URL === undefined ||
-      /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$))/.test(env.APP_BASE_URL),
-    { path: ["APP_BASE_URL"], message: "Use https; plain http only for localhost" },
-  )
+
   .refine((env) => env.NODE_ENV !== "production" || env.DOCS_MODE !== "open", {
     path: ["DOCS_MODE"],
     message: "Open API documentation cannot be used in production; use protected or off",
@@ -134,7 +124,6 @@ export interface MailConfig {
   mode: "disabled" | "fake" | "resend";
   apiKey: string | undefined;
   from: string;
-  appBaseUrl: string;
 }
 
 export interface LlmConfig {
@@ -199,7 +188,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       mode: mailMode(env),
       apiKey: env.RESEND_API_KEY,
       from: env.MAIL_FROM ?? "onboarding@resend.dev",
-      appBaseUrl: (env.APP_BASE_URL ?? "http://localhost:5173").replace(/\/+$/, ""),
     },
     logLevel: env.LOG_LEVEL ?? "info",
     trustProxy: env.TRUST_PROXY ?? false,

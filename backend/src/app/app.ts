@@ -17,9 +17,9 @@ import {
 import { pingRedis, type RedisClient } from "../infrastructure/redis/client.js";
 import { analyticsRoutes } from "../modules/analytics/analytics.routes.js";
 import { createAnalyticsService } from "../modules/analytics/analytics.service.js";
+import { CODE_MAIL_JOB } from "../modules/auth/auth-mail.jobs.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { createAuthService } from "../modules/auth/auth.service.js";
-import { VERIFICATION_MAIL_JOB } from "../modules/auth/email-verification.job.js";
 import type { MonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import {
   monobankRoutes,
@@ -152,10 +152,11 @@ export async function buildApp(
 
   const usersService = createUsersService({
     db: deps.db,
+    codeKey: deps.auth.jwtAccessSecret,
     ...(enqueueMail
       ? {
           requestVerification: (userId, email, language) =>
-            enqueueMail(VERIFICATION_MAIL_JOB, { userId, email, language }),
+            enqueueMail(CODE_MAIL_JOB, { purpose: "verify", userId, email, language }),
         }
       : {}),
     ...(deps.now ? { now: deps.now } : {}),
@@ -214,7 +215,7 @@ export async function buildApp(
         config: deps.auth,
         enqueueMail,
       });
-      await api.register(usersRoutes, { usersService, config: deps.auth });
+      await api.register(usersRoutes, { usersService, config: deps.auth, enqueueMail });
       await api.register(currenciesRoutes);
       await api.register(ratesRoutes, { ratesService });
       await api.register(walletsRoutes, { walletsService, ratesService });
@@ -223,7 +224,10 @@ export async function buildApp(
       await api.register(splitsRoutes, { splitsService });
       await api.register(categorizationRoutes, { service: categorizationService });
       await api.register(analyticsRoutes, { analyticsService });
-      await api.register(importsRoutes, { importsService });
+      await api.register(importsRoutes, {
+        importsService,
+        rateLimited: deps.auth.rateLimit !== false,
+      });
       await api.register(notificationsRoutes, {
         repository: createNotificationsRepository(deps.db),
       });

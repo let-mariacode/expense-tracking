@@ -6,8 +6,8 @@ import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, unauthorized } from "../../shared/errors/app-error.js";
 import { createUsersRepository } from "../users/users.repository.js";
 
-import { createEmailVerificationRepository } from "./email-verification.repository.js";
-import { createPasswordResetRepository } from "./password-reset.repository.js";
+import { invalidCode, takeCode } from "./email-codes.js";
+import { createEmailCodesRepository } from "./email-codes.repository.js";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh-token.js";
 import { createRefreshTokensRepository } from "./refresh-tokens.repository.js";
@@ -24,12 +24,20 @@ export interface AuthResult {
   tokens: IssuedTokens;
 }
 
+export interface LoginResult extends AuthResult {
+  /** The account was waiting to be erased, and this login took the deletion back. */
+  restored: boolean;
+}
+
 export type AccessTokenSigner = (userId: string, sessionVersion: number) => string;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const invalidCredentials = () =>
   new AppError(401, "invalid_credentials", "Invalid email or password");
+
+const emailTaken = () =>
+  new AppError(409, "email_taken", "An account with this email already exists");
 
 const invalidPassword = () =>
   new AppError(403, "invalid_password", "The current password is not correct");
@@ -45,6 +53,9 @@ export function createAuthService(deps: {
 }) {
   const { db, config, signAccessToken } = deps;
   const now = deps.now ?? (() => new Date());
+
+  // The codes are hashed with a key only the server holds.
+  const codeKey = config.jwtAccessSecret;
 
   async function issueTokens(
     tx: Database,
@@ -73,33 +84,57 @@ export function createAuthService(deps: {
   }
 
   return {
+    /**
+     * With `code` the account is created only if it is the one sent to the address, which is then
+     * confirmed. Without it (a server that cannot send mail) the address stays unconfirmed.
+     */
     async register(input: {
       email: string;
       password: string;
       baseCurrency: string;
+      code?: string | undefined;
     }): Promise<AuthResult> {
       const passwordHash = await hashPassword(input.password);
 
+      const { code } = input;
+
+      let result: AuthResult | undefined;
+
       try {
-        return await db.transaction(async (tx) => {
+        result = await db.transaction(async (tx) => {
+          if (code !== undefined) {
+            const taken = await takeCode(tx, {
+              key: codeKey,
+              purpose: "register",
+              subject: input.email,
+              code,
+              at: now(),
+            });
+
+            if (!taken) return undefined;
+          }
+
           const user = await createUsersRepository(tx).insert({
             email: input.email,
             passwordHash,
             baseCurrency: input.baseCurrency,
+            ...(code === undefined ? {} : { emailVerifiedAt: now() }),
           });
 
           return { user, tokens: await issueTokens(tx, user) };
         });
       } catch (err) {
-        if (isUniqueViolation(err, "users_email_unique")) {
-          throw new AppError(409, "email_taken", "An account with this email already exists");
-        }
+        if (isUniqueViolation(err, "users_email_unique")) throw emailTaken();
 
         throw err;
       }
+
+      if (!result) throw invalidCode();
+
+      return result;
     },
 
-    async login(input: { email: string; password: string }): Promise<AuthResult> {
+    async login(input: { email: string; password: string }): Promise<LoginResult> {
       const user = await createUsersRepository(db).findByEmail(input.email);
 
       const valid = user
@@ -111,10 +146,10 @@ export function createAuthService(deps: {
       if (user.deletedAt) {
         const restored = await createUsersRepository(db).update(user.id, { deletedAt: null });
 
-        return { user: restored ?? user, tokens: await issueTokens(db, user) };
+        return { user: restored ?? user, tokens: await issueTokens(db, user), restored: true };
       }
 
-      return { user, tokens: await issueTokens(db, user) };
+      return { user, tokens: await issueTokens(db, user), restored: false };
     },
 
     async refresh(refreshToken: string): Promise<IssuedTokens> {
@@ -168,9 +203,8 @@ export function createAuthService(deps: {
 
         await users.update(userId, { passwordHash });
         await createRefreshTokensRepository(tx).revokeAllForUser(userId);
-        await createPasswordResetRepository(tx).deleteAllForUser(userId);
         await users.update(userId, { pendingEmail: null });
-        await createEmailVerificationRepository(tx).deleteAllForUser(userId);
+        await createEmailCodesRepository(tx).deleteAllForUser(userId);
 
         const sessionVersion = await users.bumpSessionVersion(userId);
 
@@ -178,80 +212,45 @@ export function createAuthService(deps: {
       });
     },
 
-    /** Sets a new password by the token of a reset letter and ends every session. */
-    async resetPassword(input: { token: string; newPassword: string }): Promise<void> {
-      // Hashed first: the time of the answer does not depend on whether the token was good.
+    /** Sets a new password by the code of a reset letter and ends every session. */
+    async resetPassword(input: {
+      email: string;
+      code: string;
+      newPassword: string;
+    }): Promise<void> {
+      // Hashed first: the time of the answer does not depend on whether the code was good.
       const passwordHash = await hashPassword(input.newPassword);
 
-      await db.transaction(async (tx) => {
-        const resets = createPasswordResetRepository(tx);
-
-        const userId = await resets.consume(hashRefreshToken(input.token), now());
-
-        if (!userId) {
-          throw new AppError(400, "invalid_reset_token", "The link is not valid or has expired");
-        }
+      const done = await db.transaction(async (tx) => {
+        const taken = await takeCode(tx, {
+          key: codeKey,
+          purpose: "reset",
+          subject: input.email,
+          code: input.code,
+          at: now(),
+        });
 
         const users = createUsersRepository(tx);
 
-        await users.update(userId, { passwordHash });
-        await users.bumpSessionVersion(userId);
-        await createRefreshTokensRepository(tx).revokeAllForUser(userId);
-        await resets.deleteAllForUser(userId);
+        const user = taken?.userId ? await users.findById(taken.userId) : undefined;
 
-        // Whoever takes the account back must not be left with an address change they never made.
-        await users.update(userId, { pendingEmail: null });
-        await createEmailVerificationRepository(tx).deleteAllForUser(userId);
-      });
-    },
+        if (!user || user.email !== input.email) return false;
 
-    /**
-     * Opens the link of a verification letter. Returns the address the account had before, when
-     * the link changed it.
-     */
-    async verifyEmail(token: string): Promise<{ oldEmail: string; newEmail: string } | null> {
-      const invalid = () =>
-        new AppError(400, "invalid_verification_token", "The link is not valid or has expired");
-
-      try {
-        return await db.transaction(async (tx) => {
-          const tokens = createEmailVerificationRepository(tx);
-          const users = createUsersRepository(tx);
-
-          const found = await tokens.consume(hashRefreshToken(token), now());
-
-          const user = found && (await users.findById(found.userId));
-
-          if (!found || !user || user.deletedAt) throw invalid();
-
-          if (found.email === user.email) {
-            await users.update(user.id, { emailVerifiedAt: user.emailVerifiedAt ?? now() });
-
-            return null;
-          }
-
-          if (found.email !== user.pendingEmail) throw invalid();
-
-          await users.update(user.id, {
-            email: found.email,
-            pendingEmail: null,
-            emailVerifiedAt: now(),
-          });
-
-          await tokens.deleteAllForUser(user.id);
-
-          // A reset letter sent to the old address must not open the account any more.
-          await createPasswordResetRepository(tx).deleteAllForUser(user.id);
-
-          return { oldEmail: user.email, newEmail: found.email };
+        // The code came from the mailbox, so it proves the address as well.
+        await users.update(user.id, {
+          passwordHash,
+          emailVerifiedAt: user.emailVerifiedAt ?? now(),
+          // Whoever takes the account back must not be left with a change they never made.
+          pendingEmail: null,
         });
-      } catch (err) {
-        if (isUniqueViolation(err, "users_email_unique")) {
-          throw new AppError(409, "email_taken", "An account with this email already exists");
-        }
+        await users.bumpSessionVersion(user.id);
+        await createRefreshTokensRepository(tx).revokeAllForUser(user.id);
+        await createEmailCodesRepository(tx).deleteAllForUser(user.id);
 
-        throw err;
-      }
+        return true;
+      });
+
+      if (!done) throw invalidCode();
     },
 
     async logoutEverywhere(userId: string): Promise<void> {

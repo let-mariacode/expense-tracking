@@ -7,6 +7,7 @@ import {
   balanceSeries,
   categoryChanges,
   categoryShares,
+  unmatchedRefunds,
   fillMonths,
   monthKeys,
   monthRange,
@@ -86,13 +87,22 @@ describe("analytics view helpers", () => {
         total("e", "5"),
         total("f", "5"),
       ],
-      "100",
       (id) => id ?? "-",
       "Other",
     );
 
     expect(shares.map((share) => share.name)).toEqual(["a", "b", "c", "d", "Other"]);
     expect(shares.at(-1)).toMatchObject({ total: "10", percent: "10" });
+  });
+
+  it("leaves a category that refunds took below zero out of the shares", () => {
+    const totals = [total("food", "-300"), total("taxi", "100")];
+
+    expect(categoryShares(totals, (id) => id ?? "-", "Other")).toMatchObject([
+      { name: "taxi", percent: "100" },
+    ]);
+    expect(unmatchedRefunds(totals)).toBe("-300");
+    expect(unmatchedRefunds([total("taxi", "100")])).toBeNull();
   });
 
   it("compares the top three categories with the month before", () => {

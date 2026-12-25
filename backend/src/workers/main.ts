@@ -3,9 +3,11 @@ import { createLogger } from "../app/logger.js";
 import { createDatabase } from "../infrastructure/database/client.js";
 import { createWebhookAlertSink } from "../infrastructure/jobs/alerts.js";
 import { bullmqConnection } from "../infrastructure/jobs/jobs.js";
+import { closeRedis, createRedisClient } from "../infrastructure/redis/client.js";
 import { createMonobankSetup } from "../modules/bank-integrations/monobank/config.js";
 import { createClassifier } from "../modules/categorization/config.js";
 import { createMailSetup } from "../modules/mail/config.js";
+import { createLimitedMailer, redisSendCounter } from "../modules/mail/limits.js";
 
 import { startWorkerApp } from "./worker-app.js";
 
@@ -23,13 +25,20 @@ if (!config.redisUrl) {
 
 const database = createDatabase(config.databaseUrl);
 
+const redis = createRedisClient(config.redisUrl, { connectionName: "worker", logger });
+
+const mail = createMailSetup(config.mail);
+
 const app = await startWorkerApp(
   {
     db: database.db,
     logger,
     monobank: createMonobankSetup(config.monobank),
     classifier: createClassifier(config.llm),
-    mail: createMailSetup(config.mail),
+    mail: mail && {
+      mailer: createLimitedMailer(mail.mailer, redisSendCounter(redis), logger),
+    },
+    codeKey: config.auth.jwtAccessSecret,
     alert: config.alertWebhookUrl
       ? createWebhookAlertSink(config.alertWebhookUrl, logger)
       : undefined,
@@ -46,6 +55,7 @@ async function shutdown(signal: string): Promise<void> {
 
   await app.close();
   await database.close();
+  await closeRedis(redis);
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

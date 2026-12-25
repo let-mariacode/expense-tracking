@@ -20,6 +20,7 @@ import { SkeletonRow } from "@/components/ui/skeleton.tsx";
 import { analyticsSummaryQueryOptions } from "@/features/analytics/queries.ts";
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
+import { useMonobankAvailable } from "@/features/monobank/use-monobank-available.ts";
 import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
@@ -155,6 +156,7 @@ export function TransactionsPage() {
   const { t, i18n } = useTranslation();
   const layout: ShellLayout = useLayout();
   const dialog = useTransactionDialog();
+  const monobank = useMonobankAvailable();
 
   const [defaults] = useState(() => defaultFilters(new Date()));
   const [filters, setFilters] = useState<FilterValues>(defaults);
@@ -423,7 +425,11 @@ export function TransactionsPage() {
 
   const countLabel = t("transactions.subtitle.count", { count: rows.length, shown: count });
 
-  const subtitle = `${subtitlePeriod} · ${countLabel} · ${t("transactions.subtitle.sources")}`;
+  const sources = t(
+    monobank ? "transactions.subtitle.sources" : "transactions.subtitle.sourcesNoBank",
+  );
+
+  const subtitle = `${subtitlePeriod} · ${countLabel} · ${sources}`;
 
   if (layout === "mobile") {
     const setType = (type: string) => setFilters({ ...filters, type });

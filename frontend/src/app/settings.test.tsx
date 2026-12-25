@@ -136,8 +136,34 @@ describe("settings page", () => {
     await user.type(within(dialog).getByLabelText("Current password"), "correct horse");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText(/We sent a link to new@example.com/)).toBeInTheDocument();
+    expect(await screen.findByText(/enter the code we sent to it/)).toHaveTextContent(
+      "To use new@example.com from now on",
+    );
     expect(screen.getByText("nick@example.com")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Code from the letter"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText("new@example.com")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Code from the letter")).not.toBeInTheDocument();
+  });
+
+  it("cancels a change of e-mail that waits for its code", async () => {
+    backend.emailNeedsConfirmation = true;
+
+    const user = renderApp();
+    const dialog = await openEmailDialog(user);
+
+    await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
+    await user.type(within(dialog).getByLabelText("Current password"), "correct horse");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await user.click(await screen.findByRole("button", { name: "Cancel the change" }));
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Code from the letter")).not.toBeInTheDocument(),
+    );
+    expect(backend.count("DELETE", "/api/v1/users/me/email/pending")).toBe(1);
   });
 
   it("changes the e-mail with the current password", async () => {

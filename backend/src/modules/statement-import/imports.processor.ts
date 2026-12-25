@@ -23,7 +23,7 @@ import { getParser, headerRowOf } from "./parsers/index.js";
 import { findTable, parseTable } from "./pdf-table/read.js";
 import { saveTemplate, templateSignature } from "./pdf-table/templates.js";
 import { readCsv } from "./readers/csv.reader.js";
-import { readPdf } from "./readers/pdf.reader.js";
+import { readPdfIsolated } from "./readers/pdf.isolated.js";
 import { readXlsxIsolated } from "./readers/xlsx.isolated.js";
 import {
   StatementFileError,
@@ -51,7 +51,7 @@ async function readOutcomes(
       throw new StatementFileError("pdf_not_supported", "This format cannot be read from a PDF");
     }
 
-    return parser.parsePdf(await readPdf(bytes), context);
+    return parser.parsePdf(await readPdfIsolated(bytes), context);
   }
 
   if (kind === "xlsx") return parser.parse(await readXlsxIsolated(bytes), context);
@@ -129,7 +129,7 @@ export async function processImport(
     if (job.fileKind === "pdf" && job.format === "generic") {
       const mapping = genericMappingSchema.parse(job.mapping);
 
-      const lines = await readPdf(bytes);
+      const lines = await readPdfIsolated(bytes);
       const table = findTable(lines, { mapping });
 
       outcomes = parseTable(table, mapping, context);

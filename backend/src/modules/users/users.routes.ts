@@ -4,10 +4,18 @@ import { z } from "zod";
 
 import type { AuthConfig } from "../../app/config/env.js";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import {
+  CODE_REQUESTS,
+  createRequestLimit,
+  type RequestWindow,
+} from "../../shared/http/request-limit.js";
+import { EMAIL_CHANGED_MAIL_JOB } from "../auth/auth-mail.jobs.js";
 import { clearRefreshCookie } from "../auth/refresh-cookie.js";
+import type { EnqueueMail } from "../mail/queue.js";
 
 import {
   changeEmailBodySchema,
+  confirmEmailBodySchema,
   deleteAccountBodySchema,
   resendVerificationBodySchema,
   toUserResponse,
@@ -16,13 +24,27 @@ import {
 } from "./users.schemas.js";
 import type { UsersService } from "./users.service.js";
 
-const VERIFICATION_LETTERS_PER_HOUR = 3;
+/** Each change of address sends a letter wherever the user says, so it is rationed. */
+const EMAIL_CHANGES: readonly RequestWindow[] = [
+  { max: 3, seconds: 60 * 60 },
+  { max: 10, seconds: 24 * 60 * 60 },
+];
 
 export const usersRoutes: FastifyPluginAsyncZod<{
   usersService: UsersService;
   config: AuthConfig;
-}> = async (app, { usersService, config }) => {
+  /** Absent when the application cannot send mail. */
+  enqueueMail?: EnqueueMail | undefined;
+}> = async (app, { usersService, config, enqueueMail }) => {
   app.addHook("onRequest", app.authenticate);
+
+  const byAccount = (request: FastifyRequest) => request.userId;
+
+  const emailChanges =
+    config.rateLimit && createRequestLimit(app, "email-change", EMAIL_CHANGES, byAccount);
+
+  const verifyLetters =
+    config.rateLimit && createRequestLimit(app, "verify-code", CODE_REQUESTS, byAccount);
 
   const sensitive = config.rateLimit
     ? {
@@ -83,8 +105,9 @@ export const usersRoutes: FastifyPluginAsyncZod<{
         summary: "Change the login e-mail",
         description:
           "Needs the current password. When the server can send mail, the change takes effect " +
-          "once the link sent to the new address is opened (`pending_email` until then), and the " +
-          "old address is told. Sessions stay signed in.",
+          "once the code sent to the new address is confirmed (`pending_email` until then), and " +
+          "the old address is told. An address another account has is not refused then: its " +
+          "owner is written to instead. Sessions stay signed in.",
         security: [{ bearerAuth: [] }],
         body: changeEmailBodySchema,
         response: {
@@ -93,42 +116,46 @@ export const usersRoutes: FastifyPluginAsyncZod<{
           401: errorResponseSchema,
           403: errorResponseSchema,
           409: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },
-    async (request) =>
-      toUserResponse(
+    async (request, reply) => {
+      if (emailChanges) await emailChanges(request, reply);
+
+      return toUserResponse(
         await usersService.changeEmail(request.userId, {
           email: request.body.email,
           currentPassword: request.body.current_password,
           language: request.body.language,
         }),
-      ),
+      );
+    },
+  );
+
+  app.delete(
+    "/users/me/email/pending",
+    {
+      schema: {
+        tags: ["users"],
+        summary: "Cancel a change of e-mail that waits for its code",
+        security: [{ bearerAuth: [] }],
+        response: { 200: userResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request) => toUserResponse(await usersService.cancelEmailChange(request.userId)),
   );
 
   app.post(
     "/users/me/email/verification",
     {
-      // Each call sends a letter, and the free plan has a hundred a day.
-      ...(config.rateLimit
-        ? {
-            config: {
-              rateLimit: {
-                max: VERIFICATION_LETTERS_PER_HOUR,
-                timeWindow: 60 * 60 * 1000,
-                hook: "preHandler" as const,
-                keyGenerator: (request: FastifyRequest) => `verify-email:${request.userId}`,
-              },
-            },
-          }
-        : {}),
       schema: {
         tags: ["users"],
-        summary: "Send the verification letter again",
+        summary: "Send a confirmation code to the address that waits for one",
         security: [{ bearerAuth: [] }],
         body: resendVerificationBodySchema,
         response: {
-          202: z.null(),
+          202: z.undefined(),
           401: errorResponseSchema,
           429: errorResponseSchema,
           503: errorResponseSchema,
@@ -136,9 +163,48 @@ export const usersRoutes: FastifyPluginAsyncZod<{
       },
     },
     async (request, reply) => {
+      if (verifyLetters) await verifyLetters(request, reply);
+
       await usersService.resendVerification(request.userId, request.body.language);
 
-      return reply.status(202).send(null);
+      return reply.status(202).send();
+    },
+  );
+
+  app.post(
+    "/users/me/email/verification/confirm",
+    {
+      ...sensitive,
+      schema: {
+        tags: ["users"],
+        summary: "Confirm an address with the code of a letter",
+        description: "When the code was sent to a new address, the account now uses it.",
+        security: [{ bearerAuth: [] }],
+        body: confirmEmailBodySchema,
+        response: {
+          200: userResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          409: errorResponseSchema,
+          429: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { user, previousEmail } = await usersService.confirmEmail(
+        request.userId,
+        request.body.code,
+      );
+
+      if (previousEmail) {
+        await enqueueMail?.(EMAIL_CHANGED_MAIL_JOB, {
+          to: previousEmail,
+          newEmail: user.email,
+          language: request.body.language,
+        }).catch((err: unknown) => request.log.error({ err }, "Change notice not queued"));
+      }
+
+      return toUserResponse(user);
     },
   );
 

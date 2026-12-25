@@ -7,5 +7,7 @@ export const passwordResetQueryOptions = (api: ApiClient) =>
 
 export const meQueryKey = ["users", "me"] as const;
 
+export const accountRestoredKey = ["account-restored"] as const;
+
 export const meQueryOptions = (api: ApiClient) =>
   queryOptions({ queryKey: meQueryKey, queryFn: () => api.getMe() });

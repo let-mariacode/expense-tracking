@@ -9,11 +9,12 @@ import { genericMappingSchema, type GenericMapping } from "./parsers/generic.map
 import { previewPdf, type PdfPreview } from "./pdf-table/preview.js";
 import {
   MAX_IMPORTS_PER_DAY,
+  MAX_PARALLEL_PREVIEWS,
   MAX_STORED_FILE_BYTES,
   MAX_UNFINISHED_IMPORTS,
   MAX_UPLOAD_BYTES,
 } from "./readers/limits.js";
-import { readPdf } from "./readers/pdf.reader.js";
+import { readPdfIsolated } from "./readers/pdf.isolated.js";
 import { detectFile } from "./readers/sniff.js";
 import { StatementFileError } from "./types.js";
 
@@ -78,6 +79,9 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
   const { db, enqueue } = deps;
 
   const repo: ImportsRepository = createImportsRepository(db);
+
+  // PDF previews being read right now, by this process.
+  let previews = 0;
 
   return {
     async create(
@@ -209,18 +213,29 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
       if (!wallet) throw walletNotFound();
 
+      const mapping = upload.mapping === undefined ? undefined : parseMapping(upload.mapping);
+
+      // Each reading takes its own thread and memory, so only a few run side by side.
+      if (previews >= MAX_PARALLEL_PREVIEWS) {
+        throw new AppError(429, "rate_limited", "The server is busy, try again in a moment");
+      }
+
+      previews += 1;
+
       try {
         return await previewPdf(db, {
           userId,
           walletCurrency: wallet.currency,
-          lines: await readPdf(upload.content),
-          mapping: upload.mapping === undefined ? undefined : parseMapping(upload.mapping),
+          lines: await readPdfIsolated(upload.content),
+          mapping,
           headerLine: upload.headerLine,
         });
       } catch (err) {
         if (err instanceof StatementFileError) throw invalidUpload(err.code, err.message);
 
         throw err;
+      } finally {
+        previews -= 1;
       }
     },
 

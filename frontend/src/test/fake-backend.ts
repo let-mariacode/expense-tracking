@@ -50,6 +50,17 @@ export const testWallet = {
 
 type Row = Record<string, unknown> & { id: string };
 
+/** The code every letter of the fake server carries. */
+export const MAILED_CODE = "123456";
+
+const invalidCode = () =>
+  new Response(
+    JSON.stringify({
+      error: { code: "invalid_code", message: "The code is not correct or has expired" },
+    }),
+    { status: 400, headers: { "content-type": "application/json" } },
+  );
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -524,6 +535,10 @@ export function fakeBackend() {
     monobankAvailable: true,
     mailAvailable: true,
     unverified: false,
+    /** Registration then sends a code first, as a server that can send mail does. */
+    registerNeedsCode: false,
+    /** The next login reports that it took back the deletion of the account. */
+    accountRestored: false,
     emailNeedsConfirmation: false,
     monobankConnected: false,
     monobankPolls: 0,
@@ -652,7 +667,11 @@ export function fakeBackend() {
             ]);
           }
 
-          if (registered || payload.email === testUser.email) {
+          if (state.registerNeedsCode) {
+            if (payload.code === undefined) return json(202, { status: "code_sent" });
+
+            if (payload.code !== MAILED_CODE) return invalidCode();
+          } else if (registered || payload.email === testUser.email) {
             return error(409, "email_taken", "An account with this email already exists");
           }
 
@@ -676,14 +695,35 @@ export function fakeBackend() {
         }
 
         case "POST /api/v1/auth/password-reset/confirm": {
-          return payload.token === "good-token"
-            ? new Response(null, { status: 204 })
-            : error(400, "invalid_reset_token", "The link is not valid or has expired");
+          return payload.code === MAILED_CODE ? new Response(null, { status: 204 }) : invalidCode();
         }
 
-        case "POST /api/v1/users/me/email/verification":
-        case "POST /api/v1/auth/verify-email": {
-          return new Response(null, { status: input.endsWith("verify-email") ? 204 : 202 });
+        case "POST /api/v1/users/me/email/verification": {
+          return new Response(null, { status: 202 });
+        }
+
+        case "POST /api/v1/users/me/email/verification/confirm": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          if (payload.code !== MAILED_CODE) return invalidCode();
+
+          state.unverified = false;
+          user = {
+            ...user,
+            email: user.pending_email ?? user.email,
+            pending_email: null,
+            email_verified: true,
+          };
+
+          return json(200, user);
+        }
+
+        case "DELETE /api/v1/users/me/email/pending": {
+          if (!authorized()) return error(401, "unauthorized", "Invalid or expired access token");
+
+          user = { ...user, pending_email: null };
+
+          return json(200, user);
         }
 
         case "POST /api/v1/auth/login": {
@@ -691,7 +731,11 @@ export function fakeBackend() {
             return error(401, "invalid_credentials", "Invalid email or password");
           }
 
-          return json(200, { user, tokens: issueTokens() });
+          return json(200, {
+            user,
+            tokens: issueTokens(),
+            account_restored: state.accountRestored,
+          });
         }
 
         case "POST /api/v1/auth/refresh": {

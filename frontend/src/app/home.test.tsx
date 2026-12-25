@@ -69,6 +69,18 @@ function renderApp(path = "/") {
 
 const withWallet = () => (backend.wallets = [{ ...testWallet }]);
 
+describe("home page with every wallet archived", () => {
+  it("says so and offers to restore, rather than looking like a new account", async () => {
+    backend.wallets = [{ ...testWallet, archived: true }];
+
+    renderApp();
+
+    expect(await screen.findByText("All wallets are archived")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Restore / }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "Create a wallet" })).not.toBeInTheDocument();
+  });
+});
+
 describe("home page", () => {
   it("opens from the Home item and shows the balance, its change and this month's spending", async () => {
     withWallet();

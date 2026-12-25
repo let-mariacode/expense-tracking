@@ -1,6 +1,10 @@
+import { constants, inflateSync } from "node:zlib";
+
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 import { StatementFileError, type PdfCell, type PdfLine } from "../types.js";
+
+import { MAX_PDF_INFLATED_BYTES } from "./limits.js";
 
 export const MAX_PDF_PAGES = 300;
 
@@ -10,6 +14,14 @@ const CELL_GAP_FACTOR = 1.2;
 
 const LINE_TOLERANCE_FACTOR = 0.5;
 
+type TextContent = Awaited<
+  ReturnType<
+    Awaited<
+      ReturnType<Awaited<ReturnType<typeof getDocument>["promise"]>["getPage"]>
+    >["getTextContent"]
+  >
+>;
+
 interface Piece {
   text: string;
   x0: number;
@@ -18,7 +30,54 @@ interface Piece {
   height: number;
 }
 
+/**
+ * Refuses a file whose compressed streams unpack to more than `limit`. The unpacked bytes live
+ * outside the JavaScript heap, so the memory limit of the reading thread does not cover them.
+ */
+export function assertInflatedSize(bytes: Uint8Array, limit = MAX_PDF_INFLATED_BYTES): void {
+  const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  let left = limit;
+
+  let from = 0;
+
+  for (;;) {
+    const keyword = file.indexOf("stream", from);
+
+    if (keyword === -1) return;
+
+    from = keyword + "stream".length;
+
+    // The word also ends "endstream", and data begins after the line break that follows it.
+    if (file.toString("latin1", keyword - 3, keyword) === "end") continue;
+
+    const start = file[from] === 0x0d ? from + 2 : from + 1;
+
+    const end = file.indexOf("endstream", start);
+
+    if (end === -1) return;
+
+    try {
+      const unpacked = inflateSync(file.subarray(start, end), {
+        maxOutputLength: Math.max(left, 1),
+        finishFlush: constants.Z_SYNC_FLUSH,
+      });
+
+      left -= unpacked.length;
+    } catch (err) {
+      // Anything else is a stream packed in another way, or not packed at all.
+      if ((err as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") left = -1;
+    }
+
+    if (left < 0) throw new StatementFileError("too_many_rows", "The PDF has too much content");
+
+    from = end + "endstream".length;
+  }
+}
+
 export async function readPdf(bytes: Uint8Array): Promise<PdfLine[]> {
+  assertInflatedSize(bytes);
+
   const task = getDocument({
     data: new Uint8Array(bytes),
     disableFontFace: true,
@@ -55,26 +114,38 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfLine[]> {
 
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
       const page = await document.getPage(pageNumber);
-      const content = await page.getTextContent();
 
       const pieces: Piece[] = [];
 
-      for (const item of content.items) {
-        if (!("str" in item) || item.str.trim() === "") continue;
+      // Read in chunks, so that the limit stops a huge page before the whole of it is in memory.
+      const reader = page.streamTextContent().getReader();
 
-        if (++items > MAX_PDF_TEXT_ITEMS) {
-          throw new StatementFileError("too_many_rows", "The PDF has too much text");
+      for (;;) {
+        const chunk = await reader.read();
+
+        if (chunk.done) break;
+
+        for (const item of (chunk.value as TextContent).items) {
+          if (!("str" in item) || item.str.trim() === "") continue;
+
+          if (++items > MAX_PDF_TEXT_ITEMS) {
+            const err = new StatementFileError("too_many_rows", "The PDF has too much text");
+
+            await reader.cancel(err).catch(() => undefined);
+
+            throw err;
+          }
+
+          const x0 = Number(item.transform[4]);
+
+          pieces.push({
+            text: item.str,
+            x0,
+            x1: x0 + Number(item.width),
+            y: Number(item.transform[5]),
+            height: Math.max(Number(item.height) || 0, 1),
+          });
         }
-
-        const x0 = Number(item.transform[4]);
-
-        pieces.push({
-          text: item.str,
-          x0,
-          x1: x0 + Number(item.width),
-          y: Number(item.transform[5]),
-          height: Math.max(Number(item.height) || 0, 1),
-        });
       }
 
       lines.push(...groupIntoLines(pieces, pageNumber));

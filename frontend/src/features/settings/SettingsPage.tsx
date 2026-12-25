@@ -16,7 +16,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.
 import { Segmented } from "@/components/ui/segmented.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { analyticsQueryKey } from "@/features/analytics/queries.ts";
-import { meQueryKey, meQueryOptions } from "@/features/auth/queries.ts";
+import { EmailConfirmation } from "@/features/auth/EmailConfirmation.tsx";
+import { meQueryKey, meQueryOptions, passwordResetQueryOptions } from "@/features/auth/queries.ts";
 import { newPasswordSchema, emailSchema } from "@/features/auth/validation.ts";
 import { CurrencySelect } from "@/features/currencies/CurrencySelect.tsx";
 import { useDisplayCurrency } from "@/features/currencies/display-currency.tsx";
@@ -49,7 +50,7 @@ export function SettingsPage() {
   const me = useQuery(meQueryOptions(useApi()));
 
   return (
-    <div className={cn("grid gap-5", mobile ? "gap-3.5 pb-25" : "max-w-225")}>
+    <div className={cn("grid grid-cols-1 gap-5", mobile ? "gap-3.5 pb-25" : "max-w-225")}>
       <header className={cn("grid gap-1", mobile && "px-1")}>
         <h1 className={cn("font-extrabold tracking-brand", mobile ? "text-26" : "text-28")}>
           {t("settings.title")}
@@ -153,9 +154,9 @@ function ProfileSection({ user }: { user: User }) {
         description={user.email}
         note={
           user.pending_email ? (
-            <SavedNote>
-              {t("settings.profile.emailPending", { email: user.pending_email })}
-            </SavedNote>
+            <div className="text-13 leading-normal">
+              <EmailConfirmation key={user.pending_email} user={user} />
+            </div>
           ) : note === "email" ? (
             <SavedNote>{t("settings.profile.emailChanged", { email: user.email })}</SavedNote>
           ) : null
@@ -267,6 +268,8 @@ function ChangeEmailDialog(props: {
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
 
+  const mail = useQuery(passwordResetQueryOptions(api));
+
   const update = useMutation({
     mutationFn: (input: { email: string; current_password: string }) =>
       api.changeEmail({ ...input, language: mailLanguage(i18n.language) }),
@@ -286,7 +289,11 @@ function ChangeEmailDialog(props: {
         props.onOpenChange(open);
       }}
       title={t("settings.profile.changeEmail")}
-      description={t("settings.profile.emailDescription")}
+      description={t(
+        mail.data?.available
+          ? "settings.profile.emailCodeDescription"
+          : "settings.profile.emailDescription",
+      )}
       submitLabel={t("common.save")}
       pendingLabel={t("common.saving")}
       pending={update.isPending}

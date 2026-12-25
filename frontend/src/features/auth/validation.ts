@@ -18,6 +18,11 @@ export const newPasswordSchema = z
   .max(128, message("validation.passwordTooLong"))
   .refine((password) => !isWeakPassword(password), message("validation.passwordTooWeak"));
 
+export const codeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, message("validation.codeInvalid"));
+
 export const loginFormSchema = z.object({
   email: emailSchema,
   password: z

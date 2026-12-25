@@ -70,6 +70,18 @@ describe("summarize", () => {
     expect(result.incomeCategories).toEqual([]);
   });
 
+  it("gives shares to the categories that spent, not to one a late refund left below zero", () => {
+    const refund = { ...item("300", "food"), refund: true };
+
+    const result = summarize([refund, item("-100", "taxi")], "UAH");
+
+    expect(result.totalExpenses).toBe("-200.00");
+    expect(result.expenseCategories).toMatchObject([
+      { categoryId: "taxi", total: "100.00", percentage: "100.00" },
+      { categoryId: "food", total: "-300.00", percentage: "0.00" },
+    ]);
+  });
+
   it("keeps the net the same whether a refund is linked or not", () => {
     const unlinked = summarize([item("-100"), item("30")], "UAH");
     const linked = summarize([item("-100"), { ...item("30"), refund: true }], "UAH");

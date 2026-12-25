@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import { currencyCodeSchema, DEFAULT_BASE_CURRENCY } from "../../shared/validation/currency.js";
+import { codeSchema } from "../../shared/validation/email-code.js";
 import { emailSchema } from "../../shared/validation/email.js";
 import { weakPasswordReason } from "../../shared/validation/password-rules.js";
 import { userResponseSchema } from "../users/users.schemas.js";
 
+import { MAIL_LANGUAGES } from "./auth-mail.js";
 import type { IssuedTokens } from "./auth.service.js";
-import { MAIL_LANGUAGES } from "./password-reset.mail.js";
 
 export const passwordSchema = z
   .string()
@@ -20,6 +21,7 @@ export const passwordSchema = z
 
 export const registerBodySchema = z
   .object({
+    code: codeSchema.optional().describe("The code from the letter, on the second request"),
     email: emailSchema,
     password: passwordSchema,
     base_currency: currencyCodeSchema.default(DEFAULT_BASE_CURRENCY),
@@ -46,12 +48,10 @@ export const passwordResetBodySchema = z
   .strict();
 
 export const passwordResetConfirmBodySchema = z
-  .object({ token: z.string().min(1).max(200), new_password: passwordSchema })
+  .object({ email: emailSchema, code: codeSchema, new_password: passwordSchema })
   .strict();
 
-export const verifyEmailBodySchema = z
-  .object({ token: z.string().min(1).max(200), language: z.enum(MAIL_LANGUAGES).default("uk") })
-  .strict();
+export const codeSentResponseSchema = z.object({ status: z.literal("code_sent") });
 
 export const tokensResponseSchema = z.object({
   token_type: z.literal("Bearer"),
@@ -65,6 +65,12 @@ export const tokensResponseSchema = z.object({
 export const authResponseSchema = z.object({
   user: userResponseSchema,
   tokens: tokensResponseSchema,
+});
+
+export const loginResponseSchema = authResponseSchema.extend({
+  account_restored: z
+    .boolean()
+    .describe("True when this login took back the deletion of the account"),
 });
 
 export function toTokensResponse(tokens: IssuedTokens): z.infer<typeof tokensResponseSchema> {

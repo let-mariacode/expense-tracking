@@ -119,6 +119,12 @@ const noContent = z.undefined();
 
 const passwordResetStateSchema = z.object({ available: z.boolean() });
 
+const codeSentSchema = z.object({ status: z.literal("code_sent") });
+
+const registerResponseSchema = z.union([codeSentSchema, authResponseSchema]);
+
+const loginResponseSchema = authResponseSchema.extend({ account_restored: z.boolean() });
+
 const resource = (collection: string, id: string) =>
   `/api/v1/${collection}/${encodeURIComponent(id)}`;
 
@@ -268,17 +274,16 @@ export function createApiClient(options: ApiClientOptions = {}) {
     return parseBody(response, opts.schema);
   }
 
-  async function authenticate(path: string, body: unknown): Promise<User> {
-    const result = await request(path, {
-      method: "POST",
-      body,
-      schema: authResponseSchema,
-      auth: false,
-    });
+  async function open<T extends { tokens: { access_token: string } }>(
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+  ): Promise<T> {
+    const result = await request(path, { method: "POST", body, schema, auth: false });
 
     accessToken = result.tokens.access_token;
 
-    return result.user;
+    return result;
   }
 
   return {
@@ -297,15 +302,36 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return () => sessionEndedListeners.delete(listener);
     },
 
-    register: (input: {
+    /** Null when a code was sent: call again with it to create the account. */
+    async register(input: {
       email: string;
       password: string;
       base_currency: string;
+      code?: string;
       language?: MailLanguage;
-    }) => authenticate("/api/v1/auth/register", input),
+    }): Promise<User | null> {
+      const result = await request("/api/v1/auth/register", {
+        method: "POST",
+        body: input,
+        schema: registerResponseSchema,
+        auth: false,
+      });
 
-    login: (input: { email: string; password: string }) =>
-      authenticate("/api/v1/auth/login", input),
+      if ("status" in result) return null;
+
+      accessToken = result.tokens.access_token;
+
+      return result.user;
+    },
+
+    async login(input: {
+      email: string;
+      password: string;
+    }): Promise<{ user: User; restored: boolean }> {
+      const result = await open("/api/v1/auth/login", input, loginResponseSchema);
+
+      return { user: result.user, restored: result.account_restored };
+    },
 
     getPasswordReset: () =>
       request("/api/v1/auth/password-reset", { schema: passwordResetStateSchema, auth: false }),
@@ -318,7 +344,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
         auth: false,
       }),
 
-    confirmPasswordReset: (input: { token: string; new_password: string }) =>
+    confirmPasswordReset: (input: { email: string; code: string; new_password: string }) =>
       request("/api/v1/auth/password-reset/confirm", {
         method: "POST",
         body: input,
@@ -353,13 +379,15 @@ export function createApiClient(options: ApiClientOptions = {}) {
         schema: noContent,
       }),
 
-    verifyEmail: (input: { token: string; language: MailLanguage }) =>
-      request("/api/v1/auth/verify-email", {
+    confirmEmail: (input: { code: string; language: MailLanguage }) =>
+      request("/api/v1/users/me/email/verification/confirm", {
         method: "POST",
         body: input,
-        schema: noContent,
-        auth: false,
+        schema: userSchema,
       }),
+
+    cancelEmailChange: () =>
+      request("/api/v1/users/me/email/pending", { method: "DELETE", schema: userSchema }),
 
     async changePassword(input: { current_password: string; new_password: string }): Promise<void> {
       const result = await request("/api/v1/auth/change-password", {

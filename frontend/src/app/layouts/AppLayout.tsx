@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
 
+import { AccountRestored } from "@/features/auth/AccountRestored.tsx";
 import { AiConsentDialog } from "@/features/auth/AiConsentDialog.tsx";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { VerifyEmailBanner } from "@/features/auth/VerifyEmailBanner.tsx";
@@ -32,6 +33,8 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       <NotificationsProvider>
         <TransactionDialogProvider>
           <AppShell layout={layout} user={user}>
+            <AccountRestored />
+
             {me.data ? <VerifyEmailBanner user={me.data} /> : null}
 
             {children ?? <Outlet />}

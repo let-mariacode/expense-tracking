@@ -69,11 +69,19 @@ const isExpense = (amount: Decimal) => amount.isNegative() && !amount.isZero();
 
 const isIncome = (amount: Decimal) => amount.gt(0);
 
+/**
+ * Shares are of the categories that spent something. A refund of a purchase from another period
+ * leaves its category at zero or below: such a category has no share, and takes none from others.
+ */
 function categoryTotals(
   totals: Map<string | null, { sum: Decimal; count: number }>,
-  grand: Decimal,
   digits: number,
 ): CategoryTotal[] {
+  const spent = [...totals.values()].reduce(
+    (total, { sum }) => (sum.gt(0) ? total.plus(sum) : total),
+    new Decimal(0),
+  );
+
   return [...totals.entries()]
     .map(([categoryId, { sum, count }]) => ({
       categoryId,
@@ -86,9 +94,9 @@ function categoryTotals(
     .map(({ categoryId, sum, count }) => ({
       categoryId,
       total: sum.toFixed(digits),
-      percentage: grand.isZero()
-        ? "0.00"
-        : sum.div(grand).mul(100).toDecimalPlaces(2, MONEY_ROUNDING).toFixed(2),
+      percentage: sum.gt(0)
+        ? sum.div(spent).mul(100).toDecimalPlaces(2, MONEY_ROUNDING).toFixed(2)
+        : "0.00",
       count,
     }));
 }
@@ -146,8 +154,8 @@ export function createSummary(currency: string) {
       net: income.minus(expenses).toFixed(digits),
       expenseCount,
       incomeCount,
-      expenseCategories: categoryTotals(byExpenseCategory, expenses, digits),
-      incomeCategories: categoryTotals(byIncomeCategory, income, digits),
+      expenseCategories: categoryTotals(byExpenseCategory, digits),
+      incomeCategories: categoryTotals(byIncomeCategory, digits),
     };
   }
 

@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -152,28 +152,59 @@ describe("registration form", () => {
   });
 });
 
+describe("registration with a code", () => {
+  it("creates the account once the code from the letter is typed in", async () => {
+    backend.hasRefreshCookie = false;
+    backend.registerNeedsCode = true;
+
+    const { user } = renderApp("/register");
+
+    await user.type(await screen.findByLabelText("Email"), "new@example.com");
+    await user.type(screen.getByLabelText("Password"), "a quite new passphrase");
+    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeVisible();
+
+    await user.type(screen.getByLabelText("Code from the letter"), "000000");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("has expired");
+
+    await user.clear(screen.getByLabelText("Code from the letter"));
+    await user.type(screen.getByLabelText("Code from the letter"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Check your email" })).not.toBeInTheDocument(),
+    );
+    expect(backend.count("POST", "/api/v1/auth/register")).toBe(3);
+  });
+});
+
 describe("email verification", () => {
   it("reminds about an unconfirmed address and sends the letter again", async () => {
     backend.unverified = true;
 
     const { user } = renderApp("/transactions");
 
-    await user.click(await screen.findByRole("button", { name: "Send again" }));
+    await user.click(await screen.findByRole("button", { name: "Send code" }));
 
-    expect(await screen.findByText("Letter sent.")).toBeVisible();
+    expect(await screen.findByText("A new code was sent.")).toBeVisible();
     expect(backend.count("POST", "/api/v1/users/me/email/verification")).toBe(1);
-  });
 
-  it("confirms the address by the link of the letter, on a press", async () => {
-    const { user } = renderApp("/verify-email#token=good-token");
+    await user.type(screen.getByLabelText("Code from the letter"), "000000");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    const button = await screen.findByRole("button", { name: "Confirm email" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("has expired");
 
-    expect(backend.count("POST", "/api/v1/auth/verify-email")).toBe(0);
+    await user.clear(screen.getByLabelText("Code from the letter"));
+    await user.type(screen.getByLabelText("Code from the letter"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await user.click(button);
-
-    expect(await screen.findByRole("heading", { name: "Email confirmed" })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Code from the letter")).not.toBeInTheDocument(),
+    );
   });
 });
 
@@ -182,18 +213,50 @@ describe("password reset", () => {
     backend.hasRefreshCookie = false;
   });
 
-  it("is linked from the login page, sends the request and shows the notice", async () => {
+  /** Opens the reset from the login page and asks for a code. */
+  async function askForCode() {
     const { user } = renderApp("/login");
 
     await user.click(await screen.findByRole("link", { name: "Forgot password?" }));
     await user.type(await screen.findByLabelText("Email"), "someone@example.com");
-    await user.click(screen.getByRole("button", { name: "Send link" }));
+    await user.click(screen.getByRole("button", { name: "Send code" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "If this address is registered, we have sent a password reset link to it.",
-    );
+    await screen.findByLabelText("Code from the letter");
+
+    return user;
+  }
+
+  async function setPassword(user: Awaited<ReturnType<typeof askForCode>>, code: string) {
+    await user.type(screen.getByLabelText("Code from the letter"), code);
+    await user.type(screen.getByLabelText("New password"), "a quite new passphrase");
+    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
+    await user.click(screen.getByRole("button", { name: "Save password" }));
+  }
+
+  it("is linked from the login page and sets the password with the mailed code", async () => {
+    const user = await askForCode();
 
     expect(backend.count("POST", "/api/v1/auth/password-reset")).toBe(1);
+
+    await setPassword(user, "123456");
+
+    expect(await screen.findByRole("heading", { name: "Password changed" })).toBeVisible();
+
+    const sent = backend.requests.find((r) => r.path === "/api/v1/auth/password-reset/confirm");
+
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({
+      email: "someone@example.com",
+      code: "123456",
+      new_password: "a quite new passphrase",
+    });
+  });
+
+  it("says so when the code is not right", async () => {
+    const user = await askForCode();
+
+    await setPassword(user, "000000");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("has expired");
   });
 
   it("promises no letter when the server cannot send mail", async () => {
@@ -202,41 +265,14 @@ describe("password reset", () => {
     renderApp("/forgot-password");
 
     expect(await screen.findByText(/This server cannot send mail/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Send link" })).not.toBeInTheDocument();
-  });
-
-  it("sets a new password with the token of the link", async () => {
-    const { user } = renderApp("/reset-password#token=good-token");
-
-    await user.type(await screen.findByLabelText("New password"), "a quite new passphrase");
-    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
-    await user.click(screen.getByRole("button", { name: "Save password" }));
-
-    expect(await screen.findByRole("heading", { name: "Password changed" })).toBeVisible();
-
-    const sent = backend.requests.find((r) => r.path === "/api/v1/auth/password-reset/confirm");
-
-    expect(JSON.parse(sent?.body ?? "{}")).toEqual({
-      token: "good-token",
-      new_password: "a quite new passphrase",
-    });
-  });
-
-  it("says so when the link is no longer valid", async () => {
-    const { user } = renderApp("/reset-password#token=old");
-
-    await user.type(await screen.findByLabelText("New password"), "a quite new passphrase");
-    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
-    await user.click(screen.getByRole("button", { name: "Save password" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("has expired");
+    expect(screen.queryByRole("button", { name: "Send code" })).not.toBeInTheDocument();
   });
 
   it("rejects an invalid email and goes back to the login", async () => {
     const { user } = renderApp("/forgot-password");
 
     await user.type(await screen.findByLabelText("Email"), "not-an-email");
-    await user.click(screen.getByRole("button", { name: "Send link" }));
+    await user.click(screen.getByRole("button", { name: "Send code" }));
 
     expect(await screen.findByText("Enter a valid email address")).toBeVisible();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

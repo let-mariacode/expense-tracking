@@ -20,7 +20,13 @@ import {
   analyticsSummaryQueryOptions,
   analyticsTrendsQueryOptions,
 } from "@/features/analytics/queries.ts";
-import { balanceSeries, categoryShares, fillMonths, monthName } from "@/features/analytics/view.ts";
+import {
+  balanceSeries,
+  categoryShares,
+  fillMonths,
+  monthName,
+  unmatchedRefunds,
+} from "@/features/analytics/view.ts";
 import { meQueryOptions } from "@/features/auth/queries.ts";
 import { categoryName } from "@/features/categories/category-names.ts";
 import { categoriesQueryOptions } from "@/features/categories/queries.ts";
@@ -47,6 +53,8 @@ import {
   subtractAmounts,
 } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
+
+import { ArchivedWallets } from "./ArchivedWallets.tsx";
 
 const CARD = "rounded-24 border border-border bg-card";
 
@@ -381,17 +389,14 @@ function Spending({ today }: { today: string }) {
     return category ? categoryName(category, t) : t("analytics.unknownCategory");
   };
 
-  const shares = categoryShares(
-    summary.data.expense_categories,
-    summary.data.total_expenses,
-    nameOf,
-    t("home.other"),
-  );
+  const shares = categoryShares(summary.data.expense_categories, nameOf, t("home.other"));
 
   const largest = shares.reduce(
     (max, share) => (compareAmounts(share.total, max) > 0 ? share.total : max),
     "0",
   );
+
+  const refunded = unmatchedRefunds(summary.data.expense_categories);
 
   const month = t(
     `analytics.monthsNom.${monthName(today.slice(0, 7))}` as "analytics.monthsNom.m01",
@@ -431,6 +436,14 @@ function Spending({ today }: { today: string }) {
           </div>
         </div>
       ))}
+
+      {refunded === null ? null : (
+        <p className="flex justify-between gap-3 text-13 text-muted-foreground">
+          <span>{t("analytics.refunds")}</span>
+
+          <span className="font-bold tabular-nums">{money(refunded)}</span>
+        </p>
+      )}
     </section>
   );
 }
@@ -685,6 +698,16 @@ export function HomePage() {
       </div>
     </header>
   );
+
+  if (active.length === 0 && wallets.data.length > 0) {
+    return (
+      <div className="grid gap-6">
+        {header}
+
+        <ArchivedWallets wallets={wallets.data} />
+      </div>
+    );
+  }
 
   if (active.length === 0) {
     return (

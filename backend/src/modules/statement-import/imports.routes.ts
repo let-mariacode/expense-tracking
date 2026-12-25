@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { AppError } from "../../shared/errors/app-error.js";
 import { errorResponseSchema } from "../../shared/errors/error-response.js";
+import { createRequestLimit } from "../../shared/http/request-limit.js";
 
 import {
   importDetailResponseSchema,
@@ -86,10 +87,21 @@ function validFields<T>(schema: z.ZodType<T>, fields: Record<string, string>): T
 
 const DETAIL_ERRORS = 100;
 
-export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsService }> = async (
-  app,
-  { importsService },
-) => {
+const PREVIEWS_PER_MINUTE = 10;
+
+export const importsRoutes: FastifyPluginAsyncZod<{
+  importsService: ImportsService;
+  rateLimited: boolean;
+}> = async (app, { importsService, rateLimited }) => {
+  const previewLimit = rateLimited
+    ? createRequestLimit(
+        app,
+        "pdf-preview",
+        [{ max: PREVIEWS_PER_MINUTE, seconds: 60 }],
+        (request) => request.userId,
+      )
+    : undefined;
+
   await app.register(multipart, {
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5, fieldSize: 20_000, parts: 8 },
   });
@@ -166,7 +178,9 @@ export const importsRoutes: FastifyPluginAsyncZod<{ importsService: ImportsServi
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
+      if (previewLimit) await previewLimit(request, reply);
+
       const { fields, file } = await readUpload(request);
 
       const data = validFields(previewFieldsSchema, fields);

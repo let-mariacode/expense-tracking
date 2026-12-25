@@ -31,14 +31,7 @@ const ForgotPasswordPage = lazyRouteComponent(
   () => import("../features/auth/ForgotPasswordPage.tsx"),
   "ForgotPasswordPage",
 );
-const ResetPasswordPage = lazyRouteComponent(
-  () => import("../features/auth/ResetPasswordPage.tsx"),
-  "ResetPasswordPage",
-);
-const VerifyEmailPage = lazyRouteComponent(
-  () => import("../features/auth/VerifyEmailPage.tsx"),
-  "VerifyEmailPage",
-);
+
 const RegisterPage = lazyRouteComponent(
   () => import("../features/auth/RegisterPage.tsx"),
   "RegisterPage",
@@ -108,19 +101,6 @@ const forgotPasswordRoute = createRoute({
   path: "/forgot-password",
   beforeLoad: redirectToApp,
   component: ForgotPasswordPage,
-});
-
-// Open to a signed-in browser too: the link in the letter must work there as well.
-const resetPasswordRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/reset-password",
-  component: ResetPasswordPage,
-});
-
-const verifyEmailRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/verify-email",
-  component: VerifyEmailPage,
 });
 
 const registerRoute = createRoute({
@@ -230,8 +210,6 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   registerRoute,
   forgotPasswordRoute,
-  resetPasswordRoute,
-  verifyEmailRoute,
   welcomeRoute,
   importAliasRoute,
   appRoute.addChildren([

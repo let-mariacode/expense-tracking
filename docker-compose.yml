@@ -81,7 +81,7 @@ services:
       MAIL_MODE: ${MAIL_MODE:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
-      APP_BASE_URL: ${APP_BASE_URL:-}
+
       DOCS_MODE: ${DOCS_MODE:-}
       DOCS_USERNAME: ${DOCS_USERNAME:-}
       DOCS_PASSWORD: ${DOCS_PASSWORD:-}

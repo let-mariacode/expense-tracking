@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { useMutation } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "@/app/api-context.ts";
@@ -11,27 +11,28 @@ import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 
 import { AuthField, AuthHeader, AuthLayout } from "./AuthCard.tsx";
-import { newPasswordSchema } from "./validation.ts";
+import { codeSchema, newPasswordSchema } from "./validation.ts";
 
-export function ResetPasswordPage() {
+/** The second step of a password reset: the mailed code and the new password together. */
+export function ResetCodeStep(props: {
+  email: string;
+  sendError: unknown;
+  sending: boolean;
+  resent: boolean;
+  onResend(): void;
+  onBack(): void;
+}) {
   const api = useApi();
-  const router = useRouter();
   const { t } = useTranslation();
 
-  // The token comes after "#", and leaves the address bar as soon as it is read.
-  const [token] = useState(() => new URLSearchParams(router.state.location.hash).get("token"));
-
-  useEffect(() => {
-    if (router.state.location.hash) router.history.replace("/reset-password");
-  }, [router]);
-
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Record<string, TranslationKey>>({});
 
   const save = useMutation({
-    mutationFn: (newPassword: string) =>
-      api.confirmPasswordReset({ token: token ?? "", new_password: newPassword }),
+    mutationFn: (input: { code: string; new_password: string }) =>
+      api.confirmPasswordReset({ email: props.email, ...input }),
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -39,7 +40,10 @@ export function ResetPasswordPage() {
 
     const found: Record<string, TranslationKey> = {};
 
+    const typed = codeSchema.safeParse(code);
     const checked = newPasswordSchema.safeParse(password);
+
+    if (!typed.success) found["code"] = typed.error.issues[0]?.message as TranslationKey;
 
     if (!checked.success) found["password"] = checked.error.issues[0]?.message as TranslationKey;
 
@@ -47,24 +51,12 @@ export function ResetPasswordPage() {
 
     setErrors(found);
 
-    if (Object.keys(found).length === 0) save.mutate(password);
+    if (typed.success && Object.keys(found).length === 0) {
+      save.mutate({ code: typed.data, new_password: password });
+    }
   }
 
   const message = (key: TranslationKey | undefined) => (key ? t(key) : undefined);
-
-  const newLink = (
-    <p className="text-center text-14">
-      <Link to="/forgot-password" className="font-extrabold text-accent-text">
-        {t("auth.newPassword.askAgain")}
-      </Link>
-    </p>
-  );
-
-  const logIn = (
-    <Button asChild size="lg" className="h-13 font-extrabold">
-      <Link to="/login">{t("auth.reset.back")}</Link>
-    </Button>
-  );
 
   if (save.isSuccess) {
     return (
@@ -74,37 +66,40 @@ export function ResetPasswordPage() {
           description={t("auth.newPassword.doneText")}
         />
 
-        {logIn}
+        <Button asChild size="lg" className="h-13 font-extrabold">
+          <Link to="/login">{t("auth.reset.back")}</Link>
+        </Button>
       </AuthLayout>
     );
   }
 
-  if (!token) {
-    return (
-      <AuthLayout>
-        <AuthHeader
-          title={t("auth.newPassword.title")}
-          description={t("errors.invalid_reset_token")}
-        />
-
-        {newLink}
-      </AuthLayout>
-    );
-  }
+  const failure = save.error ?? props.sendError;
 
   return (
     <AuthLayout>
       <AuthHeader
         title={t("auth.newPassword.title")}
-        description={t("auth.newPassword.description")}
+        description={t("auth.newPassword.description", { email: props.email })}
       />
 
       <form className="flex flex-col gap-4.5" onSubmit={onSubmit} noValidate>
-        {save.isError ? (
+        {failure ? (
           <Alert variant="destructive">
-            <AlertDescription>{t(errorMessageKey(save.error))}</AlertDescription>
+            <AlertDescription>{t(errorMessageKey(failure))}</AlertDescription>
           </Alert>
         ) : null}
+
+        <AuthField
+          id="reset-code"
+          label={t("auth.code.label")}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          hint={t("auth.code.hint")}
+          error={message(errors["code"])}
+        />
 
         <AuthField
           id="new-password"
@@ -127,11 +122,19 @@ export function ResetPasswordPage() {
           error={message(errors["confirm"])}
         />
 
+        {props.resent ? <output className="text-13">{t("auth.code.sent")}</output> : null}
+
         <Button type="submit" size="lg" className="h-13 font-extrabold" disabled={save.isPending}>
           {save.isPending ? t("common.saving") : t("auth.newPassword.submit")}
         </Button>
 
-        {newLink}
+        <Button type="button" variant="secondary" disabled={props.sending} onClick={props.onResend}>
+          {t("auth.code.resend")}
+        </Button>
+
+        <Button type="button" variant="secondary" onClick={props.onBack}>
+          {t("auth.code.otherEmail")}
+        </Button>
       </form>
     </AuthLayout>
   );

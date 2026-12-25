@@ -58,42 +58,50 @@
       "submitting": "Creating account…",
       "haveAccount": "Already have an account?",
       "logIn": "Log in",
-      "confirmPassword": "Repeat password"
+      "confirmPassword": "Repeat password",
+      "codeTitle": "Check your email",
+      "codeText": "We sent a letter to {{email}}. Enter the code from it to create the account. If you already have an account, the letter says so.",
+      "codeSubmit": "Confirm"
     },
     "reset": {
       "title": "Reset password",
-      "description": "Enter your email and we will send a link to set a new password.",
-      "submit": "Send link",
+      "description": "Enter your email and we will send a code to set a new password.",
+      "submit": "Send code",
       "remember": "Remembered your password?",
       "back": "Back to log in",
-      "notice": "If this address is registered, we have sent a password reset link to it.",
       "unavailable": "This server cannot send mail, so the password cannot be reset here. Ask the person who runs it."
     },
     "verify": {
-      "banner": "Confirm your email: open the link we sent to {{email}}.",
-      "resend": "Send again",
-      "sent": "Letter sent.",
-      "title": "Confirm your email",
-      "description": "Press the button to confirm this address.",
-      "submit": "Confirm email",
-      "done": "Email confirmed",
-      "doneText": "Thank you.",
-      "open": "Open the application"
+      "banner": "Confirm your email {{email}} with a code we send to it.",
+      "submit": "Confirm",
+      "pending": "To use {{email}} from now on, enter the code we sent to it. Until then, log in with {{current}}.",
+      "send": "Send code",
+      "cancel": "Cancel the change"
     },
     "newPassword": {
       "title": "New password",
-      "description": "Set a new password. You will be signed out on every device.",
+      "description": "If {{email}} is registered, we sent a code to it. You will be signed out on every device.",
       "submit": "Save password",
       "done": "Password changed",
-      "doneText": "Log in with your new password.",
-      "askAgain": "Ask for a new link"
+      "doneText": "Log in with your new password."
     },
     "promo": {
       "headline": "All your money in one place",
       "point1": "Wallets in hryvnia, dollars and euros with the NBU rate",
-      "point2": "Automatic import from Monobank and bank statements",
+      "point2": "Import of bank statements: CSV, XLSX and PDF",
       "point3": "Categories that assign themselves, and clear analytics",
       "footer": "Your data is encrypted and belongs only to you."
+    },
+    "code": {
+      "label": "Code from the letter",
+      "hint": "It works for 30 minutes. A new one can be asked for once a minute.",
+      "resend": "Send the code again",
+      "sent": "A new code was sent.",
+      "otherEmail": "Use another email"
+    },
+    "restored": {
+      "text": "The deletion of your account was cancelled: you logged in again in time. Your data is in place.",
+      "close": "Got it"
     }
   },
   "validation": {
@@ -118,7 +126,8 @@
     "timezoneInvalid": "Choose a time zone from the list",
     "passwordMismatch": "Passwords do not match",
     "transferWalletRequired": "Choose the wallet the money goes to",
-    "transferReceivedInvalid": "Enter the amount the other wallet receives"
+    "transferReceivedInvalid": "Enter the amount the other wallet receives",
+    "codeInvalid": "Enter the 6 digits from the letter"
   },
   "profile": {
     "loading": "Loading profile…",
@@ -176,8 +185,6 @@
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "invalid_credentials": "Invalid email or password",
     "email_taken": "An account with this email already exists",
-    "invalid_reset_token": "The link is not valid or has expired. Ask for a new one.",
-    "invalid_verification_token": "The link is not valid or has expired.",
     "mail_unavailable": "This server cannot send mail.",
     "unauthorized": "Your session has ended. Please log in again.",
     "invalid_refresh_token": "Your session has ended. Please log in again.",
@@ -208,7 +215,8 @@
     "balance_out_of_range": "The wallet balance would be larger than can be stored.",
     "refund_currency_mismatch": "A refund and its purchase must be in the same wallet currency.",
     "refund_exceeds_purchase": "The refunds of a purchase cannot add up to more than the purchase.",
-    "invalid_password": "The password is not correct."
+    "invalid_password": "The password is not correct.",
+    "invalid_code": "The code is not correct or has expired. You can ask for a new one."
   },
   "wallets": {
     "title": "Wallets",
@@ -764,7 +772,8 @@
       "count_few": "{{shown}} operations",
       "count_many": "{{shown}} operations",
       "count_other": "{{shown}} operations",
-      "sources": "data from Monobank, imports and manual entry"
+      "sources": "data from Monobank, imports and manual entry",
+      "sourcesNoBank": "data from imports and manual entry"
     },
     "summary": {
       "income": "Income",
@@ -991,7 +1000,8 @@
     "add": "Add",
     "importStatement": "Import statement",
     "scope": "Period",
-    "monthPick": "Month"
+    "monthPick": "Month",
+    "refunds": "Refunds of earlier purchases"
   },
   "monobank": {
     "title": "Monobank",
@@ -1171,7 +1181,7 @@
       },
       "imports": {
         "title": "Statement import",
-        "description": "Upload a CSV or XLSX from your bank, duplicates are skipped."
+        "description": "Upload a CSV, XLSX or PDF from your bank, duplicates are skipped."
       },
       "manual": {
         "title": "Manually",
@@ -1235,9 +1245,9 @@
       "nameHint": "Leave it empty to show the part of your email before the @.",
       "nameDescription": "The name shown in the sidebar.",
       "emailDescription": "You will sign in with the new address. Enter your password to confirm.",
-      "emailPending": "We sent a link to {{email}}. The email changes once you open it.",
       "emailChanged": "Email changed. Sign in with {{email}} from now on.",
-      "nameSaved": "Name saved."
+      "nameSaved": "Name saved.",
+      "emailCodeDescription": "We will send a code to the new address. Until you enter it, you log in with the current one."
     },
     "appearance": {
       "title": "Appearance and language",
@@ -1349,6 +1359,9 @@
     "nbu": "NBU",
     "ratesAt": "{{source}} rates updated at {{time}}",
     "ratesOn": "{{source}} rates updated {{date}} at {{time}}",
-    "seconds": "{{seconds}} s"
+    "seconds": "{{seconds}} s",
+    "archivedTitle": "All wallets are archived",
+    "archivedText": "Nothing is lost: restore a wallet to see its balance and transactions here again.",
+    "restore": "Restore {{name}}"
   }
 }

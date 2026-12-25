@@ -12,7 +12,7 @@ import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 
 import { AuthField, AuthHeader, AuthLayout, AuthLink, AuthSwitch } from "./AuthCard.tsx";
-import { meQueryKey } from "./queries.ts";
+import { accountRestoredKey, meQueryKey } from "./queries.ts";
 import { issuesByField, loginFormSchema } from "./validation.ts";
 
 const routeApi = getRouteApi("/login");
@@ -31,8 +31,9 @@ export function LoginPage() {
   const login = useMutation({
     mutationFn: (input: { email: string; password: string }) => api.login(input),
 
-    onSuccess: async (user) => {
+    onSuccess: async ({ user, restored }) => {
       queryClient.setQueryData(meQueryKey, user);
+      queryClient.setQueryData(accountRestoredKey, restored);
 
       await router.navigate({ href: safeRedirect(search.redirect) });
     },

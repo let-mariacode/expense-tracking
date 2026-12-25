@@ -3,6 +3,8 @@ import type { Logger } from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { createLogger } from "../../app/logger.js";
+
 import {
   createJobProcessor,
   DEFAULT_JOB_OPTIONS,
@@ -153,23 +155,26 @@ describe("logJobFailure", () => {
     );
   });
 
-  it("treats permanent errors as final on the first attempt", () => {
-    const logger = fakeLogger();
+  it("treats permanent errors as final on the first attempt, and logs why", () => {
+    const written: string[] = [];
+
+    const logger = createLogger({
+      name: "test",
+      destination: { write: (line: string) => written.push(line) },
+    });
 
     logJobFailure(
-      logger as unknown as Logger,
+      logger,
       "maintenance",
       fakeJob({ attemptsMade: 1 }),
       new PermanentJobError("bad data"),
     );
 
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        final: true,
-        err: expect.objectContaining({ type: "PermanentJobError", message: "bad data" }),
-      }),
-      "Job failed permanently",
-    );
+    expect(JSON.parse(written[0] ?? "{}")).toMatchObject({
+      final: true,
+      alert: "job_failed",
+      err: { type: "PermanentJobError", message: "bad data" },
+    });
   });
 
   it("never logs job data", () => {

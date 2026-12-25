@@ -2,10 +2,11 @@ import { z } from "zod";
 
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { currencyCodeSchema } from "../../shared/validation/currency.js";
+import { codeSchema } from "../../shared/validation/email-code.js";
 import { emailSchema } from "../../shared/validation/email.js";
 import { nameSchema } from "../../shared/validation/text.js";
 import { timeZoneSchema } from "../../shared/validation/timezone.js";
-import { MAIL_LANGUAGES } from "../auth/password-reset.mail.js";
+import { MAIL_LANGUAGES } from "../auth/auth-mail.js";
 
 export const userResponseSchema = z.object({
   id: z.uuid(),
@@ -49,6 +50,10 @@ export const changeEmailBodySchema = z
 
 export const resendVerificationBodySchema = z
   .object({ language: z.enum(MAIL_LANGUAGES).default("uk") })
+  .strict();
+
+export const confirmEmailBodySchema = z
+  .object({ code: codeSchema, language: z.enum(MAIL_LANGUAGES).default("uk") })
   .strict();
 
 export const deleteAccountBodySchema = z

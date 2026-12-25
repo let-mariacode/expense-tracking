@@ -24,7 +24,7 @@ import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 import { totalIn } from "@/features/wallets/view.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { daysInRange, todayIn } from "@/lib/dates.ts";
-import { divideAmount, formatMoney, formatThousands, percentOf } from "@/lib/money.ts";
+import { divideAmount, formatMoney, formatThousands } from "@/lib/money.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { BalanceChart, MonthBars } from "./AnalyticsCharts.tsx";
@@ -37,6 +37,7 @@ import {
   balanceSeries,
   categoryChanges,
   categoryShares,
+  unmatchedRefunds,
   fillMonths,
   monthKeys,
   monthName,
@@ -269,7 +270,13 @@ function Dashboard({ timezone }: { timezone: string }) {
     );
   }
 
-  if (!trends.data || !summary.data || !categories.data || !currency) {
+  if (
+    !trends.data ||
+    !summary.data ||
+    !categories.data ||
+    !currency ||
+    (walletId !== "" && !walletTrends.data)
+  ) {
     return <Loading layout={layout} />;
   }
 
@@ -279,7 +286,10 @@ function Dashboard({ timezone }: { timezone: string }) {
   const mobile = layout === "mobile";
   const desktop = layout === "desktop";
 
-  const empty = points.every((point) => Number(point.income) === 0 && Number(point.expenses) === 0);
+  // A wallet that only received a transfer has no income or expenses, but it is not empty.
+  const moved = walletId && walletTrends.data ? fillMonths(keys, walletTrends.data.series) : points;
+
+  const empty = moved.every((point) => Number(point.income) === 0 && Number(point.expenses) === 0);
 
   const currencyWords = ["UAH", "USD", "EUR"].includes(display)
     ? t(`analytics.currencyIn.${display as "UAH"}`)
@@ -525,10 +535,11 @@ function Dashboard({ timezone }: { timezone: string }) {
 
   const shares = categoryShares(
     summary.data.expense_categories,
-    expenses,
     nameOf,
     t("analytics.where.other"),
   );
+
+  const refunded = unmatchedRefunds(summary.data.expense_categories);
 
   const changes = prev
     ? categoryChanges(summary.data.expense_categories, prev.expense_categories)
@@ -578,7 +589,7 @@ function Dashboard({ timezone }: { timezone: string }) {
                 key={share.key}
                 className={share.swatch}
                 style={{
-                  flexGrow: Number(percentOf(share.total, expenses) ?? 0) || 1,
+                  flexGrow: Number(share.percent) || 1,
                   flexBasis: 0,
                 }}
               />
@@ -620,6 +631,14 @@ function Dashboard({ timezone }: { timezone: string }) {
             ))}
           </ul>
         </>
+      )}
+
+      {refunded === null ? null : (
+        <p className="flex justify-between gap-3 text-13 text-muted-foreground">
+          <span>{t("analytics.refunds")}</span>
+
+          <span className="font-bold tabular-nums">{money(refunded)}</span>
+        </p>
       )}
 
       {mobile || insight === null ? null : (
