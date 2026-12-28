@@ -35,5 +35,5 @@ export function rejectBadCsvRows(
     reject(index, "broken_quote", "A quoted value of the row is never closed");
   }
 
-  return [...byRow.values()].sort((a, b) => a.rowNumber - b.rowNumber);
+  return [...byRow.values()].toSorted((a, b) => a.rowNumber - b.rowNumber);
 }

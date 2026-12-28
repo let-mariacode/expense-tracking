@@ -578,15 +578,15 @@ describe("GET /analytics/trends", () => {
   });
 });
 
+const top = async (query: string) => {
+  const res = await alice.get(`/analytics/top-expenses?${query}`);
+
+  expect(res.statusCode).toBe(200);
+
+  return res.json<{ expenses: { transaction: { id: string }; amount: string }[] }>().expenses;
+};
+
 describe("GET /analytics/top-expenses", () => {
-  const top = async (query: string) => {
-    const res = await alice.get(`/analytics/top-expenses?${query}`);
-
-    expect(res.statusCode).toBe(200);
-
-    return res.json<{ expenses: { transaction: { id: string }; amount: string }[] }>().expenses;
-  };
-
   it("finds the largest purchase behind more than a thousand newer ones", async () => {
     const uah = await wallet(alice, "UAH");
 

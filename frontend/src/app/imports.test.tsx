@@ -489,6 +489,17 @@ function count(label: string): string | null | undefined {
   return screen.getByText(label).closest("div")?.querySelector("dd")?.textContent;
 }
 
+const pdf = () => new File(["%PDF-1.4"], "statement.pdf", { type: "application/pdf" });
+
+async function open() {
+  const user = renderImports();
+
+  await user.click(await screen.findByRole("radio", { name: "Other bank" }));
+  await chooseFile(user, pdf());
+
+  return user;
+}
+
 describe("a PDF of another bank", () => {
   const found = {
     header_row: 1,
@@ -520,17 +531,6 @@ describe("a PDF of another bank", () => {
       mismatches: [{ row_number: 3, expected: "850.00", actual: "800.00" }],
     },
   });
-
-  const pdf = () => new File(["%PDF-1.4"], "statement.pdf", { type: "application/pdf" });
-
-  async function open() {
-    const user = renderImports();
-
-    await user.click(await screen.findByRole("radio", { name: "Other bank" }));
-    await chooseFile(user, pdf());
-
-    return user;
-  }
 
   it("shows the columns and the broken balance, takes a correction and imports it", async () => {
     backend.preview = preview;

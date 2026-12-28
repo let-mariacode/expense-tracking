@@ -244,6 +244,8 @@ interface PdfRow {
 const lowestY = (row: PdfRow) =>
   Math.min(...row.pieces.map((piece) => piece.y), Number.POSITIVE_INFINITY);
 
+const pieceOf = (cell: PdfCell, y: number) => ({ y, x: cell.x0, text: cell.text });
+
 function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   const first = findLayout(lines, 0);
 
@@ -272,8 +274,6 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
 
   let leading: PdfRow["pieces"] = [];
   let gapSwitched = false;
-
-  const pieceOf = (cell: PdfCell, y: number) => ({ y, x: cell.x0, text: cell.text });
 
   const inDescription = (cell: PdfCell) =>
     cell.x0 >= layout.descriptionFrom && cell.x1 <= layout.descriptionTo;

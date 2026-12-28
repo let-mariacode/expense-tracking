@@ -25,6 +25,8 @@ declare module "fastify" {
   }
 }
 
+const invalid = () => unauthorized("Invalid or expired access token");
+
 export const authenticationPlugin = fp(
   async (app: FastifyInstance, opts: { config: AuthConfig; db: Database }) => {
     const users = createUsersRepository(opts.db);
@@ -40,8 +42,6 @@ export const authenticationPlugin = fp(
     app.decorate("signAccessToken", (userId: string, sessionVersion: number) =>
       app.jwt.sign({ sub: userId, ver: sessionVersion }),
     );
-
-    const invalid = () => unauthorized("Invalid or expired access token");
 
     const limit = opts.config.userRateLimit;
 

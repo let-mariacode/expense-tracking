@@ -20,6 +20,11 @@ interface Import {
   duplicates_skipped: number;
 }
 
+const rows = (order: number[]) =>
+  order.map((index) =>
+    privatRow(excelSerial(2026, 11, 3, 10, index % 60, 0), `Shop ${index}`, -(index + 1)),
+  );
+
 describe("concurrent statement imports (real PostgreSQL)", () => {
   let connection: DatabaseConnection;
   let app: FastifyInstance;
@@ -52,11 +57,6 @@ describe("concurrent statement imports (real PostgreSQL)", () => {
 
     walletId = res.json<{ id: string }>().id;
   });
-
-  const rows = (order: number[]) =>
-    order.map((index) =>
-      privatRow(excelSerial(2026, 11, 3, 10, index % 60, 0), `Shop ${index}`, -(index + 1)),
-    );
 
   async function stage(order: number[]): Promise<string> {
     const res = await client.upload(
@@ -97,7 +97,7 @@ describe("concurrent statement imports (real PostgreSQL)", () => {
 
   it("does not deadlock when overlapping statements list the same rows in opposite orders", async () => {
     const forward = Array.from({ length: 50 }, (_, i) => i);
-    const backward = [...forward].reverse();
+    const backward = forward.toReversed();
 
     const middle = [...forward.slice(25), ...forward.slice(0, 25)];
 

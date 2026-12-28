@@ -29,14 +29,14 @@ const EMAIL_CHANGES: readonly RequestWindow[] = [
   { max: 10, seconds: 24 * 60 * 60 },
 ];
 
+const byAccount = (request: FastifyRequest) => request.userId;
+
 export const usersRoutes: FastifyPluginAsyncZod<{
   usersService: UsersService;
   config: AuthConfig;
   enqueueMail?: EnqueueMail | undefined;
 }> = async (app, { usersService, config, enqueueMail }) => {
   app.addHook("onRequest", app.authenticate);
-
-  const byAccount = (request: FastifyRequest) => request.userId;
 
   const emailChanges =
     config.rateLimit && createRequestLimit(app, "email-change", EMAIL_CHANGES, byAccount);

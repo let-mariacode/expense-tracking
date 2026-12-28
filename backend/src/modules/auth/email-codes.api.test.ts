@@ -191,18 +191,18 @@ describe("registration with a code", () => {
   });
 });
 
+const askReset = (email: string) => post("/auth/password-reset", { email, language: "en" });
+
+const confirmReset = (code: string, email = "alice@example.com") =>
+  post("/auth/password-reset/confirm", { email, code, new_password: "a quite new passphrase" });
+
 describe("password reset with a code", () => {
-  const ask = (email: string) => post("/auth/password-reset", { email, language: "en" });
-
-  const confirm = (code: string, email = "alice@example.com") =>
-    post("/auth/password-reset/confirm", { email, code, new_password: "a quite new passphrase" });
-
   it("answers any address with an empty 202 and writes to the registered one only", async () => {
     await registered("alice@example.com");
     mailer.sent.length = 0;
 
-    const known = await ask("alice@example.com");
-    const unknown = await ask("nobody@example.com");
+    const known = await askReset("alice@example.com");
+    const unknown = await askReset("nobody@example.com");
 
     expect([known.statusCode, known.body]).toEqual([202, ""]);
     expect([unknown.statusCode, unknown.body]).toEqual([202, ""]);
@@ -223,36 +223,36 @@ describe("password reset with a code", () => {
 
     const token = created.json<{ tokens: { access_token: string } }>().tokens.access_token;
 
-    await ask("alice@example.com");
+    await askReset("alice@example.com");
 
     const code = lastCode();
 
-    expect((await confirm(code)).statusCode).toBe(204);
+    expect((await confirmReset(code)).statusCode).toBe(204);
     expect(await me(token)).toMatchObject({ error: { code: "unauthorized" } });
 
     const after = await login("alice@example.com", "a quite new passphrase");
 
     expect(after.json()).toMatchObject({ user: { email_verified: true } });
-    expect((await confirm(code)).statusCode).toBe(400);
+    expect((await confirmReset(code)).statusCode).toBe(400);
   });
 
   it("does not accept the code of one address for another", async () => {
     await registered("alice@example.com");
     await registered("bob@example.com");
 
-    await ask("alice@example.com");
+    await askReset("alice@example.com");
 
-    expect((await confirm(lastCode(), "bob@example.com")).statusCode).toBe(400);
+    expect((await confirmReset(lastCode(), "bob@example.com")).statusCode).toBe(400);
   });
 });
 
+const changeTo = (token: string, email: string) =>
+  post("/users/me/email", { email, current_password: PASSWORD, language: "en" }, token);
+
+const confirmEmail = (token: string, code: string) =>
+  post("/users/me/email/verification/confirm", { code, language: "en" }, token);
+
 describe("change of address with a code", () => {
-  const changeTo = (token: string, email: string) =>
-    post("/users/me/email", { email, current_password: PASSWORD, language: "en" }, token);
-
-  const confirm = (token: string, code: string) =>
-    post("/users/me/email/verification/confirm", { code, language: "en" }, token);
-
   it("changes the address once the new one is confirmed, and tells the old one", async () => {
     const token = await registered("alice@example.com");
 
@@ -263,7 +263,7 @@ describe("change of address with a code", () => {
 
     expect(lastLetter()?.to).toBe("new@example.com");
 
-    const response = await confirm(token, lastCode());
+    const response = await confirmEmail(token, lastCode());
 
     expect(response.json()).toMatchObject({ email: "new@example.com", pending_email: null });
     expect(lastLetter()).toMatchObject({ to: "alice@example.com" });
@@ -284,7 +284,7 @@ describe("change of address with a code", () => {
     });
 
     expect(cancelled.json()).toMatchObject({ pending_email: null });
-    expect((await confirm(token, code)).statusCode).toBe(400);
+    expect((await confirmEmail(token, code)).statusCode).toBe(400);
   });
 
   it("does not say that an address is taken: its owner gets the letter", async () => {

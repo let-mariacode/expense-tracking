@@ -136,6 +136,17 @@ const november = () =>
     privatRow(excelSerial(2026, 11, 4, 9, 0), "Зарплата", 30000),
   ]);
 
+const withBalances = () =>
+  privatXlsx([
+    privatRow(excelSerial(2026, 11, 28, 4, 0, 0), "Округлення", -1, { balance: 20 }),
+    privatRow(excelSerial(2026, 9, 9, 15, 0, 0), "Транспорт", -9, { balance: 21 }),
+  ]);
+
+const walletOf = async (client: TestClient, id: string) =>
+  (await client.get("/wallets"))
+    .json<{ wallets: { id: string; initial_balance: string; balance: string }[] }>()
+    .wallets.find((item) => item.id === id);
+
 describe("POST /transactions/import", () => {
   it("tells the user when the import is done", async () => {
     const walletId = await wallet(alice);
@@ -216,17 +227,6 @@ describe("POST /transactions/import", () => {
   });
 
   describe("the balance before the statement", () => {
-    const withBalances = () =>
-      privatXlsx([
-        privatRow(excelSerial(2026, 11, 28, 4, 0, 0), "Округлення", -1, { balance: 20 }),
-        privatRow(excelSerial(2026, 9, 9, 15, 0, 0), "Транспорт", -9, { balance: 21 }),
-      ]);
-
-    const walletOf = async (client: TestClient, id: string) =>
-      (await client.get("/wallets"))
-        .json<{ wallets: { id: string; initial_balance: string; balance: string }[] }>()
-        .wallets.find((item) => item.id === id);
-
     it("is worked out from the statement when no initial balance was entered", async () => {
       const walletId = await wallet(alice);
 
@@ -722,13 +722,13 @@ describe("POST /transactions/import", () => {
   });
 });
 
-describe("upload checks", () => {
-  const csv = (content = "a,b\n1,2\n") => ({
-    name: "s.csv",
-    type: "text/csv",
-    content: Buffer.from(content),
-  });
+const smallCsv = (content = "a,b\n1,2\n") => ({
+  name: "s.csv",
+  type: "text/csv",
+  content: Buffer.from(content),
+});
 
+describe("upload checks", () => {
   it("requires authentication", async () => {
     const res = await app.inject({ method: "POST", url: "/api/v1/transactions/import" });
 
@@ -745,7 +745,8 @@ describe("upload checks", () => {
     const walletId = await wallet(alice);
 
     expect(
-      (await alice.upload("/transactions/import", { bank_format: "privatbank" }, csv())).statusCode,
+      (await alice.upload("/transactions/import", { bank_format: "privatbank" }, smallCsv()))
+        .statusCode,
     ).toBe(400);
 
     expect(
@@ -753,7 +754,7 @@ describe("upload checks", () => {
         await alice.upload(
           "/transactions/import",
           { wallet_id: "nope", bank_format: "privatbank" },
-          csv(),
+          smallCsv(),
         )
       ).statusCode,
     ).toBe(400);
@@ -763,7 +764,7 @@ describe("upload checks", () => {
         await alice.upload(
           "/transactions/import",
           { wallet_id: walletId, bank_format: "monzo" },
-          csv(),
+          smallCsv(),
         )
       ).statusCode,
     ).toBe(400);
@@ -784,7 +785,7 @@ describe("upload checks", () => {
     const res = await alice.upload(
       "/transactions/import",
       { wallet_id: walletId, bank_format: "privatbank" },
-      { ...csv(), field: "document" },
+      { ...smallCsv(), field: "document" },
     );
 
     expect(res.statusCode).toBe(400);
@@ -809,7 +810,7 @@ describe("upload checks", () => {
     const walletId = await wallet(alice);
 
     for (const type of ["image/png", "text/html", "application/pdf", "application/x-msdownload"]) {
-      expect([type, (await upload(alice, walletId, { ...csv(), type })).statusCode]).toEqual([
+      expect([type, (await upload(alice, walletId, { ...smallCsv(), type })).statusCode]).toEqual([
         type,
         415,
       ]);
@@ -882,7 +883,7 @@ describe("upload checks", () => {
   it("refuses an empty file and one over 10 MB", async () => {
     const walletId = await wallet(alice);
 
-    expect((await upload(alice, walletId, csv(""))).statusCode).toBe(400);
+    expect((await upload(alice, walletId, smallCsv(""))).statusCode).toBe(400);
 
     const exactly = Buffer.alloc(10 * 1024 * 1024, "a,b\n");
     const tooBig = Buffer.alloc(10 * 1024 * 1024 + 1, "a,b\n");
@@ -901,7 +902,7 @@ describe("upload checks", () => {
   it("only lets the owner import into a wallet", async () => {
     const aliceWallet = await wallet(alice);
 
-    const res = await upload(bob, aliceWallet, csv());
+    const res = await upload(bob, aliceWallet, smallCsv());
 
     expect(res.statusCode).toBe(404);
     expect((await db.select().from(imports)).length).toBe(0);
@@ -912,18 +913,18 @@ describe("upload checks", () => {
 
     await alice.patch(`/wallets/${walletId}`, { archived: true });
 
-    expect((await upload(alice, walletId, csv())).statusCode).toBe(409);
+    expect((await upload(alice, walletId, smallCsv())).statusCode).toBe(409);
   });
 
   it("needs a mapping for the generic format and refuses one for the others", async () => {
     const walletId = await wallet(alice);
 
-    const generic = await upload(alice, walletId, csv(), { bank_format: "generic" });
+    const generic = await upload(alice, walletId, smallCsv(), { bank_format: "generic" });
 
     expect(generic.statusCode).toBe(400);
     expect(generic.json<{ error: { code: string } }>().error.code).toBe("mapping_required");
 
-    const invalid = await upload(alice, walletId, csv(), {
+    const invalid = await upload(alice, walletId, smallCsv(), {
       bank_format: "generic",
       mapping: JSON.stringify({ date: "a" }),
     });
@@ -935,12 +936,13 @@ describe("upload checks", () => {
     });
 
     expect(
-      (await upload(alice, walletId, csv(), { bank_format: "generic", mapping: "{not json" }))
+      (await upload(alice, walletId, smallCsv(), { bank_format: "generic", mapping: "{not json" }))
         .statusCode,
     ).toBe(400);
 
     expect(
-      (await upload(alice, walletId, csv(), { bank_format: "revolut", mapping: "{}" })).statusCode,
+      (await upload(alice, walletId, smallCsv(), { bank_format: "revolut", mapping: "{}" }))
+        .statusCode,
     ).toBe(400);
   });
 
@@ -1163,43 +1165,43 @@ describe("processing is safe to repeat", () => {
   });
 });
 
-describe("a PDF of an unknown bank", () => {
-  const line = (date: string, text: string, amount: string, balance: string) => [
-    { text: date, x: 40 },
-    { text, x: 130 },
-    { text: amount, x: 330 },
-    { text: balance, x: 440 },
-  ];
+const pdfLine = (date: string, text: string, amount: string, balance: string) => [
+  { text: date, x: 40 },
+  { text, x: 130 },
+  { text: amount, x: 330 },
+  { text: balance, x: 440 },
+];
 
-  const statement = (header: string[], last = "1400.00") => ({
-    name: "statement.pdf",
-    type: "application/pdf",
-    content: buildPdf([
+async function preview(client: TestClient, walletId: string, file: object, extra = {}) {
+  const res = await client.upload(
+    "/transactions/import/preview",
+    { wallet_id: walletId, ...extra },
+    file as { name: string; type: string; content: Buffer },
+  );
+
+  return { status: res.statusCode, body: res.json() };
+}
+
+const statement = (header: string[], last = "1400.00") => ({
+  name: "statement.pdf",
+  type: "application/pdf",
+  content: buildPdf([
+    [
+      [{ text: "Demo Bank", x: 40 }],
+      header.map((text, index) => ({ text, x: [40, 130, 330, 440][index]! })),
+      pdfLine("01.12.2026", "Coffee shop", "-100.00 UAH", "900.00"),
       [
-        [{ text: "Demo Bank", x: 40 }],
-        header.map((text, index) => ({ text, x: [40, 130, 330, 440][index]! })),
-        line("01.12.2026", "Coffee shop", "-100.00 UAH", "900.00"),
-        [
-          { text: "14:30", x: 40 },
-          { text: "Kyiv, Khreshchatyk", x: 130 },
-        ],
-        line("02.12.2026", "Salary", "600.00", "1500.00"),
-        line("03.12.2026", "Books", "-50.00", last),
+        { text: "14:30", x: 40 },
+        { text: "Kyiv, Khreshchatyk", x: 130 },
       ],
-    ]),
-  });
+      pdfLine("02.12.2026", "Salary", "600.00", "1500.00"),
+      pdfLine("03.12.2026", "Books", "-50.00", last),
+    ],
+  ]),
+});
 
+describe("a PDF of an unknown bank", () => {
   const WORDS = ["Date", "Description", "Amount", "Balance"];
-
-  async function preview(client: TestClient, walletId: string, file: object, extra = {}) {
-    const res = await client.upload(
-      "/transactions/import/preview",
-      { wallet_id: walletId, ...extra },
-      file as { name: string; type: string; content: Buffer },
-    );
-
-    return { status: res.statusCode, body: res.json() };
-  }
 
   it("previews the columns and rows, and points at a balance that does not add up", async () => {
     const walletId = await wallet(alice, "UAH");

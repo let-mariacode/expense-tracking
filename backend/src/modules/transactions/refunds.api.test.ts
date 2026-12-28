@@ -199,10 +199,10 @@ describe("refund link", () => {
   });
 });
 
-describe("refund limits", () => {
-  const code = (res: { json: () => unknown }) =>
-    (res.json() as { error: { code: string } }).error.code;
+const errorCode = (res: { json: () => unknown }) =>
+  (res.json() as { error: { code: string } }).error.code;
 
+describe("refund limits", () => {
   it("never lets the refunds of a purchase add up to more than it", async () => {
     const purchase = await add("-100.00");
     const first = await add("60.00");
@@ -213,7 +213,7 @@ describe("refund limits", () => {
     const refused = await link(alice, second.id, purchase.id);
 
     expect(refused.statusCode).toBe(409);
-    expect(code(refused)).toBe("refund_exceeds_purchase");
+    expect(errorCode(refused)).toBe("refund_exceeds_purchase");
 
     await alice.patch(`/transactions/${second.id}`, { amount: "40.00" });
 
@@ -222,8 +222,8 @@ describe("refund limits", () => {
     const raised = await alice.patch(`/transactions/${second.id}`, { amount: "41.00" });
     const lowered = await alice.patch(`/transactions/${purchase.id}`, { amount: "-99.99" });
 
-    expect(code(raised)).toBe("refund_exceeds_purchase");
-    expect(code(lowered)).toBe("refund_exceeds_purchase");
+    expect(errorCode(raised)).toBe("refund_exceeds_purchase");
+    expect(errorCode(lowered)).toBe("refund_exceeds_purchase");
   });
 
   it("needs both sides to be settled in the same currency", async () => {
@@ -237,7 +237,7 @@ describe("refund limits", () => {
     const refused = await link(alice, refund.id, purchase.id);
 
     expect(refused.statusCode).toBe(409);
-    expect(code(refused)).toBe("refund_currency_mismatch");
+    expect(errorCode(refused)).toBe("refund_currency_mismatch");
   });
 
   it("divides the refund of a split purchase between its parts", async () => {
@@ -281,19 +281,19 @@ describe("refund limits", () => {
   });
 });
 
+const linkOf = async (id: string) =>
+  (await alice.get("/transactions"))
+    .json<{ transactions: Tx[] }>()
+    .transactions.find((row) => row.id === id)?.refund_of_transaction_id;
+
+const expenses = async () =>
+  (
+    await alice.get(
+      "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&display_currency=UAH",
+    )
+  ).json<{ total_expenses: string }>().total_expenses;
+
 describe("deleting and restoring", () => {
-  const linkOf = async (id: string) =>
-    (await alice.get("/transactions"))
-      .json<{ transactions: Tx[] }>()
-      .transactions.find((row) => row.id === id)?.refund_of_transaction_id;
-
-  const expenses = async () =>
-    (
-      await alice.get(
-        "/analytics/summary?date_from=2026-12-01&date_to=2026-12-31&display_currency=UAH",
-      )
-    ).json<{ total_expenses: string }>().total_expenses;
-
   it("unlinks the refunds of a deleted purchase and links them again on restore", async () => {
     const purchase = await add("-100.00");
     const refund = await add("40.00");
@@ -359,15 +359,12 @@ describe("deleting and restoring", () => {
   });
 });
 
+const categoryOf = async (kind: string) =>
+  (await alice.get("/categories"))
+    .json<{ categories: { id: string; kind: string }[] }>()
+    .categories.find((category) => category.kind === kind)!.id;
+
 describe("category and direction", () => {
-  const categoryOf = async (kind: string) =>
-    (await alice.get("/categories"))
-      .json<{ categories: { id: string; kind: string }[] }>()
-      .categories.find((category) => category.kind === kind)!.id;
-
-  const code = (res: { json: () => unknown }) =>
-    (res.json() as { error: { code: string } }).error.code;
-
   it("refuses a category of the other kind on create, update and split", async () => {
     const income = await categoryOf("income");
     const expense = await categoryOf("expense");
@@ -380,11 +377,11 @@ describe("category and direction", () => {
     });
 
     expect(created.statusCode).toBe(400);
-    expect(code(created)).toBe("category_kind_mismatch");
+    expect(errorCode(created)).toBe("category_kind_mismatch");
 
     const spent = await add("-100.00");
 
-    expect(code(await alice.patch(`/transactions/${spent.id}`, { category_id: income }))).toBe(
+    expect(errorCode(await alice.patch(`/transactions/${spent.id}`, { category_id: income }))).toBe(
       "category_kind_mismatch",
     );
 
@@ -395,13 +392,13 @@ describe("category and direction", () => {
       ],
     });
 
-    expect(code(split)).toBe("category_kind_mismatch");
+    expect(errorCode(split)).toBe("category_kind_mismatch");
 
     await alice.patch(`/transactions/${spent.id}`, { category_id: expense });
 
     const turned = await alice.patch(`/transactions/${spent.id}`, { amount: "100.00" });
 
-    expect(code(turned)).toBe("category_kind_mismatch");
+    expect(errorCode(turned)).toBe("category_kind_mismatch");
   });
 
   it("lets a linked refund take an expense category", async () => {

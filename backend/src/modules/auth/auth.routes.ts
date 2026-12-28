@@ -31,6 +31,12 @@ const LOGIN_EMAIL_WINDOW_MS = 15 * 60 * 1000;
 const REFRESH_COOKIE_NOTE =
   "Sets the refresh token as an HttpOnly, SameSite=Strict cookie scoped to /api/v1/auth.";
 
+const byAddress = (request: FastifyRequest) => {
+  const { email } = request.body as { email: string };
+
+  return createHash("sha256").update(email).digest("hex");
+};
+
 export const authRoutes: FastifyPluginAsyncZod<{
   authService: AuthService;
   config: AuthConfig;
@@ -58,12 +64,6 @@ export const authRoutes: FastifyPluginAsyncZod<{
         return `login-email:${createHash("sha256").update(email).digest("hex")}`;
       },
     });
-
-  const byAddress = (request: FastifyRequest) => {
-    const { email } = request.body as { email: string };
-
-    return createHash("sha256").update(email).digest("hex");
-  };
 
   const registerLetters =
     config.rateLimit && createRequestLimit(app, "register-code", CODE_REQUESTS, byAddress);

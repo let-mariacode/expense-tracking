@@ -209,29 +209,29 @@ describe("email verification", () => {
   });
 });
 
+async function askForCode() {
+  const { user } = renderApp("/login");
+
+  await user.click(await screen.findByRole("link", { name: "Forgot password?" }));
+  await user.type(await screen.findByLabelText("Email"), "someone@example.com");
+  await user.click(screen.getByRole("button", { name: "Send code" }));
+
+  await screen.findByLabelText("Code from the letter");
+
+  return user;
+}
+
+async function setPassword(user: Awaited<ReturnType<typeof askForCode>>, code: string) {
+  await user.type(screen.getByLabelText("Code from the letter"), code);
+  await user.type(screen.getByLabelText("New password"), "a quite new passphrase");
+  await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
+  await user.click(screen.getByRole("button", { name: "Save password" }));
+}
+
 describe("password reset", () => {
   beforeEach(() => {
     backend.hasRefreshCookie = false;
   });
-
-  async function askForCode() {
-    const { user } = renderApp("/login");
-
-    await user.click(await screen.findByRole("link", { name: "Forgot password?" }));
-    await user.type(await screen.findByLabelText("Email"), "someone@example.com");
-    await user.click(screen.getByRole("button", { name: "Send code" }));
-
-    await screen.findByLabelText("Code from the letter");
-
-    return user;
-  }
-
-  async function setPassword(user: Awaited<ReturnType<typeof askForCode>>, code: string) {
-    await user.type(screen.getByLabelText("Code from the letter"), code);
-    await user.type(screen.getByLabelText("New password"), "a quite new passphrase");
-    await user.type(screen.getByLabelText("Repeat password"), "a quite new passphrase");
-    await user.click(screen.getByRole("button", { name: "Save password" }));
-  }
 
   it("is linked from the login page and sets the password with the mailed code", async () => {
     const user = await askForCode();

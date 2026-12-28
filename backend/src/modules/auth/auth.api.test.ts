@@ -466,11 +466,11 @@ describe("the refresh limit", () => {
     });
 
     try {
-      const refresh = () => limited.inject({ method: "POST", url: "/api/v1/auth/refresh" });
+      const postRefresh = () => limited.inject({ method: "POST", url: "/api/v1/auth/refresh" });
 
-      for (let i = 0; i < 3; i++) expect((await refresh()).statusCode).toBe(401);
+      for (let i = 0; i < 3; i++) expect((await postRefresh()).statusCode).toBe(401);
 
-      const fourth = await refresh();
+      const fourth = await postRefresh();
 
       expect(fourth.statusCode).toBe(429);
       expect(fourth.headers["retry-after"]).toBeDefined();

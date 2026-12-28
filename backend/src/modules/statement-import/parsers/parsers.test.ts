@@ -20,12 +20,12 @@ import { revolutParser } from "./revolut.parser.js";
 const transactions = (outcomes: RowOutcome[]) =>
   outcomes.flatMap((outcome) => (outcome.kind === "transaction" ? [outcome.transaction] : []));
 
-describe("PrivatBank parser", () => {
-  const parse = (bytes: Buffer, walletCurrency = "UAH") =>
-    privatbankParser.parse(readXlsx(bytes), { walletCurrency });
+const parseSheet = (bytes: Buffer, walletCurrency = "UAH") =>
+  privatbankParser.parse(readXlsx(bytes), { walletCurrency });
 
+describe("PrivatBank parser", () => {
   it("skips the title rows and the totals, and reads Excel dates and numbers", () => {
-    const outcomes = parse(
+    const outcomes = parseSheet(
       privatXlsx([
         privatRow(excelSerial(2026, 11, 3, 14, 5, 9), "Покупка: АТБ", -125.5, { balance: 874.5 }),
         privatRow(excelSerial(2026, 11, 4, 9, 0), "Зарплата", 30000, { category: "Пополнение" }),
@@ -56,7 +56,7 @@ describe("PrivatBank parser", () => {
     const description = "Покупка: АТБ\r\n Код авторизации: 123456";
 
     const [row] = transactions(
-      parse(
+      parseSheet(
         privatXlsx([
           privatRow("03.11.2026 14:05:09", description, "-1 234,50", {
             foreignAmount: "-1 234,50",
@@ -73,14 +73,14 @@ describe("PrivatBank parser", () => {
   it("reads a date without seconds", () => {
     expect(
       transactions(
-        parse(privatXlsx([privatRow("03.11.2026 14:05", "x", "-1.00")])),
+        parseSheet(privatXlsx([privatRow("03.11.2026 14:05", "x", "-1.00")])),
       )[0]?.occurredAt.toISOString(),
     ).toBe("2026-11-03T12:05:00.000Z");
   });
 
   it("keeps both amounts of a foreign-currency purchase, and takes the sign from the card amount", () => {
     const [row] = transactions(
-      parse(
+      parseSheet(
         privatXlsx([
           privatRow("03.11.2026 14:05:09", "Amazon", -1850.35, {
             foreignAmount: 44.99,
@@ -95,7 +95,7 @@ describe("PrivatBank parser", () => {
 
   it("treats empty transaction columns as the card amount and currency", () => {
     const [row] = transactions(
-      parse(
+      parseSheet(
         privatXlsx([
           ["03.11.2026 14:05:09", "Кафе", "**** 1234", "Кафе", "-50,00", "UAH", null, null, null],
         ]),
@@ -106,7 +106,7 @@ describe("PrivatBank parser", () => {
   });
 
   it("reports row errors without failing the file, with the row's number in the file", () => {
-    const outcomes = parse(
+    const outcomes = parseSheet(
       privatXlsx([
         privatRow("03.11.2026 14:05:09", "ok", "-10.00"),
         privatRow("31.02.2026 10:00", "bad date", "-10.00"),
@@ -137,7 +137,7 @@ describe("PrivatBank parser", () => {
 
   it("reads the real layout: G is a magnitude, the sign and the amount come from E", () => {
     const rows = transactions(
-      parse(
+      parseSheet(
         privatXlsx([
           privatRow("28.11.2026 04:48:35", "Округлення", -1, { foreignAmount: 1 }),
           privatRow("27.11.2026 04:55:41", "Переказ", 2200, { foreignAmount: 2211.06 }),
@@ -157,7 +157,7 @@ describe("PrivatBank parser", () => {
   });
 
   it("does not hide a bad date in the middle of the table as a total row", () => {
-    const outcomes = parse(
+    const outcomes = parseSheet(
       privatXlsx([
         privatRow("03.11.2026 14:05:09", "a", "-1.00"),
         ["Итого", null, null, "x", "-1.00", "UAH"],
@@ -173,7 +173,7 @@ describe("PrivatBank parser", () => {
   });
 
   it("ignores blank rows inside the table", () => {
-    const outcomes = parse(
+    const outcomes = parseSheet(
       privatXlsx([
         privatRow("03.11.2026 14:05:09", "a", "-1.00"),
         [null],
@@ -200,11 +200,11 @@ describe("PrivatBank parser", () => {
       privatRow("03.11.2026 14:05:09", "Кава", "-40.00"),
     ]);
 
-    expect(transactions(parse(bytes))).toHaveLength(1);
+    expect(transactions(parseSheet(bytes))).toHaveLength(1);
   });
 
   it("fails the file when there is no header", () => {
-    expect(() => parse(buildXlsx([["something"], ["else"]]))).toThrowError(StatementFileError);
+    expect(() => parseSheet(buildXlsx([["something"], ["else"]]))).toThrowError(StatementFileError);
   });
 
   it("reads the same layout saved as CSV", () => {
@@ -222,12 +222,12 @@ describe("PrivatBank parser", () => {
   });
 });
 
-describe("Revolut parser", () => {
-  const parse = (lines: string[], walletCurrency = "EUR") =>
-    revolutParser.parse(readCsv(revolutCsv(lines)).grid, { walletCurrency });
+const parseRevolut = (lines: string[], walletCurrency = "EUR") =>
+  revolutParser.parse(readCsv(revolutCsv(lines)).grid, { walletCurrency });
 
+describe("Revolut parser", () => {
   it("imports COMPLETED rows by their completed date", () => {
-    const outcomes = parse([
+    const outcomes = parseRevolut([
       revolutLine(
         "CARD_PAYMENT",
         "2026-11-03 09:00:00",
@@ -273,7 +273,7 @@ describe("Revolut parser", () => {
   });
 
   it("skips pending, reverted and declined rows and says why", () => {
-    const outcomes = parse([
+    const outcomes = parseRevolut([
       revolutLine(
         "CARD_PAYMENT",
         "2026-11-03 09:00:00",
@@ -316,7 +316,7 @@ describe("Revolut parser", () => {
 
   it("charges the fee on top of the amount", () => {
     const [row] = transactions(
-      parse([
+      parseRevolut([
         revolutLine(
           "EXCHANGE",
           "2026-11-07 10:00:00",
@@ -336,7 +336,7 @@ describe("Revolut parser", () => {
 
   it("falls back to the type for an empty description", () => {
     const [row] = transactions(
-      parse([
+      parseRevolut([
         revolutLine(
           "FEE",
           "2026-11-07 10:00:00",
@@ -355,7 +355,7 @@ describe("Revolut parser", () => {
   });
 
   it("reports rows in another currency than the wallet's", () => {
-    const [outcome] = parse([
+    const [outcome] = parseRevolut([
       revolutLine(
         "CARD_PAYMENT",
         "2026-11-03 09:00:00",
@@ -373,7 +373,7 @@ describe("Revolut parser", () => {
   });
 
   it("reports a COMPLETED row without a completed date", () => {
-    const [outcome] = parse([
+    const [outcome] = parseRevolut([
       revolutLine(
         "CARD_PAYMENT",
         "2026-11-03 09:00:00",
@@ -443,23 +443,29 @@ describe("Revolut parser", () => {
   });
 });
 
+const mapping = (overrides: Record<string, unknown> = {}): GenericMapping =>
+  genericMappingSchema.parse({
+    date: "Date",
+    date_format: "ISO",
+    description: "Note",
+    amount: "Sum",
+    ...overrides,
+  });
+
+const parseGeneric = (
+  csv: string,
+  overrides: Record<string, unknown> = {},
+  walletCurrency = "UAH",
+) =>
+  createGenericParser(mapping(overrides)).parse(readCsv(Buffer.from(csv)).grid, {
+    walletCurrency,
+  });
+
 describe("generic parser", () => {
-  const mapping = (overrides: Record<string, unknown> = {}): GenericMapping =>
-    genericMappingSchema.parse({
-      date: "Date",
-      date_format: "ISO",
-      description: "Note",
-      amount: "Sum",
-      ...overrides,
-    });
-
-  const parse = (csv: string, overrides: Record<string, unknown> = {}, walletCurrency = "UAH") =>
-    createGenericParser(mapping(overrides)).parse(readCsv(Buffer.from(csv)).grid, {
-      walletCurrency,
-    });
-
   it("maps columns by header name, case and spacing ignored", () => {
-    const outcomes = parse("date ,note,SUM\n2026-11-03 10:00:00,Coffee,-45.5\n", { date: " Date" });
+    const outcomes = parseGeneric("date ,note,SUM\n2026-11-03 10:00:00,Coffee,-45.5\n", {
+      date: " Date",
+    });
 
     expect(transactions(outcomes)[0]).toEqual({
       occurredAt: new Date("2026-11-03T08:00:00.000Z"),
@@ -471,7 +477,7 @@ describe("generic parser", () => {
   });
 
   it("maps columns by position, with no header row", () => {
-    const outcomes = parse("2026-11-03,Coffee,-45.5\n", {
+    const outcomes = parseGeneric("2026-11-03,Coffee,-45.5\n", {
       header_row: 0,
       date: 1,
       description: 2,
@@ -483,7 +489,7 @@ describe("generic parser", () => {
   });
 
   it("reads a debit and a credit column", () => {
-    const outcomes = parse(
+    const outcomes = parseGeneric(
       "Date,Note,Out,In\n2026-11-03,a,10.00,\n2026-11-04,b,,20.00\n2026-11-05,c,1,2\n2026-11-06,d,,\n",
       {
         amount: undefined,
@@ -501,12 +507,13 @@ describe("generic parser", () => {
 
   it("can invert a sign convention that lists expenses as positive", () => {
     expect(
-      transactions(parse("Date,Note,Sum\n2026-11-03,a,10.00\n", { invert_sign: true }))[0]?.amount,
+      transactions(parseGeneric("Date,Note,Sum\n2026-11-03,a,10.00\n", { invert_sign: true }))[0]
+        ?.amount,
     ).toBe("-10.00");
   });
 
   it("reads a separate time column and a date format with dots, in another time zone", () => {
-    const outcomes = parse('Date,Time,Note,Sum\n03.11.2026,14:05,Coffee,"-45,50"\n', {
+    const outcomes = parseGeneric('Date,Time,Note,Sum\n03.11.2026,14:05,Coffee,"-45,50"\n', {
       time: "Time",
       date_format: "DD.MM.YYYY",
       time_zone: "UTC",
@@ -520,13 +527,14 @@ describe("generic parser", () => {
 
   it("takes the bank's id when mapped", () => {
     expect(
-      transactions(parse("Date,Note,Sum,Id\n2026-11-03,a,-1,TX-9\n", { external_id: "Id" }))[0]
-        ?.providerTransactionId,
+      transactions(
+        parseGeneric("Date,Note,Sum,Id\n2026-11-03,a,-1,TX-9\n", { external_id: "Id" }),
+      )[0]?.providerTransactionId,
     ).toBe("TX-9");
   });
 
   it("needs the charged amount for a row in another currency", () => {
-    const outcomes = parse(
+    const outcomes = parseGeneric(
       "Date,Note,Sum,Cur,Charged\n2026-11-03,a,-10,USD,-410.50\n2026-11-04,b,-10,USD,\n2026-11-05,c,-10,PLN,-100\n",
       {
         currency: "Cur",
@@ -546,11 +554,11 @@ describe("generic parser", () => {
   });
 
   it("fails the file when a mapped column is not in the header", () => {
-    expect(() => parse("Date,Note,Sum\n", { amount: "Total" })).toThrowError(/Total/);
+    expect(() => parseGeneric("Date,Note,Sum\n", { amount: "Total" })).toThrowError(/Total/);
   });
 
   it("fails the file when the header row is not there", () => {
-    expect(() => parse("", { header_row: 1 })).toThrowError(StatementFileError);
+    expect(() => parseGeneric("", { header_row: 1 })).toThrowError(StatementFileError);
   });
 
   it("validates the mapping itself", () => {

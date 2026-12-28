@@ -20,6 +20,8 @@ export function readOnThread<T>(options: {
 
   const url = new URL(`./${options.worker}.${fromSources ? "ts" : "js"}`, import.meta.url);
 
+  const tooLarge = () => new StatementFileError(invalidCode, "The file is too large to read");
+
   return new Promise((resolve, reject) => {
     const worker = new Worker(url, {
       workerData: bytes,
@@ -28,8 +30,6 @@ export function readOnThread<T>(options: {
     });
 
     let done = false;
-
-    const tooLarge = () => new StatementFileError(invalidCode, "The file is too large to read");
 
     const startRss = process.memoryUsage.rss();
 

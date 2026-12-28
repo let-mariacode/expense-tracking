@@ -8,6 +8,18 @@ export interface HttpMonobankOptions {
   timeoutMs?: number;
 }
 
+async function read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+  const parsed = schema.safeParse(await response.json().catch(() => undefined));
+
+  if (!parsed.success) {
+    throw new MonobankError("unavailable", "Monobank answered with an unexpected format");
+  }
+
+  return parsed.data;
+}
+
+const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
 export function createHttpMonobankClient(options: HttpMonobankOptions = {}): MonobankClient {
   const baseUrl = options.baseUrl ?? "https://api.monobank.ua";
   const doFetch = options.fetch ?? fetch;
@@ -42,24 +54,12 @@ export function createHttpMonobankClient(options: HttpMonobankOptions = {}): Mon
     return response;
   }
 
-  async function read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
-    const parsed = schema.safeParse(await response.json().catch(() => undefined));
-
-    if (!parsed.success) {
-      throw new MonobankError("unavailable", "Monobank answered with an unexpected format");
-    }
-
-    return parsed.data;
-  }
-
   return {
     async getClientInfo(token) {
       return read(await call(token, "/personal/client-info"), clientInfoSchema);
     },
 
     async getStatement(token, { accountId, from, to }) {
-      const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
-
       const path = `/personal/statement/${encodeURIComponent(accountId)}/${seconds(from)}/${seconds(to)}`;
 
       return read(await call(token, path), statementSchema);

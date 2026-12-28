@@ -66,37 +66,37 @@ describe("requests of one account", () => {
   });
 });
 
+async function uploadSmall(user: TestClient, walletId: string) {
+  return user.upload(
+    "/transactions/import",
+    { wallet_id: walletId, bank_format: "privatbank" },
+    { name: "statement.csv", type: "text/csv", content: Buffer.from("a,b\n1,2\n") },
+  );
+}
+
+async function setUp() {
+  const app = await createTestApp(db, {}, { enqueueImport: async () => {} });
+  const user = await registerClient(app, "uploader@example.test");
+
+  const wallet = await user.post("/wallets", {
+    name: "Card",
+    type: "bank_card",
+    currency: "UAH",
+    initial_balance: "0",
+  });
+
+  return { app, user, walletId: wallet.json<{ id: string }>().id };
+}
+
 describe("import quota", () => {
-  async function upload(user: TestClient, walletId: string) {
-    return user.upload(
-      "/transactions/import",
-      { wallet_id: walletId, bank_format: "privatbank" },
-      { name: "statement.csv", type: "text/csv", content: Buffer.from("a,b\n1,2\n") },
-    );
-  }
-
-  async function setUp() {
-    const app = await createTestApp(db, {}, { enqueueImport: async () => {} });
-    const user = await registerClient(app, "uploader@example.test");
-
-    const wallet = await user.post("/wallets", {
-      name: "Card",
-      type: "bank_card",
-      currency: "UAH",
-      initial_balance: "0",
-    });
-
-    return { app, user, walletId: wallet.json<{ id: string }>().id };
-  }
-
   it("limits the files waiting to be read", async () => {
     const { app, user, walletId } = await setUp();
 
     for (let file = 0; file < MAX_UNFINISHED_IMPORTS; file++) {
-      expect((await upload(user, walletId)).statusCode).toBe(202);
+      expect((await uploadSmall(user, walletId)).statusCode).toBe(202);
     }
 
-    const refused = await upload(user, walletId);
+    const refused = await uploadSmall(user, walletId);
 
     expect(refused.statusCode).toBe(429);
     expect(refused.json()).toMatchObject({ error: { code: "import_quota" } });
@@ -108,7 +108,7 @@ describe("import quota", () => {
     const { app, user, walletId } = await setUp();
 
     for (let file = 0; file < MAX_IMPORTS_PER_DAY; file++) {
-      expect((await upload(user, walletId)).statusCode).toBe(202);
+      expect((await uploadSmall(user, walletId)).statusCode).toBe(202);
 
       await db
         .update(imports)
@@ -116,31 +116,31 @@ describe("import quota", () => {
         .where(eq(imports.userId, user.userId));
     }
 
-    expect((await upload(user, walletId)).statusCode).toBe(429);
+    expect((await uploadSmall(user, walletId)).statusCode).toBe(429);
 
     await app.close();
   });
 });
 
-describe("NBU requests", () => {
-  const service = (requestBackfill?: (dates: string[]) => Promise<void>) =>
-    createRatesService({
-      db,
-      historical,
-      current: { name: "monobank", fetchCurrentRates: async () => [] },
-      cache: createRateCache(undefined, silent),
-      logger: silent,
-      now: () => NOW,
-      requestBackfill,
-    });
-
-  const onDay = (day: number) => ({
-    id: `item-${day}`,
-    occurredAt: new Date(Date.UTC(2026, 8, 1 + day, 12)),
-    amount: "-100.00",
-    currency: "USD",
+const service = (requestBackfill?: (dates: string[]) => Promise<void>) =>
+  createRatesService({
+    db,
+    historical,
+    current: { name: "monobank", fetchCurrentRates: async () => [] },
+    cache: createRateCache(undefined, silent),
+    logger: silent,
+    now: () => NOW,
+    requestBackfill,
   });
 
+const onDay = (day: number) => ({
+  id: `item-${day}`,
+  occurredAt: new Date(Date.UTC(2026, 8, 1 + day, 12)),
+  amount: "-100.00",
+  currency: "USD",
+});
+
+describe("NBU requests", () => {
   it("are never made for a day that has not come", async () => {
     await db.execute("DELETE FROM exchange_rates");
 

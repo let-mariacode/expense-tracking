@@ -547,12 +547,12 @@ describe("deleted accounts", () => {
   });
 });
 
-describe("holds", () => {
-  const hold = (id: string, iso: string, amount: number): StatementItem => ({
-    ...movement(id, iso, amount),
-    hold: true,
-  });
+const hold = (id: string, iso: string, amount: number): StatementItem => ({
+  ...movement(id, iso, amount),
+  hold: true,
+});
 
+describe("holds", () => {
   beforeEach(async () => {
     await connect();
     clock = new Date("2026-12-08T12:00:00Z");
@@ -701,20 +701,20 @@ describe("bank details", () => {
   });
 });
 
+const check = async () => {
+  const [integration] = await db.select().from(monobankIntegrations);
+
+  return checkWebhook(
+    { db, client, cipher, publicBaseUrl: BASE_URL, logger: silent, now: () => clock },
+    integration!,
+  );
+};
+
+const later = (ms = WEBHOOK_CHECK_INTERVAL_MS + 1000) => {
+  clock = new Date(clock.getTime() + ms);
+};
+
 describe("webhook check", () => {
-  const check = async () => {
-    const [integration] = await db.select().from(monobankIntegrations);
-
-    return checkWebhook(
-      { db, client, cipher, publicBaseUrl: BASE_URL, logger: silent, now: () => clock },
-      integration!,
-    );
-  };
-
-  const later = (ms = WEBHOOK_CHECK_INTERVAL_MS + 1000) => {
-    clock = new Date(clock.getTime() + ms);
-  };
-
   beforeEach(async () => {
     await connect();
   });
@@ -840,13 +840,13 @@ describe("webhook logging", () => {
   });
 });
 
+const listWallets = async () =>
+  (await alice.get("/wallets")).json<{
+    wallets: { id: string; name: string; type: string; kind: string; balance: string }[];
+  }>().wallets;
+
 describe("jars", () => {
   const jar = { id: "jar-1", title: "Trip", currencyCode: 980, balance: 250_000 };
-
-  const wallets = async () =>
-    (await alice.get("/wallets")).json<{
-      wallets: { id: string; name: string; type: string; kind: string; balance: string }[];
-    }>().wallets;
 
   it("makes each jar a wallet marked as a jar, with the jar's balance", async () => {
     bank.jars = [jar];
@@ -856,7 +856,7 @@ describe("jars", () => {
     expect(res.statusCode).toBe(201);
     expect(res.json().accounts.map((a: { kind: string }) => a.kind)).toEqual(["regular", "jar"]);
 
-    const jarWallet = (await wallets()).find((w) => w.kind === "jar");
+    const jarWallet = (await listWallets()).find((w) => w.kind === "jar");
 
     expect(jarWallet).toMatchObject({
       name: "Monobank jar Trip",
@@ -864,7 +864,7 @@ describe("jars", () => {
       balance: "2500.00",
     });
 
-    expect((await wallets()).filter((w) => w.kind === "regular")).toHaveLength(1);
+    expect((await listWallets()).filter((w) => w.kind === "regular")).toHaveLength(1);
   });
 
   it("matches the same jar again and skips a jar in an unsupported currency", async () => {
@@ -873,7 +873,7 @@ describe("jars", () => {
     await connect();
     await connect();
 
-    expect((await wallets()).filter((w) => w.kind === "jar")).toHaveLength(1);
+    expect((await listWallets()).filter((w) => w.kind === "jar")).toHaveLength(1);
     expect(await db.select().from(monobankAccounts)).toHaveLength(2);
   });
 
@@ -911,33 +911,33 @@ describe("jars", () => {
   });
 });
 
+const cafeHold = (id: string, iso: string, amount: number): StatementItem => ({
+  ...movement(id, iso, amount),
+  description: "Cafe",
+  hold: true,
+});
+
+const final = (amount: number): StatementItem => ({
+  ...movement("final", "2026-12-08T11:05:00Z", amount),
+  description: "Cafe",
+});
+
+async function replaceWith(items: StatementItem[]) {
+  clock = new Date("2026-12-08T13:00:00Z");
+  bank.items = items;
+  await sync();
+}
+
+const live = async () => (await alice.get("/transactions")).json().transactions;
+
 describe("what the user added to a hold", () => {
-  const hold = (id: string, iso: string, amount: number): StatementItem => ({
-    ...movement(id, iso, amount),
-    description: "Cafe",
-    hold: true,
-  });
-
-  const final = (amount: number): StatementItem => ({
-    ...movement("final", "2026-12-08T11:05:00Z", amount),
-    description: "Cafe",
-  });
-
   beforeEach(async () => {
     await connect();
     clock = new Date("2026-12-08T12:00:00Z");
   });
 
-  async function replaceWith(items: StatementItem[]) {
-    clock = new Date("2026-12-08T13:00:00Z");
-    bank.items = items;
-    await sync();
-  }
-
-  const live = async () => (await alice.get("/transactions")).json().transactions;
-
   it("moves the chosen category and the parts onto the confirmed movement", async () => {
-    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+    await push(cafeHold("h1", "2026-12-08T11:00:00Z", -5_000));
 
     const [pending] = await live();
 
@@ -966,7 +966,7 @@ describe("what the user added to a hold", () => {
   });
 
   it("removes nothing on an empty answer", async () => {
-    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+    await push(cafeHold("h1", "2026-12-08T11:00:00Z", -5_000));
 
     await replaceWith([]);
 
@@ -974,7 +974,7 @@ describe("what the user added to a hold", () => {
   });
 
   it("brings back a removed hold that the bank lists again", async () => {
-    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+    await push(cafeHold("h1", "2026-12-08T11:00:00Z", -5_000));
 
     const other = movement("o1", "2026-12-08T11:30:00Z", -1_000);
 
@@ -982,7 +982,7 @@ describe("what the user added to a hold", () => {
 
     expect(await live()).toHaveLength(1);
 
-    await push(hold("h1", "2026-12-08T11:00:00Z", -5_000));
+    await push(cafeHold("h1", "2026-12-08T11:00:00Z", -5_000));
 
     expect(await live()).toHaveLength(2);
     expect((await wallet()).balance).toBe("9940.00");

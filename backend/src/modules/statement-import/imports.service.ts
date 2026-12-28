@@ -76,12 +76,12 @@ export function cleanFilename(filename: string): string {
   return cleaned.slice(0, 255) || "statement";
 }
 
+const busy = () => new AppError(429, "server_busy", "The server is busy, try again in a moment");
+
 export function createImportsService(deps: { db: Database; enqueue: EnqueueImport }) {
   const { db, enqueue } = deps;
 
   const repo: ImportsRepository = createImportsRepository(db);
-
-  const busy = () => new AppError(429, "server_busy", "The server is busy, try again in a moment");
 
   const inPreviewTurn = createTurns(MAX_QUEUED_PREVIEWS, busy);
   const inAccountTurn = createKeyedTurns(MAX_PREVIEWS_PER_ACCOUNT, busy);

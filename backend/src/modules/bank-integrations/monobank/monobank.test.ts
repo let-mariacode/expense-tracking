@@ -154,22 +154,22 @@ describe("statement item mapping", () => {
   });
 });
 
+const respond = (status: number, body: unknown) => {
+  const calls: { url: string; init: RequestInit | undefined }[] = [];
+
+  const client = createHttpMonobankClient({
+    baseUrl: "https://bank.test",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+
+      return new Response(JSON.stringify(body), { status });
+    },
+  });
+
+  return { client, calls };
+};
+
 describe("HTTP client (mocked responses only)", () => {
-  const respond = (status: number, body: unknown) => {
-    const calls: { url: string; init: RequestInit | undefined }[] = [];
-
-    const client = createHttpMonobankClient({
-      baseUrl: "https://bank.test",
-      fetch: async (url, init) => {
-        calls.push({ url: String(url), init });
-
-        return new Response(JSON.stringify(body), { status });
-      },
-    });
-
-    return { client, calls };
-  };
-
   const range = { accountId: "a/b", from: new Date(1_000_000), to: new Date(2_000_000) };
 
   it("calls the documented statement path with the token header", async () => {

@@ -99,6 +99,8 @@ describe("login rate limits", () => {
   });
 });
 
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
 describe("access tokens of an account", () => {
   it("stop working once the account is deleted", async () => {
     const app = await createTestApp(db);
@@ -139,8 +141,6 @@ describe("access tokens of an account", () => {
     const second = (await login(app, "sessions@example.test", PASSWORD, "203.0.113.1")).json<{
       tokens: { access_token: string };
     }>();
-
-    const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
     const changed = await app.inject({
       method: "POST",

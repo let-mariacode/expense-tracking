@@ -133,16 +133,16 @@ describe("parseDateTimeCell", () => {
   });
 });
 
-describe("zonedTimeToUtc around clock changes", () => {
-  const local = (month: number, day: number, hour: number, minute = 0) => ({
-    year: 2026,
-    month,
-    day,
-    hour,
-    minute,
-    second: 0,
-  });
+const local = (month: number, day: number, hour: number, minute = 0) => ({
+  year: 2026,
+  month,
+  day,
+  hour,
+  minute,
+  second: 0,
+});
 
+describe("zonedTimeToUtc around clock changes", () => {
   it("reads a time that happens twice as its first occurrence", () => {
     expect(zonedTimeToUtc(local(10, 25, 3, 30), "Europe/Kyiv").toISOString()).toBe(
       "2026-10-25T00:30:00.000Z",

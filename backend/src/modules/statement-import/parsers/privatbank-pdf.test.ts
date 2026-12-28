@@ -22,6 +22,8 @@ const right = (text: string, edge: number): PdfCell => ({
   x1: edge,
 });
 
+const optionalCell = (value: string | undefined) => (value ? [cell(value, 200)] : []);
+
 class Page {
   private y = 700;
   readonly lines: PdfLine[] = [];
@@ -89,14 +91,18 @@ class Page {
 
     const rest = [right(amounts.fee, 454), right("0,00", 492), right(amounts.balance, 562)];
 
-    const text = (value: string | undefined) => (value ? [cell(value, 200)] : []);
-
     if (options.moneyOnTime) {
-      this.line(cell(date, 33), ...text(options.onDate), operation);
-      this.line(cell(time, 33), ...text(options.onTime), cell(currency, 351), card, ...rest);
+      this.line(cell(date, 33), ...optionalCell(options.onDate), operation);
+      this.line(
+        cell(time, 33),
+        ...optionalCell(options.onTime),
+        cell(currency, 351),
+        card,
+        ...rest,
+      );
     } else {
-      this.line(cell(date, 33), ...text(options.onDate), operation, card, ...rest);
-      this.line(cell(time, 33), ...text(options.onTime), cell(currency, 351));
+      this.line(cell(date, 33), ...optionalCell(options.onDate), operation, card, ...rest);
+      this.line(cell(time, 33), ...optionalCell(options.onTime), cell(currency, 351));
     }
 
     return this;

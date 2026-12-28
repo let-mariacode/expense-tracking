@@ -651,18 +651,20 @@ describe("OpenAPI", () => {
   });
 });
 
+const errorCode = (res: { json: () => unknown }) =>
+  (res.json() as { error: { code: string } }).error.code;
+
+const quick = (walletId: string, extra: object = {}, key?: string) =>
+  app.inject({
+    method: "POST",
+    url: "/api/v1/transactions/quick",
+    headers: { ...alice.headers, ...(key ? { "idempotency-key": key } : {}) },
+    payload: { wallet_id: walletId, amount: "-10.00", description: "x", ...extra },
+  });
+
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
 describe("limits of manual entry", () => {
-  const code = (res: { json: () => unknown }) =>
-    (res.json() as { error: { code: string } }).error.code;
-
-  const quick = (walletId: string, extra: object = {}, key?: string) =>
-    app.inject({
-      method: "POST",
-      url: "/api/v1/transactions/quick",
-      headers: { ...alice.headers, ...(key ? { "idempotency-key": key } : {}) },
-      payload: { wallet_id: walletId, amount: "-10.00", description: "x", ...extra },
-    });
-
   it("creates one row for a repeated Idempotency-Key, and refuses it for another request", async () => {
     const wallet = await createWallet(alice);
 
@@ -676,7 +678,7 @@ describe("limits of manual entry", () => {
     const other = await quick(wallet.id, { amount: "-11.00" }, "key-00000001");
 
     expect(other.statusCode).toBe(409);
-    expect(code(other)).toBe("idempotency_key_reused");
+    expect(errorCode(other)).toBe("idempotency_key_reused");
 
     expect((await quick(wallet.id)).statusCode).toBe(201);
     expect(await db.select().from(transactions)).toHaveLength(2);
@@ -690,20 +692,18 @@ describe("limits of manual entry", () => {
     const over = await quick(wallet.id, { amount: "999999999999.99" });
 
     expect(over.statusCode).toBe(400);
-    expect(code(over)).toBe("balance_out_of_range");
+    expect(errorCode(over)).toBe("balance_out_of_range");
     expect(await db.select().from(transactions)).toHaveLength(1);
 
     const patched = await alice.patch(`/wallets/${wallet.id}`, {
       initial_balance: "999999999999.99",
     });
 
-    expect(code(patched)).toBe("balance_out_of_range");
+    expect(errorCode(patched)).toBe("balance_out_of_range");
   });
 
   it("takes dates up to tomorrow", async () => {
     const wallet = await createWallet(alice);
-
-    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
     expect((await quick(wallet.id, { occurred_at: inDays(1) })).statusCode).toBe(201);
 
@@ -767,30 +767,30 @@ describe("payee name and query strings", () => {
   });
 });
 
+const listRows = async () =>
+  (await alice.get("/transactions")).json<{ transactions: Record<string, unknown>[] }>()
+    .transactions;
+
+const postTransfer = (body: object, key?: string) =>
+  app.inject({
+    method: "POST",
+    url: "/api/v1/transactions/transfer",
+    headers: { ...alice.headers, ...(key ? { "idempotency-key": key } : {}) },
+    payload: body,
+  });
+
+async function pair(currency = "UAH") {
+  const from = await createWallet(alice, { name: "From" });
+  const to = await createWallet(alice, { name: "To", currency });
+
+  return { from_wallet_id: from.id, to_wallet_id: to.id, amount: "100" };
+}
+
 describe("creating a transfer in one request", () => {
-  const rows = async () =>
-    (await alice.get("/transactions")).json<{ transactions: Record<string, unknown>[] }>()
-      .transactions;
-
-  const post = (body: object, key?: string) =>
-    app.inject({
-      method: "POST",
-      url: "/api/v1/transactions/transfer",
-      headers: { ...alice.headers, ...(key ? { "idempotency-key": key } : {}) },
-      payload: body,
-    });
-
-  async function pair(currency = "UAH") {
-    const from = await createWallet(alice, { name: "From" });
-    const to = await createWallet(alice, { name: "To", currency });
-
-    return { from_wallet_id: from.id, to_wallet_id: to.id, amount: "100" };
-  }
-
   it("stores both sides, linked and dated alike, once per key", async () => {
     const body = { ...(await pair()), occurred_at: "2026-12-01T10:00:00.000Z" };
 
-    const first = await post(body, "transfer-key-1");
+    const first = await postTransfer(body, "transfer-key-1");
 
     expect(first.statusCode).toBe(201);
 
@@ -807,17 +807,17 @@ describe("creating a transfer in one request", () => {
       transfer_transaction_id: transaction.id,
     });
 
-    expect((await post(body, "transfer-key-1")).json().counterpart.id).toBe(counterpart.id);
-    expect(await rows()).toHaveLength(2);
-    expect((await post({ ...body, amount: "5" }, "transfer-key-1")).statusCode).toBe(409);
+    expect((await postTransfer(body, "transfer-key-1")).json().counterpart.id).toBe(counterpart.id);
+    expect(await listRows()).toHaveLength(2);
+    expect((await postTransfer({ ...body, amount: "5" }, "transfer-key-1")).statusCode).toBe(409);
   });
 
   it("needs the credited amount when the currencies differ", async () => {
     const body = await pair("USD");
 
-    expect((await post(body)).statusCode).toBe(400);
+    expect((await postTransfer(body)).statusCode).toBe(400);
 
-    const done = await post({ ...body, received_amount: "2.40" });
+    const done = await postTransfer({ ...body, received_amount: "2.40" });
 
     expect(done.json().counterpart).toMatchObject({ amount: "2.40", currency: "USD" });
   });
@@ -825,17 +825,19 @@ describe("creating a transfer in one request", () => {
   it("stores nothing when the second side cannot be stored", async () => {
     const body = await pair("JPY");
 
-    expect((await post({ ...body, received_amount: "1.5" })).statusCode).toBe(400);
-    expect(await rows()).toHaveLength(0);
+    expect((await postTransfer({ ...body, received_amount: "1.5" })).statusCode).toBe(400);
+    expect(await listRows()).toHaveLength(0);
   });
 
   it("refuses one wallet twice, a negative amount and another user's wallet", async () => {
     const body = await pair();
     const other = await createWallet(bob);
 
-    expect((await post({ ...body, to_wallet_id: body.from_wallet_id })).statusCode).toBe(400);
-    expect((await post({ ...body, amount: "-100" })).statusCode).toBe(400);
-    expect((await post({ ...body, to_wallet_id: other.id })).statusCode).toBe(404);
-    expect(await rows()).toHaveLength(0);
+    expect((await postTransfer({ ...body, to_wallet_id: body.from_wallet_id })).statusCode).toBe(
+      400,
+    );
+    expect((await postTransfer({ ...body, amount: "-100" })).statusCode).toBe(400);
+    expect((await postTransfer({ ...body, to_wallet_id: other.id })).statusCode).toBe(404);
+    expect(await listRows()).toHaveLength(0);
   });
 });

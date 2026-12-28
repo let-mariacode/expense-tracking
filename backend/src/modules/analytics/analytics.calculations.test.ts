@@ -252,9 +252,9 @@ describe("trend with refunds", () => {
   });
 });
 
-describe("shareRefund", () => {
-  const parts = (...amounts: string[]) => amounts.map((amount) => ({ amount }));
+const parts = (...amounts: string[]) => amounts.map((amount) => ({ amount }));
 
+describe("shareRefund", () => {
   it.each([
     ["10.00", ["-33.33", "-33.33", "-33.34"], "UAH", ["3.33", "3.33", "3.34"]],
     ["0.02", ["-1.00", "-1.00", "-1.00"], "UAH", ["0.00", "0.00", "0.02"]],

@@ -46,7 +46,9 @@ export function detectDelimiter(text: string, headerRow?: number): string {
     lines++;
   };
 
-  for (let index = 0; index < text.length && lines < limit; index++) {
+  for (let index = 0; index < text.length; index++) {
+    if (lines >= limit) break;
+
     const char = text[index] as string;
 
     if (char === '"') inQuotes = !inQuotes;

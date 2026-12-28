@@ -80,22 +80,22 @@ function movements(account: MonobankAccount, from: Date, to: Date): StatementIte
   return items;
 }
 
-export function createFakeMonobankClient(): MonobankClient {
-  const check = (token: string) => {
-    if (!token.startsWith(FAKE_TOKEN_PREFIX)) {
-      throw new MonobankError("invalid_token", "Monobank refused the token");
-    }
-  };
+const checkToken = (token: string) => {
+  if (!token.startsWith(FAKE_TOKEN_PREFIX)) {
+    throw new MonobankError("invalid_token", "Monobank refused the token");
+  }
+};
 
+export function createFakeMonobankClient(): MonobankClient {
   return {
     async getClientInfo(token) {
-      check(token);
+      checkToken(token);
 
       return { clientId: "fake-client", accounts: [...FAKE_ACCOUNTS], jars: [FAKE_JAR] };
     },
 
     async getStatement(token, { accountId, from, to }) {
-      check(token);
+      checkToken(token);
 
       const jar = accountId === FAKE_JAR.id ? { ...FAKE_JAR, type: "jar" } : undefined;
 
@@ -107,7 +107,7 @@ export function createFakeMonobankClient(): MonobankClient {
     },
 
     async setWebhook(token) {
-      check(token);
+      checkToken(token);
     },
   };
 }

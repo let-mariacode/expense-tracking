@@ -266,10 +266,10 @@ function zipWithRaw(name: string, packed: Buffer, declaredSize: number): Buffer 
   return Buffer.concat([local, nameBytes, packed, entry, nameBytes, end]);
 }
 
-describe("hostile XLSX files", () => {
-  const sheetOf = (body: string) =>
-    zipOf(workbookParts(`<worksheet><sheetData>${body}</sheetData></worksheet>`));
+const sheetOf = (body: string) =>
+  zipOf(workbookParts(`<worksheet><sheetData>${body}</sheetData></worksheet>`));
 
+describe("hostile XLSX files", () => {
   it.each([
     ["rows", "<row>"],
     ["cells", '<row r="1"><c r="A1">'],
