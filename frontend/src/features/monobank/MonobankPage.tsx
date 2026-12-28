@@ -20,6 +20,7 @@ import { walletsQueryKey } from "@/features/wallets/queries.ts";
 import { walletColor, currencySymbol } from "@/features/wallets/view.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { CARD, FORM_SELECT } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { monobankErrorKey } from "./errors.ts";
@@ -29,10 +30,6 @@ import { useCooldown } from "./use-cooldown.ts";
 import { formatAgo, lastSyncedAt, loadingAccounts, syncProgress } from "./view.ts";
 
 const HISTORY_OPTIONS = [0, 1, 3, 6, 12, 24, 120] as const;
-
-const CARD = "rounded-24 border border-border bg-card";
-
-const SELECT = "h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
 type Account = MonobankStatus["accounts"][number];
 
@@ -169,7 +166,7 @@ function HistorySelect(props: {
         <NativeSelect
           id={props.id}
           className="w-full"
-          fieldClassName={SELECT}
+          fieldClassName={FORM_SELECT}
           value={String(props.value)}
           onChange={(event) => props.onChange(Number(event.target.value))}
         >
@@ -188,7 +185,7 @@ function HistorySelect(props: {
       <NativeSelect
         id={props.id}
         className="w-full"
-        fieldClassName={SELECT}
+        fieldClassName={FORM_SELECT}
         value={String(props.value)}
         onChange={(event) => props.onChange(Number(event.target.value))}
       >

@@ -90,7 +90,6 @@ export function createWalletsService(deps: { db: Database }) {
       }
 
       await db.transaction(async (tx) => {
-        // Wallets that shared a name before this check keep it until one is renamed.
         if (name !== undefined && normalizeText(name) !== normalizeText(wallet.name)) {
           await assertNameFree(tx, userId, name);
         }

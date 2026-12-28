@@ -4,7 +4,7 @@ import type {
   TransactionRow,
   TransactionSplitRow,
 } from "../../infrastructure/database/schema/index.js";
-import { AppError, invalidField, notFound } from "../../shared/errors/app-error.js";
+import { AppError, invalidField } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { hasValidMinorUnits, serializeMoney } from "../../shared/money/money.js";
 import { createCategoriesRepository } from "../categories/categories.repository.js";
@@ -12,6 +12,7 @@ import { categoryNotFound } from "../categories/categories.service.js";
 import { kindOf } from "../categorization/apply.js";
 
 import { assertCategoryFits } from "./category-kind.js";
+import { transactionNotFound } from "./errors.js";
 import { createSplitsRepository } from "./splits.repository.js";
 import { createTransactionsRepository } from "./transactions.repository.js";
 
@@ -24,8 +25,6 @@ export interface SplitInput {
 export const MIN_SPLIT_PARTS = 2;
 
 export const MAX_SPLIT_PARTS = 20;
-
-const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
 
 function describe(parts: readonly TransactionSplitRow[], currency: string): string | null {
   if (parts.length === 0) return null;

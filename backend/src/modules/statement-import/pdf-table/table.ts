@@ -2,20 +2,15 @@ import { StatementFileError, type Grid, type PdfCell, type PdfLine } from "../ty
 
 import { headerScore, signatureOf, startsWithDate } from "./header.js";
 
-// Lines of one operation or of one header stand this close together, in points.
 const NEAR = 30;
 
-// A header may be wrapped onto a second and a third line.
 const HEADER_EXTRA_LINES = 2;
 
-// How far below a header its first operation may start.
 const LOOK_AHEAD = 6;
 
 export interface PdfTable {
-  /** 1-based number of the header among the text lines of the file. */
   headerLine: number;
   columns: string[];
-  /** The header and then one row for each operation. */
   grid: Grid;
 }
 
@@ -40,7 +35,6 @@ const near = (above: PdfLine, below: PdfLine) =>
 const hasDate = (line: PdfLine) => line.cells.some((cell) => startsWithDate(cell.text));
 
 function findHeader(lines: readonly PdfLine[], known: ReadonlySet<string>): number {
-  // A header the user has confirmed before is found even when its words are not in the dictionary.
   const saved = lines.findIndex((line) =>
     known.has(signatureOf(line.cells.map((cell) => cell.text))),
   );
@@ -64,7 +58,6 @@ function findHeader(lines: readonly PdfLine[], known: ReadonlySet<string>): numb
 
 const TIME = /^\d{1,2}:\d{2}(:\d{2})?$/;
 
-/** Writes a date in one of the forms the generic parser reads. */
 function cleanDate(text: string): string {
   return text
     .replace(
@@ -84,10 +77,6 @@ function cleanDate(text: string): string {
     .trim();
 }
 
-/**
- * Reads the table of operations of an unknown layout: the header gives the columns, a line with a
- * date starts an operation and the close lines below it continue its texts.
- */
 export function readTable(
   lines: readonly PdfLine[],
   options: {
@@ -161,7 +150,6 @@ export function readTable(
     if (!row || !previous || !near(previous, line)) continue;
 
     for (const [index, text] of placed) {
-      // Only texts and the time under a date continue an operation: never a figure.
       const isTime = TIME.test(text) && startsWithDate(row[index] ?? "");
 
       if (isTime || texts.has(index)) row[index] = row[index] ? `${row[index]} ${text}` : text;

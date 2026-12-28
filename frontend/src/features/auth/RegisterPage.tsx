@@ -32,12 +32,12 @@ export function RegisterPage() {
   const [baseCurrency, setBaseCurrency] = useState(DEFAULT_BASE_CURRENCY);
   const [errors, setErrors] = useState<Record<string, TranslationKey>>({});
 
-  // Set while the code from the letter is awaited.
   const [waiting, setWaiting] = useState<{
     email: string;
     password: string;
     base_currency: string;
   }>();
+
   const [resent, setResent] = useState(false);
 
   const register = useMutation({
@@ -65,7 +65,6 @@ export function RegisterPage() {
       setResent(false);
       setErrors(fieldErrorKeys(error));
 
-      // Asked too soon: the code of the earlier letter still works, so let it be typed in.
       if (code === undefined && error instanceof ApiError && error.code === "rate_limited") {
         setWaiting(input);
       }

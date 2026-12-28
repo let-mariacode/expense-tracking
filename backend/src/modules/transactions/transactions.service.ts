@@ -1,336 +1,33 @@
 import { and, eq } from "drizzle-orm";
 
 import type { Database } from "../../infrastructure/database/client.js";
-import type {
-  AuditChanges,
-  CategoryRow,
-  TransactionRow,
-  WalletRow,
-} from "../../infrastructure/database/schema/index.js";
+import type { TransactionRow, WalletRow } from "../../infrastructure/database/schema/index.js";
 import { wallets } from "../../infrastructure/database/schema/index.js";
-import { AppError, invalidField, notFound } from "../../shared/errors/app-error.js";
+import { AppError, invalidField } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
-import { serializeMoney } from "../../shared/money/money.js";
 import { normalizeText } from "../../shared/text/normalize.js";
-import { createCategoriesRepository } from "../categories/categories.repository.js";
-import { categoryNotFound } from "../categories/categories.service.js";
 import { applyCategories, kindOf } from "../categorization/apply.js";
-import { createWalletsRepository } from "../wallets/wallets.repository.js";
-import { walletNotFound } from "../wallets/wallets.service.js";
 
 import { resolveAmounts } from "./amounts.js";
+import { diff } from "./audit-diff.js";
 import { assertCategoryFits } from "./category-kind.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
+import { transactionNotFound } from "./errors.js";
+import {
+  type NewTransactionInput,
+  type NewTransferInput,
+  type TransactionChanges,
+} from "./inputs.js";
 import { assertBalanceInRange, assertNotTooFarAhead, claimKey, completeKey } from "./limits.js";
+import { reversed, insertManual, lockWallet, lockCategory } from "./manual-entry.js";
+import { checkRefundsFit, checkRefundLink, unlinkRefunds, relinkRefund } from "./refund-links.js";
 import { createSplitsRepository } from "./splits.repository.js";
 import { sumOf } from "./splits.service.js";
 import {
   createTransactionsRepository,
   type TransactionFilters,
-  type TransactionsRepository,
 } from "./transactions.repository.js";
-
-export interface NewTransactionInput {
-  walletId: string;
-  amount: string;
-  currency?: string | undefined;
-  settlementAmount?: string | undefined;
-  description: string;
-  categoryId?: string | null | undefined;
-  occurredAt?: Date | undefined;
-}
-
-export interface NewTransferInput {
-  fromWalletId: string;
-  toWalletId: string;
-  amount: string;
-  receivedAmount?: string | undefined;
-  description: string;
-  occurredAt?: Date | undefined;
-}
-
-export interface TransactionChanges {
-  walletId?: string | undefined;
-  amount?: string | undefined;
-  currency?: string | undefined;
-  settlementAmount?: string | undefined;
-  description?: string | undefined;
-  merchantName?: string | null | undefined;
-  categoryId?: string | null | undefined;
-  occurredAt?: Date | undefined;
-  refundOf?: string | null | undefined;
-}
-
-const AUDITED: Record<string, (row: TransactionRow) => string | null> = {
-  merchant_name: (row) => row.merchantName,
-  wallet_id: (row) => row.walletId,
-  occurred_at: (row) => row.occurredAt.toISOString(),
-  amount: (row) => serializeMoney(new Decimal(row.amount), row.currency),
-  currency: (row) => row.currency,
-  settlement_amount: (row) =>
-    serializeMoney(new Decimal(row.settlementAmount), row.settlementCurrency),
-  settlement_currency: (row) => row.settlementCurrency,
-  description: (row) => row.description,
-  category_id: (row) => row.categoryId,
-  transfer_transaction_id: (row) => row.transferTransactionId,
-  refund_of: (row) => row.refundOfTransactionId,
-};
-
-function diff(before: TransactionRow | null, after: TransactionRow | null): AuditChanges {
-  const changes: AuditChanges = {};
-
-  for (const [field, read] of Object.entries(AUDITED)) {
-    const from = before ? read(before) : null;
-    const to = after ? read(after) : null;
-
-    if (from !== to) changes[field] = { from, to };
-  }
-
-  return changes;
-}
-
-interface LockedPair {
-  row: TransactionRow;
-  counterpart: TransactionRow | undefined;
-}
-
-class TransferLinkChanged extends Error {}
-
-const LOCK_ATTEMPTS = 5;
-
-async function lockWithCounterpart(tx: Database, userId: string, id: string): Promise<LockedPair> {
-  for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt++) {
-    const seen = await createTransactionsRepository(tx).find(userId, id);
-
-    if (!seen) throw transactionNotFound();
-
-    const ids = seen.transferTransactionId ? [id, seen.transferTransactionId] : [id];
-
-    try {
-      return await tx.transaction(async (savepoint) => {
-        const rows = await createTransactionsRepository(savepoint).findManyForUpdate(userId, ids);
-
-        const row = rows.find((candidate) => candidate.id === id);
-
-        if (!row) throw transactionNotFound();
-
-        if (row.transferTransactionId === null) return { row, counterpart: undefined };
-
-        const counterpart = rows.find((candidate) => candidate.id === row.transferTransactionId);
-
-        if (!counterpart) throw new TransferLinkChanged();
-
-        return { row, counterpart };
-      });
-    } catch (err) {
-      if (!(err instanceof TransferLinkChanged)) throw err;
-    }
-  }
-
-  throw new AppError(409, "transaction_changed", "The transaction was changed, try again");
-}
-
-async function unlinkPair(
-  repo: TransactionsRepository,
-  userId: string,
-  first: TransactionRow,
-  second: TransactionRow,
-): Promise<{ transaction: TransactionRow; counterpart: TransactionRow }> {
-  const transaction = await repo.update(userId, first.id, { transferTransactionId: null });
-  const counterpart = await repo.update(userId, second.id, { transferTransactionId: null });
-
-  for (const [before, after] of [
-    [first, transaction],
-    [second, counterpart],
-  ] as const) {
-    await repo.addAuditEntry({
-      userId,
-      transactionId: before.id,
-      action: "update",
-      changes: diff(before, after),
-    });
-  }
-
-  return { transaction, counterpart };
-}
-
-function checkRefundsFit(purchase: TransactionRow, refunds: readonly TransactionRow[]): void {
-  if (refunds.some((refund) => refund.settlementCurrency !== purchase.settlementCurrency)) {
-    throw new AppError(
-      409,
-      "refund_currency_mismatch",
-      "A refund and its purchase must be settled in the same currency",
-    );
-  }
-
-  const returned = refunds.reduce(
-    (sum, refund) => sum.plus(new Decimal(refund.settlementAmount)),
-    new Decimal(0),
-  );
-
-  if (returned.gt(new Decimal(purchase.settlementAmount).negated())) {
-    throw new AppError(
-      409,
-      "refund_exceeds_purchase",
-      "The refunds of a purchase cannot add up to more than the purchase",
-    );
-  }
-}
-
-/** Checks the link of `refund` as it is about to be stored, holding the purchase until commit. */
-async function checkRefundLink(
-  repo: TransactionsRepository,
-  userId: string,
-  refund: TransactionRow,
-  purchaseId: string,
-): Promise<void> {
-  if (purchaseId === refund.id) {
-    throw new AppError(400, "refund_same_transaction", "A refund cannot refer to itself");
-  }
-
-  if (new Decimal(refund.settlementAmount).lte(0) || refund.transferTransactionId) {
-    throw new AppError(
-      409,
-      "refund_must_be_income",
-      "Only money coming in, and not a transfer, can be a refund",
-    );
-  }
-
-  const purchase = await repo.findForUpdate(userId, purchaseId);
-
-  if (!purchase) throw transactionNotFound();
-
-  if (new Decimal(purchase.settlementAmount).gte(0) || purchase.transferTransactionId) {
-    throw new AppError(
-      409,
-      "refund_target_must_be_purchase",
-      "A refund can only refer to a purchase: money out, not a transfer",
-    );
-  }
-
-  const others = (await repo.refundsOf(userId, purchase.id)).filter((row) => row.id !== refund.id);
-
-  checkRefundsFit(purchase, [...others, refund]);
-}
-
-/** Removes the refund links that point at a row which stops being a purchase. */
-async function unlinkRefunds(
-  repo: TransactionsRepository,
-  userId: string,
-  purchaseId: string,
-): Promise<string[]> {
-  const refunds = await repo.refundsOf(userId, purchaseId);
-
-  for (const before of refunds) {
-    const after = await repo.update(userId, before.id, { refundOfTransactionId: null });
-
-    await repo.addAuditEntry({
-      userId,
-      transactionId: before.id,
-      action: "update",
-      changes: diff(before, after),
-    });
-  }
-
-  return refunds.map((refund) => refund.id);
-}
-
-/** Sets the link of `refund` to `purchaseId` if it still holds by the rules, and says whether. */
-async function relinkRefund(
-  repo: TransactionsRepository,
-  userId: string,
-  refund: TransactionRow,
-  purchaseId: string,
-): Promise<boolean> {
-  try {
-    await checkRefundLink(repo, userId, refund, purchaseId);
-  } catch (err) {
-    if (err instanceof AppError) return false;
-
-    throw err;
-  }
-
-  return true;
-}
-
-const reversed = (amount: string) => new Decimal(amount).negated().toFixed();
-
-/** Stores a hand-entered row with its history; the wallet must already be locked. */
-async function insertManual(
-  tx: Database,
-  userId: string,
-  wallet: WalletRow,
-  input: Omit<NewTransactionInput, "walletId">,
-): Promise<TransactionRow> {
-  const currency = input.currency ?? wallet.currency;
-
-  const amounts = resolveAmounts({
-    amount: input.amount,
-    currency,
-    walletCurrency: wallet.currency,
-    settlementAmount: input.settlementAmount,
-  });
-
-  const repo = createTransactionsRepository(tx);
-
-  const row = await repo.insert({
-    userId,
-    walletId: wallet.id,
-    source: "manual",
-    occurredAt: input.occurredAt ?? new Date(),
-    ...amounts,
-    currency,
-    settlementCurrency: wallet.currency,
-    description: input.description,
-    normalizedDescription: normalizeText(input.description),
-    categoryId: input.categoryId ?? null,
-    categorySource: input.categoryId ? "manual" : null,
-    categoryOverridden: Boolean(input.categoryId),
-  });
-
-  await repo.addAuditEntry({
-    userId,
-    transactionId: row.id,
-    action: "create",
-    changes: diff(null, row),
-  });
-
-  await assertBalanceInRange(tx, wallet.id);
-
-  return row;
-}
-
-const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
-
-async function lockWallet(
-  tx: Database,
-  userId: string,
-  walletId: string,
-  options: { mustBeActive: boolean },
-): Promise<WalletRow> {
-  // Writers of one wallet take turns, so that its balance limit is checked against all of them.
-  const wallet = await createWalletsRepository(tx).findOwned(userId, walletId, "no key update");
-
-  if (!wallet) throw walletNotFound();
-
-  if (options.mustBeActive && wallet.archivedAt) {
-    throw new AppError(409, "wallet_archived", "The wallet is archived");
-  }
-
-  return wallet;
-}
-
-async function lockCategory(
-  tx: Database,
-  userId: string,
-  categoryId: string,
-): Promise<CategoryRow> {
-  const category = await createCategoriesRepository(tx).findVisible(userId, categoryId, "share");
-
-  if (!category) throw categoryNotFound();
-
-  return category;
-}
+import { lockWithCounterpart, unlinkPair } from "./transfer-links.js";
 
 export function createTransactionsService(deps: { db: Database }) {
   const { db } = deps;
@@ -377,7 +74,6 @@ export function createTransactionsService(deps: { db: Database }) {
         if (idempotencyKey !== undefined) {
           const known = await claimKey(tx, userId, idempotencyKey, input);
 
-          // The row of the first request is returned even if it has been deleted since.
           if (known) {
             const [row] = await createTransactionsRepository(tx).findAnyForUpdate(userId, [known]);
 
@@ -416,7 +112,6 @@ export function createTransactionsService(deps: { db: Database }) {
       });
     },
 
-    /** Both sides of a transfer and the link between them: all of it is stored, or nothing. */
     async createTransfer(
       userId: string,
       input: NewTransferInput,
@@ -433,7 +128,6 @@ export function createTransactionsService(deps: { db: Database }) {
       return db.transaction(async (tx) => {
         const repo = createTransactionsRepository(tx);
 
-        // One key covers both rows: the second one is kept under a name derived from it.
         const incomingKey = `${idempotencyKey}:in`;
 
         if (idempotencyKey !== undefined) {
@@ -548,7 +242,6 @@ export function createTransactionsService(deps: { db: Database }) {
         if (merchantName !== undefined) {
           values.merchantName = merchantName;
 
-          // A purchase whose payee the user has named is no longer unclear.
           if (merchantName && before.merchantFlag === "unclear") values.merchantFlag = "none";
         }
 
@@ -621,7 +314,6 @@ export function createTransactionsService(deps: { db: Database }) {
           });
 
           if (changes.occurredAt) {
-            // A row that already lies further ahead can still be edited without moving it.
             if (changes.occurredAt.getTime() !== before.occurredAt.getTime()) {
               await assertNotTooFarAhead(tx, userId, changes.occurredAt);
             }
@@ -639,7 +331,6 @@ export function createTransactionsService(deps: { db: Database }) {
 
         const next = { ...before, ...values } as TransactionRow;
 
-        // A category the user chose must still suit the direction; automatic ones are redone below.
         const directionChanges = kindOf(next) !== kindOf(before);
 
         if (
@@ -658,7 +349,6 @@ export function createTransactionsService(deps: { db: Database }) {
           next.settlementCurrency !== before.settlementCurrency ||
           !new Decimal(next.settlementAmount).eq(new Decimal(before.settlementAmount));
 
-        // Links made before these rules existed are left alone until the link or the money changes.
         if (next.refundOfTransactionId && (refundOf !== undefined || moneyDiffers)) {
           await checkRefundLink(repo, userId, next, next.refundOfTransactionId);
         }
@@ -701,7 +391,6 @@ export function createTransactionsService(deps: { db: Database }) {
 
         const { row, counterpart } = await lockWithCounterpart(tx, userId, id);
 
-        // The entry of each deletion keeps the link, which is what a restore goes by.
         if (counterpart) await unlinkPair(repo, userId, row, counterpart);
 
         for (const doomed of counterpart ? [row, counterpart] : [row]) {
@@ -737,7 +426,6 @@ export function createTransactionsService(deps: { db: Database }) {
 
         if (!seen.deletedAt) return { transaction: seen };
 
-        // Bringing back a hold the bank took away would count the money twice.
         if ((await repo.lastDeletion(userId, id))?.["removed_by_bank"]) {
           throw new AppError(
             409,
@@ -746,7 +434,6 @@ export function createTransactionsService(deps: { db: Database }) {
           );
         }
 
-        // The other side of a transfer was deleted together with this one.
         const pairedWith = (await repo.lastDeletion(userId, id))?.["transfer_transaction_id"]?.from;
 
         const rows = await repo.findAnyForUpdate(userId, pairedWith ? [id, pairedWith] : [id]);
@@ -789,7 +476,6 @@ export function createTransactionsService(deps: { db: Database }) {
         }
 
         for (const row of restored) {
-          // Its own link may no longer hold: the purchase can be gone or refunded by others.
           const purchaseId = row.refundOfTransactionId;
 
           if (purchaseId && !(await relinkRefund(repo, userId, row, purchaseId))) {
@@ -928,7 +614,6 @@ export function createTransactionsService(deps: { db: Database }) {
           });
         }
 
-        // Neither side is a purchase any more, so nothing can be a refund of it.
         await unlinkRefunds(repo, userId, first.id);
         await unlinkRefunds(repo, userId, second.id);
 

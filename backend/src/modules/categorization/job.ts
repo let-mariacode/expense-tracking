@@ -109,7 +109,6 @@ export async function runCategorization(
   let asked = 0;
 
   for (const { userId, key, kind, mcc } of await unanswered(db)) {
-    // "Other" says nothing: without a better answer the row is left for the user to check.
     const options = system.filter(
       (category) => category.kind === kind && !category.slug?.startsWith("other_"),
     );

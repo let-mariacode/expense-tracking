@@ -124,12 +124,10 @@ export function createImportsRepository(db: Database) {
       };
     },
 
-    /** Holds the account until the transaction ends, so that its uploads are counted in turn. */
     async lockUser(userId: string): Promise<void> {
       await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
     },
 
-    /** What an account has uploaded since `since`, and what is still waiting to be read. */
     async usage(
       userId: string,
       since: Date,

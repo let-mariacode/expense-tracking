@@ -1,4 +1,3 @@
-# HSTS only when the request reached us over HTTPS (a TLS proxy in front sets the header).
 map $http_x_forwarded_proto $hsts_header {
     default "";
     https "max-age=31536000";
@@ -31,7 +30,6 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         client_max_body_size 11m;
-        # A PDF preview may wait for the ones before it: longer than the default 60 seconds.
         proxy_read_timeout 90s;
     }
 
@@ -49,7 +47,6 @@ server {
         client_max_body_size 64k;
     }
 
-    # API documentation. The backend answers 404 while DOCS_MODE is off.
     location ~ ^/docs(/|$) {
         include /etc/nginx/snippets/security-headers.conf;
         proxy_pass ${BACKEND_URL};
@@ -63,14 +60,12 @@ server {
         proxy_pass ${BACKEND_URL};
     }
 
-    # Hashed build files never change.
     location /assets/ {
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
 
-    # Single-page app: any other path is a client route.
     location / {
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-cache";

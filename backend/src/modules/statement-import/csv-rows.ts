@@ -2,10 +2,6 @@ import type { CsvContent } from "./readers/csv.reader.js";
 import { StatementFileError, toRaw, type RowOutcome } from "./types.js";
 import { isEmptyCell } from "./values.js";
 
-/**
- * Marks the rows of a CSV file that could not be split into columns properly as errors, whatever
- * the parser made of them: a value in a shifted column may look perfectly good.
- */
 export function rejectBadCsvRows(
   outcomes: RowOutcome[],
   { grid, broken }: CsvContent,

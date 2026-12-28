@@ -23,7 +23,6 @@ export const blankDraft: PdfDraft = {
   decimal_separator: "auto",
 };
 
-/** The mapping to send, once it names a date and either one amount column or both of two. */
 export function completeMapping(draft: PdfDraft): GenericMappingInput | undefined {
   const amounts =
     draft.amount !== undefined || (draft.debit !== undefined && draft.credit !== undefined);
@@ -33,7 +32,6 @@ export function completeMapping(draft: PdfDraft): GenericMappingInput | undefine
   return { ...blankDraft, ...draft } as GenericMappingInput;
 }
 
-/** Puts a role on a column, or takes it off. One amount column and a pair of them exclude each other. */
 export function assignColumn(draft: PdfDraft, role: ColumnRole, column: number | undefined) {
   const next: PdfDraft = { ...draft };
 
@@ -53,7 +51,6 @@ export function assignColumn(draft: PdfDraft, role: ColumnRole, column: number |
   return next;
 }
 
-/** The 1-based column a reference points at; a saved mapping may name it by its header. */
 export function columnNumber(ref: string | number | undefined, columns: readonly string[]) {
   if (typeof ref !== "string") return ref;
 

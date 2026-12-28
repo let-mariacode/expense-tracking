@@ -57,6 +57,7 @@ describe("the header of an unknown statement", () => {
       "600.00",
       "-100.00",
     ]);
+
     expect(checkBalances(outcomes, "UAH")).toEqual({ checked: 2, mismatches: [] });
   });
 
@@ -71,6 +72,7 @@ describe("the header of an unknown statement", () => {
     const mapping = suggestMapping(table.grid) ?? never();
 
     expect(mapping).toMatchObject({ amount: 3, settlement_amount: 5, date_format: "MM/DD/YYYY" });
+
     expect(parseTable(table, mapping, { walletCurrency: "UAH" })[0]).toMatchObject({
       transaction: { amount: "-10.00", currency: "EUR", settlementAmount: "-480.00" },
     });
@@ -88,6 +90,7 @@ describe("the header of an unknown statement", () => {
 
   it("leaves out text far below the last operation", () => {
     const rows = lines(["Date", "Details", "Amount"], ["01.12.2026", "Coffee", "-1.00"]);
+
     const footer = { page: 1, y: 100, cells: [{ text: "Page 1", x0: 130, x1: 180 }] };
 
     expect(readTable([...rows, footer]).grid[1]).toEqual(["01.12.2026", "Coffee", "-1.00"]);

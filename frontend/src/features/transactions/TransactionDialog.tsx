@@ -62,6 +62,7 @@ export function TransactionDialogProvider({ children }: { children: ReactNode })
 
   const editing = target?.kind === "edit" ? target.transaction : undefined;
   const title = editing ? t("transactions.dialog.editTitle") : t("transactions.dialog.addTitle");
+
   const close = () => setOpen(false);
 
   const choosable = (wallets.data ?? []).filter(

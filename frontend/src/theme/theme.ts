@@ -57,6 +57,7 @@ function systemQuery(): MediaQueryList | undefined {
 }
 
 let preference: ThemePreference | undefined;
+
 let watching = false;
 
 function resolve(choice: ThemePreference): Theme {

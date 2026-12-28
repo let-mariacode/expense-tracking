@@ -138,6 +138,7 @@ describe("wallets screen", () => {
 
   it("says how long ago each Monobank wallet was synchronized", async () => {
     backend.monobankConnected = true;
+
     backend.monobankAccounts = [
       {
         ...monobankAccount,

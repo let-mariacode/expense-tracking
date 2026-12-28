@@ -64,7 +64,6 @@ export const authenticationPlugin = fp(
 
       if (typeof payload.sub !== "string" || payload.sub.length === 0) throw invalid();
 
-      // A signed token is not enough: the account may be deleted or signed out since.
       const user = await users.findById(payload.sub);
 
       if (!user || user.deletedAt || user.sessionVersion !== payload.ver) throw invalid();

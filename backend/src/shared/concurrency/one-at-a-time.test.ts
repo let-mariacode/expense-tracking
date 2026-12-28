@@ -5,6 +5,7 @@ import { createKeyedTurns, createTurns } from "./one-at-a-time.js";
 describe("one at a time", () => {
   it("starts the next piece only when the one before it is over, failed or not", async () => {
     const inTurn = createTurns(3, () => new Error("full"));
+
     const order: string[] = [];
 
     const piece =
@@ -28,6 +29,7 @@ describe("one at a time", () => {
   it("keeps one key to one place in a shared queue", async () => {
     const shared = createTurns(2, () => new Error("shared full"));
     const byKey = createKeyedTurns(3, () => new Error("key full"));
+
     const order: string[] = [];
 
     const ask = (key: string, name: string) =>
@@ -39,7 +41,6 @@ describe("one at a time", () => {
 
     await Promise.all([ask("a", "a1"), ask("a", "a2"), ask("a", "a3"), ask("b", "b1")]);
 
-    // The second key got in although the first one had asked three times before it.
     expect(order).toEqual(["a1", "b1", "a2", "a3"]);
   });
 

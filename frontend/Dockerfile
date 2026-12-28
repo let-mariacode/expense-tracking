@@ -1,6 +1,4 @@
 # syntax=docker/dockerfile:1
-# Static build served by nginx. /api and /health go to the backend, so the
-# browser sees one origin (the refresh cookie is SameSite=Strict).
 
 FROM node:24-alpine AS build
 WORKDIR /app
@@ -12,7 +10,6 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:alpine
-# BACKEND_URL is filled in by the image's template step at start-up.
 ENV BACKEND_URL=http://backend:3000
 
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template

@@ -3,14 +3,13 @@ import { z } from "zod";
 import type { Database } from "../../infrastructure/database/client.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
+import { DAY_MS } from "../../shared/time/day.js";
 
 import { createRefreshTokensRepository } from "./refresh-tokens.repository.js";
 
 export const REFRESH_TOKEN_CLEANUP_JOB = "auth.refresh-token-cleanup";
 
 export const REFRESH_TOKEN_RETENTION_DAYS = 7;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const refreshTokenCleanupSchedule: RecurringJob = {
   schedulerId: "auth.refresh-token-cleanup.daily",

@@ -14,7 +14,6 @@ import { AuthField } from "./AuthCard.tsx";
 import { meQueryKey } from "./queries.ts";
 import { codeSchema } from "./validation.ts";
 
-/** Confirms the current address, or the one the account is changing to, with a mailed code. */
 export function EmailConfirmation({ user }: { user: User }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -41,7 +40,6 @@ export function EmailConfirmation({ user }: { user: User }) {
 
   const cancel = useMutation({ mutationFn: () => api.cancelEmailChange(), onSuccess: save });
 
-  // A change of address has sent its code already; the current address sends one when asked.
   const entering = pending !== null || send.isSuccess || send.isError;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

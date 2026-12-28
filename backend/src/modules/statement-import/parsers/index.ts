@@ -9,7 +9,6 @@ import { wiseParser } from "./wise.parser.js";
 
 export type BankFormat = "privatbank" | "revolut" | "wise" | "generic";
 
-/** The row the header is on, where the format or the mapping says so. */
 export function headerRowOf(
   format: BankFormat,
   mapping: Record<string, unknown> | null,

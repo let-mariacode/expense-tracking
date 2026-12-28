@@ -79,11 +79,6 @@ function deepen(account: MonobankAccountRow, target: Date | undefined) {
 
 const windowsIn = (ms: number) => Math.max(0, Math.ceil(ms / STATEMENT_WINDOW_MS));
 
-/**
- * How far the loading of an account's older history has got, counted in statement
- * requests (one request covers one 31-day window and Monobank allows one per minute).
- * Null when the account is not loading history.
- */
 export function historyProgress(account: MonobankAccountRow) {
   const { backfillTarget } = account;
 
@@ -93,6 +88,7 @@ export function historyProgress(account: MonobankAccountRow) {
   const position = account.backfillPageTo ?? account.historyFrom;
 
   const total = Math.max(1, windowsIn(origin.getTime() - backfillTarget.getTime()));
+
   const remaining = Math.min(
     total,
     Math.max(1, windowsIn(position.getTime() - backfillTarget.getTime())),
@@ -136,7 +132,6 @@ function assertPeriod({ from, to }: SyncPeriod, now: Date): void {
   }
 }
 
-/** Moves the forward cursor back over the part of the period that has been read already. */
 function reread(account: MonobankAccountRow, period: SyncPeriod | undefined) {
   if (!period || period.to <= account.historyFrom || period.from >= account.syncedTo) return {};
 
@@ -316,7 +311,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
             ? `Monobank jar${account.jarTitle ? ` ${account.jarTitle.slice(0, 60)}` : ""}`
             : `Monobank ${account.type}${suffix}`;
 
-          // The bank may name two accounts alike, or the user has taken the name by hand.
           const name = freeName(bankName, await createWalletsRepository(tx).takenNames(userId));
 
           const [wallet] = await tx
@@ -357,10 +351,6 @@ export function createMonobankService(deps: MonobankServiceDeps) {
       return { ...(await status(userId)), skipped_accounts: skipped };
     },
 
-    /**
-     * Asks for a synchronization. A period makes the statements from its start be read again, as
-     * far back as needed; reading always goes on to the present, so that history has no holes.
-     */
     async requestSync(userId: string, historyMonths: number, period?: SyncPeriod) {
       const integration = await findIntegration(userId);
 

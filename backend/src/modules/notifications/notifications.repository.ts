@@ -15,7 +15,6 @@ export const KEEP_DAYS = 90;
 type Params = NotificationRow["params"];
 
 export function createNotificationsRepository(db: Database) {
-  // Old rows go when a new one arrives, so no separate clean-up job is needed.
   const prune = (userId: string) =>
     db
       .delete(notifications)
@@ -36,7 +35,6 @@ export function createNotificationsRepository(db: Database) {
         .limit(LIST_LIMIT);
     },
 
-    /** False when the user has no such notification. */
     async markRead(userId: string, id: string): Promise<boolean> {
       const rows = await db
         .update(notifications)
@@ -54,7 +52,6 @@ export function createNotificationsRepository(db: Database) {
         .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
     },
 
-    /** One notification per key, however often the event is reported. */
     async addOnce(
       userId: string,
       kind: NotificationRow["kind"],
@@ -69,10 +66,6 @@ export function createNotificationsRepository(db: Database) {
         .onConflictDoNothing();
     },
 
-    /**
-     * Keeps one unread notification of a kind: a repeat of the event updates it and moves it to
-     * the top instead of adding another.
-     */
     async addOrMerge(
       userId: string,
       kind: NotificationRow["kind"],
@@ -104,10 +97,6 @@ export function createNotificationsRepository(db: Database) {
         .where(eq(notifications.id, unread.id));
     },
 
-    /**
-     * Tells everyone who deals with a foreign currency that the day's rates are in. Only the
-     * newest of these is kept.
-     */
     async addRatesUpdated(date: string): Promise<void> {
       const key = `rates:${date}`;
 
@@ -143,7 +132,6 @@ export function createNotificationsRepository(db: Database) {
   };
 }
 
-/** A notification is never worth failing the work it reports on. */
 export async function notifySafely(
   logger: { warn(details: object, message: string): void },
   send: () => Promise<void>,

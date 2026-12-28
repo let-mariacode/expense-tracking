@@ -88,6 +88,7 @@ class Page {
     const card = right(amounts.card, 416);
 
     const rest = [right(amounts.fee, 454), right("0,00", 492), right(amounts.balance, 562)];
+
     const text = (value: string | undefined) => (value ? [cell(value, 200)] : []);
 
     if (options.moneyOnTime) {

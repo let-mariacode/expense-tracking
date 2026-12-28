@@ -1,6 +1,3 @@
-// Common Ukrainian and Russian first names, in Cyrillic and in the usual Latin spellings.
-// Lowercase, as merchant keys are. Used only to keep people's names away from the LLM.
-
 const UKRAINIAN = `
 олександр олексій анатолій андрій антон арсен артем артур богдан борис вадим валентин валерій
 василь віктор віталій владислав володимир в'ячеслав геннадій георгій гліб григорій давид данило

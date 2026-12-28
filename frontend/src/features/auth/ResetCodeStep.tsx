@@ -13,7 +13,6 @@ import { errorMessageKey } from "@/lib/api-errors.ts";
 import { AuthField, AuthHeader, AuthLayout } from "./AuthCard.tsx";
 import { codeSchema, newPasswordSchema } from "./validation.ts";
 
-/** The second step of a password reset: the mailed code and the new password together. */
 export function ResetCodeStep(props: {
   email: string;
   sendError: unknown;

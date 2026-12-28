@@ -5,16 +5,8 @@ import { Field } from "@/components/Field.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { cn } from "@/lib/utils.ts";
 
+import { DATE_FORMAT_KEY, DATE_FORMATS } from "./date-formats.ts";
 import { assignColumn, COLUMN_ROLES, columnNumber, type PdfDraft } from "./pdf-draft.ts";
-
-const DATE_FORMATS = ["ISO", "DD.MM.YYYY", "DD/MM/YYYY", "MM/DD/YYYY"] as const;
-
-const DATE_FORMAT_KEY = {
-  ISO: "iso",
-  "DD.MM.YYYY": "dotDayFirst",
-  "DD/MM/YYYY": "slashDayFirst",
-  "MM/DD/YYYY": "slashMonthFirst",
-} as const;
 
 const SELECT = "h-11 rounded-12 border-border bg-card px-3 text-14 font-semibold";
 
@@ -49,7 +41,6 @@ export function PdfPreview(props: {
         <NativeSelectOption value="">{t("imports.pdf.chooseLine")}</NativeSelectOption>
 
         {preview.lines.map((cells, index) => (
-          // Lines have no identity of their own: their number is what is chosen.
           <NativeSelectOption key={index} value={index + 1}>
             {`${index + 1}. ${cells.join(" · ").slice(0, 80)}`}
           </NativeSelectOption>

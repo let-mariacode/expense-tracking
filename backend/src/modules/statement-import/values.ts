@@ -1,6 +1,7 @@
 import { isKnownCurrency, isSupportedCurrency } from "../../shared/money/currencies.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { fitsMoneyColumn, hasValidMinorUnits, serializeMoney } from "../../shared/money/money.js";
+import { DAY_MS } from "../../shared/time/day.js";
 
 import { zonedTimeToUtc } from "./time-zone.js";
 import { RowError, type Cell } from "./types.js";
@@ -133,8 +134,6 @@ function validParts(parts: LocalParts): boolean {
 }
 
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-
-const DAY_MS = 86_400_000;
 
 function excelSerialParts(serial: number): LocalParts | undefined {
   if (!Number.isFinite(serial) || serial < 1 || serial >= 109_000) return undefined;

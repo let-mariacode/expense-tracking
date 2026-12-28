@@ -7,7 +7,6 @@ export type CodePurpose = EmailCodeRow["purpose"];
 
 export function createEmailCodesRepository(db: Database) {
   return {
-    /** A new code replaces the one waiting for the same thing, with its attempts. */
     async put(values: {
       purpose: CodePurpose;
       subject: string;
@@ -32,7 +31,6 @@ export function createEmailCodesRepository(db: Database) {
         });
     },
 
-    /** Locks the row until the transaction ends, so that two guesses cannot share an attempt. */
     async findForUpdate(purpose: CodePurpose, subject: string): Promise<EmailCodeRow | undefined> {
       const [row] = await db
         .select()

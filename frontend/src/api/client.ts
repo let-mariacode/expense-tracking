@@ -53,7 +53,6 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details: readonly ErrorDetail[] = [],
-    /** From the Retry-After header, when the server says how long to wait. */
     readonly retryAfterSeconds?: number,
   ) {
     super(message);
@@ -128,7 +127,6 @@ const loginResponseSchema = authResponseSchema.extend({ account_restored: z.bool
 const resource = (collection: string, id: string) =>
   `/api/v1/${collection}/${encodeURIComponent(id)}`;
 
-/** The largest purchases never include transfers, so that query takes no such switch. */
 const withTransfers = (params: AnalyticsParams) => ({
   exclude_transfers: String(params.exclude_transfers),
 });
@@ -184,7 +182,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
   type RefreshOutcome = "renewed" | "denied" | "unavailable";
 
-  // Why the last renewal could not be done, when the server did not say the session is over.
   let refreshFailure: unknown;
 
   async function refreshOnce(): Promise<RefreshOutcome> {
@@ -291,7 +288,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     refresh,
 
-    /** Picks the session up from the cookie. Throws when the server cannot tell whether it holds. */
     async restore(): Promise<void> {
       if ((await refreshWithOutcome()) === "unavailable") throw refreshFailure;
     },
@@ -302,7 +298,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return () => sessionEndedListeners.delete(listener);
     },
 
-    /** Null when a code was sent: call again with it to create the account. */
     async register(input: {
       email: string;
       password: string;

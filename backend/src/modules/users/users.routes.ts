@@ -24,7 +24,6 @@ import {
 } from "./users.schemas.js";
 import type { UsersService } from "./users.service.js";
 
-/** Each change of address sends a letter wherever the user says, so it is rationed. */
 const EMAIL_CHANGES: readonly RequestWindow[] = [
   { max: 3, seconds: 60 * 60 },
   { max: 10, seconds: 24 * 60 * 60 },
@@ -33,7 +32,6 @@ const EMAIL_CHANGES: readonly RequestWindow[] = [
 export const usersRoutes: FastifyPluginAsyncZod<{
   usersService: UsersService;
   config: AuthConfig;
-  /** Absent when the application cannot send mail. */
   enqueueMail?: EnqueueMail | undefined;
 }> = async (app, { usersService, config, enqueueMail }) => {
   app.addHook("onRequest", app.authenticate);

@@ -7,13 +7,11 @@ export interface RequestWindow {
   seconds: number;
 }
 
-/** A code can be asked for once a minute and three times an hour. */
 export const CODE_REQUESTS: readonly RequestWindow[] = [
   { max: 1, seconds: 60 },
   { max: 3, seconds: 60 * 60 },
 ];
 
-/** Limits on costly requests, by whatever `key` names: an address or an account. */
 export function createRequestLimit(
   app: FastifyInstance,
   name: string,

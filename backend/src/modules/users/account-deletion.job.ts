@@ -3,14 +3,13 @@ import { z } from "zod";
 import type { Database } from "../../infrastructure/database/client.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
+import { DAY_MS } from "../../shared/time/day.js";
 
 import { createUsersRepository } from "./users.repository.js";
 
 export const ACCOUNT_PURGE_JOB = "users.purge-deleted";
 
 export const ACCOUNT_DELETION_GRACE_DAYS = 30;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const accountPurgeSchedule: RecurringJob = {
   schedulerId: "users.purge-deleted.daily",

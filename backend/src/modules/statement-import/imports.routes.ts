@@ -34,7 +34,6 @@ function uploadError(err: unknown): AppError | undefined {
   return undefined;
 }
 
-/** The fields and the single file of a multipart upload. */
 async function readUpload(request: FastifyRequest) {
   if (!request.isMultipart()) {
     throw new AppError(415, "unsupported_media_type", "Send the statement as multipart/form-data");

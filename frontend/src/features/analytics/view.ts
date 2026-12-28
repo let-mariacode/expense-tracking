@@ -78,18 +78,14 @@ export function rangeChange(points: readonly MonthPoint[]): string {
   return sumAmounts(points.map((point) => point.net));
 }
 
-/**
- * The values the balance chart spans. A fifth of the balance at least, and 100 units: otherwise a
- * change of a few hryvnias would fill the chart and look like a crash.
- */
 export function balanceRange(values: readonly number[]): [number, number] {
   const low = Math.min(...values);
   const high = Math.max(...values);
 
   const span = Math.max((high - low) * 1.3, Math.max(Math.abs(low), Math.abs(high)) * 0.2, 100);
+
   const bottom = (low + high) / 2 - span / 2;
 
-  // A balance that never went below zero needs no axis below it.
   return low >= 0 && bottom < 0 ? [0, span] : [bottom, bottom + span];
 }
 
@@ -132,10 +128,6 @@ export const SWATCHES = ["bg-accent-from", "bg-indigo", "bg-avatar-7", "bg-avata
 
 const OTHER_SWATCH = "bg-muted-soft";
 
-/**
- * What refunds of purchases from other periods took back: the categories they left below zero.
- * Null when there is none.
- */
 export function unmatchedRefunds(totals: readonly CategoryTotal[]): string | null {
   const below = totals.filter((entry) => compareAmounts(entry.total, "0") < 0);
 
@@ -145,7 +137,6 @@ export function unmatchedRefunds(totals: readonly CategoryTotal[]): string | nul
 const spentOnly = (totals: readonly CategoryTotal[]) =>
   totals.filter((entry) => compareAmounts(entry.total, "0") > 0);
 
-/** Shares of the categories that spent something; see `unmatchedRefunds` for the others. */
 export function categoryShares(
   totals: readonly CategoryTotal[],
   nameOf: (id: string | null) => string,

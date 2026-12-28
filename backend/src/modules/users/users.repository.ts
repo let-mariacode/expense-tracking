@@ -45,7 +45,6 @@ export function createUsersRepository(db: Database) {
       return rows.length;
     },
 
-    // Every access token signed for an older version stops working.
     async bumpSessionVersion(id: string): Promise<number> {
       const [row] = await db
         .update(users)

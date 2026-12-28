@@ -5,12 +5,10 @@ import type { Wallet } from "@/api/schemas.ts";
 import { ConvertedAmount } from "@/features/currencies/ConvertedAmount.tsx";
 import { useSyncLabel } from "@/features/monobank/use-sync-label.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { FOCUS } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { currencySymbol, walletColor, walletKind } from "./view.ts";
-
-const FOCUS =
-  "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function SourceChip({ wallet }: { wallet: Wallet }) {
   const { t } = useTranslation();

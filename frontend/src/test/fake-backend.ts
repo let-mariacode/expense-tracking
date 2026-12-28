@@ -50,7 +50,6 @@ export const testWallet = {
 
 type Row = Record<string, unknown> & { id: string };
 
-/** The code every letter of the fake server carries. */
 export const MAILED_CODE = "123456";
 
 const invalidCode = () =>
@@ -535,9 +534,7 @@ export function fakeBackend() {
     monobankAvailable: true,
     mailAvailable: true,
     unverified: false,
-    /** Registration then sends a code first, as a server that can send mail does. */
     registerNeedsCode: false,
-    /** The next login reports that it took back the deletion of the account. */
     accountRestored: false,
     emailNeedsConfirmation: false,
     monobankConnected: false,
@@ -708,6 +705,7 @@ export function fakeBackend() {
           if (payload.code !== MAILED_CODE) return invalidCode();
 
           state.unverified = false;
+
           user = {
             ...user,
             email: user.pending_email ?? user.email,

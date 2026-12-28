@@ -121,7 +121,6 @@ export function logJobFailure(
     attemptsMade: job?.attemptsMade,
     maxAttempts,
     final,
-    // Serialized by the logger; doing it here too would leave only "[object Object]".
     err,
   };
 

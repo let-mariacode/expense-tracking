@@ -293,6 +293,7 @@ describe("GET /analytics/summary", () => {
     expect((await summary(alice, "date_from=2026-12-02&date_to=2026-12-02")).total_expenses).toBe(
       "70.00",
     );
+
     expect((await summary(alice, "date_from=2026-12-01&date_to=2026-12-01")).total_expenses).toBe(
       "0.00",
     );

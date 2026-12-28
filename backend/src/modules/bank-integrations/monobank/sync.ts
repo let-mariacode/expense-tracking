@@ -238,7 +238,6 @@ export async function runSyncStep(
 
     logger.warn({ accountId, code }, "Monobank sync failed");
 
-    // Reported when an account starts failing, not on every retry after that.
     if (code === "invalid_token" || work.account.lastErrorCode === null) {
       await notifySafely(logger, () =>
         notifications.addOrMerge(integration.userId, "sync_failed", () => ({ reason: code })),

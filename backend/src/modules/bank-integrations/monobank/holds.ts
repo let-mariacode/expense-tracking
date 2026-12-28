@@ -14,7 +14,6 @@ import { createTransactionsRepository } from "../../transactions/transactions.re
 
 import { STATEMENT_PAGE_SIZE, type StatementItem } from "./client.js";
 
-// A bank books the final movement within a few days of the hold it replaces.
 const REPLACEMENT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 export async function offsetInitialBalance(
@@ -33,7 +32,6 @@ export async function offsetInitialBalance(
     .where(and(eq(wallets.id, account.walletId), eq(wallets.userId, account.userId)));
 }
 
-/** Brings back the rows this sync had removed, when the bank lists them again. */
 export async function reviveRemoved(
   tx: Database,
   account: MonobankAccountRow,
@@ -46,7 +44,6 @@ export async function reviveRemoved(
   for (const row of rows) {
     if (!row.deletedAt) continue;
 
-    // A row the user deleted stays deleted.
     if (!(await repo.lastDeletion(account.userId, row.id))?.["removed_by_bank"]) continue;
 
     await repo.restore(account.userId, row.id);
@@ -66,10 +63,6 @@ export async function reviveRemoved(
   await offsetInitialBalance(tx, account, offset);
 }
 
-/**
- * The row of the statement that took a hold's place: the same direction, a close time, and the same
- * description or the same amount and MCC. Rows the user has already worked on are never taken.
- */
 function replacementOf(hold: TransactionRow, listed: TransactionRow[]): TransactionRow | undefined {
   const amount = new Decimal(hold.settlementAmount);
 
@@ -96,7 +89,6 @@ function replacementOf(hold: TransactionRow, listed: TransactionRow[]): Transact
     )[0];
 }
 
-/** Moves what the user added to a hold onto the movement that replaced it. */
 async function carryOver(
   tx: Database,
   userId: string,
@@ -116,7 +108,6 @@ async function carryOver(
 
   if (hold.refundOfTransactionId) values.refundOfTransactionId = hold.refundOfTransactionId;
 
-  // A payee name that is not the bank's own was chosen for this purchase: keep it.
   if (hold.merchantName && hold.merchantName !== hold.counterpartyName) {
     values.merchantName = hold.merchantName;
   }
@@ -124,7 +115,6 @@ async function carryOver(
   const parts = await splits.forTransaction(userId, hold.id);
 
   if (parts.length > 0 && (await splits.forTransaction(userId, next.id)).length === 0) {
-    // Parts follow a changed amount in proportion, so that they still add up to it.
     const shares = shareRefund(next.settlementAmount, parts, next.settlementCurrency);
 
     if (shares.every((share) => !new Decimal(share.amount).isZero())) {
@@ -143,7 +133,6 @@ async function carryOver(
 
   const otherSide = hold.transferTransactionId;
 
-  // The link is unique, so the hold lets go of it before the new row takes it.
   await repo.update(userId, hold.id, { transferTransactionId: null, refundOfTransactionId: null });
 
   if (otherSide) {
@@ -159,7 +148,6 @@ async function carryOver(
   for (const refund of await repo.refundsOf(userId, hold.id)) {
     returned = returned.plus(refund.settlementAmount);
 
-    // A refund that no longer fits under the final amount loses its link.
     const fits =
       refund.settlementCurrency === next.settlementCurrency &&
       returned.lte(new Decimal(next.settlementAmount).negated());
@@ -175,7 +163,6 @@ async function carryOver(
   }
 }
 
-/** Unties a hold that the bank cancelled from the rows that pointed at it. */
 async function untie(tx: Database, userId: string, hold: TransactionRow): Promise<void> {
   const repo = createTransactionsRepository(tx);
 
@@ -202,13 +189,13 @@ export async function dropReplacedHolds(
   window: { from: Date; to: Date },
   items: StatementItem[],
 ): Promise<number> {
-  // An empty answer says nothing about a hold: it is no reason to remove one.
   if (items.length === 0) return 0;
 
   const oldest =
     items.length >= STATEMENT_PAGE_SIZE ? Math.min(...items.map((i) => i.time)) : undefined;
 
   const from = oldest === undefined ? window.from : new Date((oldest + 1) * 1000);
+
   const ids = items.map((item) => item.id);
 
   const gone = await tx
@@ -257,7 +244,6 @@ export async function dropReplacedHolds(
       await untie(tx, account.userId, hold);
     }
 
-    // Hidden rather than removed: its parts and history stay, and it can come back.
     await repo.softDelete(account.userId, hold.id);
 
     await repo.addAuditEntry({

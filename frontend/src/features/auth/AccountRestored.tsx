@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button.tsx";
 
 import { accountRestoredKey } from "./queries.ts";
 
-/** Says once that logging in took back the deletion of the account. */
 export function AccountRestored() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();

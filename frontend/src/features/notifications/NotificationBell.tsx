@@ -5,13 +5,11 @@ import { Popover } from "radix-ui";
 import { useTranslation } from "react-i18next";
 
 import { BellIcon } from "@/app/layouts/nav-icons.tsx";
+import { FOCUS } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { NotificationList } from "./NotificationList.tsx";
 import { useNotifications } from "./notifications.tsx";
-
-const FOCUS =
-  "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const BUTTON =
   "relative flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground";

@@ -25,7 +25,6 @@ export function ForgotPasswordPage() {
 
   const state = useQuery(passwordResetQueryOptions(api));
 
-  // Set once a code has been asked for: the next step takes it with the new password.
   const [sentTo, setSentTo] = useState<string>();
   const [resent, setResent] = useState(false);
 
@@ -38,13 +37,11 @@ export function ForgotPasswordPage() {
       setSentTo(address);
     },
 
-    // Asked too soon: the code of the earlier letter still works, so let it be typed in.
     onError: (failure, address) => {
       if (failure instanceof ApiError && failure.code === "rate_limited") setSentTo(address);
     },
   });
 
-  // Without mail there is no letter to promise, so there is nothing to fill in.
   const unavailable = state.data?.available === false;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

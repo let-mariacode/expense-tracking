@@ -10,7 +10,6 @@ export interface Mailer {
   send(mail: Mail): Promise<void>;
 }
 
-/** `permanent`: sending the same letter again cannot succeed. */
 export class MailError extends Error {
   constructor(
     readonly permanent: boolean,
@@ -60,8 +59,8 @@ export function createResendMailer(options: {
 
       if (response.ok) return;
 
-      // Only the name of the error is kept: the message may quote the recipient's address.
       const body = errorSchema.safeParse(await response.json().catch(() => null));
+
       const reason = body.success ? body.data.name : "unknown";
 
       const retry = response.status >= 500 || response.status === 429 || response.status === 409;
@@ -71,7 +70,6 @@ export function createResendMailer(options: {
   };
 }
 
-/** Sends nothing and keeps the letters, for tests and for running without an account. */
 export function createFakeMailer(): Mailer & { sent: Mail[] } {
   const sent: Mail[] = [];
 

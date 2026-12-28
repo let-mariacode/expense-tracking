@@ -267,7 +267,9 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   let layout = first.layout;
   let page = 0;
   let skipHeader = false;
+
   let current: PdfRow | undefined;
+
   let leading: PdfRow["pieces"] = [];
   let gapSwitched = false;
 

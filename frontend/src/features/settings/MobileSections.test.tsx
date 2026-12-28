@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import { createI18n } from "@/i18n/index.ts";
 
-import { MobileSections } from "./SettingsPage.tsx";
+import { MobileSections } from "./MobileSections.tsx";
 
 describe("MobileSections", () => {
   it("links to Wallets, Import, Monobank and Categories", async () => {

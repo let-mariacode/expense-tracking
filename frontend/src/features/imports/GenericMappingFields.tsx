@@ -3,25 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Field } from "@/components/Field.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
+import { FORM_SELECT } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 
+import { DATE_FORMAT_KEY, DATE_FORMATS } from "./date-formats.ts";
 import type { MappingForm } from "./mapping.ts";
-
-const DATE_FORMATS = ["ISO", "DD.MM.YYYY", "DD/MM/YYYY", "MM/DD/YYYY"] as const;
-
-const DATE_FORMAT_KEY = {
-  ISO: "iso",
-  "DD.MM.YYYY": "dotDayFirst",
-  "DD/MM/YYYY": "slashDayFirst",
-  "MM/DD/YYYY": "slashMonthFirst",
-} as const;
-
-const SELECT = "h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
 const SEPARATORS = ["auto", ".", ","] as const;
 
-// Label, input and hint are rows shared by the fields side by side, so a label that wraps
-// makes its whole row taller instead of pushing only its own input down.
 const ALIGNED_ROW = "-mb-2.5 grid gap-x-3 gap-y-1.5";
 
 const ALIGNED_FIELD = "row-span-3 mb-2.5 grid-rows-subgrid *:first:self-end";
@@ -107,7 +96,7 @@ export function GenericMappingFields(props: {
             <NativeSelect
               id="mapping-dateFormat"
               className="w-full"
-              fieldClassName={SELECT}
+              fieldClassName={FORM_SELECT}
               value={value.dateFormat}
               onChange={(event) =>
                 set("dateFormat", DATE_FORMATS.find((f) => f === event.target.value) ?? "ISO")
@@ -133,7 +122,7 @@ export function GenericMappingFields(props: {
             <NativeSelect
               id="mapping-amountMode"
               className="w-full"
-              fieldClassName={SELECT}
+              fieldClassName={FORM_SELECT}
               value={value.amountMode}
               onChange={(event) =>
                 set("amountMode", event.target.value === "split" ? "split" : "single")
@@ -175,7 +164,7 @@ export function GenericMappingFields(props: {
             <NativeSelect
               id="mapping-decimalSeparator"
               className="w-full"
-              fieldClassName={SELECT}
+              fieldClassName={FORM_SELECT}
               value={value.decimalSeparator}
               onChange={(event) =>
                 set("decimalSeparator", SEPARATORS.find((s) => s === event.target.value) ?? "auto")

@@ -20,6 +20,7 @@ export function SyncToast() {
   const api = useApi();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+
   const mobile = useLayout() === "mobile";
 
   const status = useQuery(monobankQueryOptions(api));
@@ -35,7 +36,6 @@ export function SyncToast() {
   const [finished, setFinished] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
-  // Adjusted while rendering: the finished state starts the moment the progress disappears.
   if (running !== wasRunning) {
     setWasRunning(running);
     setFinished(!running);
@@ -55,6 +55,7 @@ export function SyncToast() {
   }, [finished, queryClient]);
 
   const done = progress === null ? null : progress.done + progress.accounts.done;
+
   const lastDone = useRef<number | null>(null);
 
   useEffect(() => {
@@ -73,7 +74,6 @@ export function SyncToast() {
 
   const failed = finished ? rejected : progress?.failed === true;
 
-  // The latest transactions are fetched first, account by account, then the older history.
   const forward = progress !== null && progress.accounts.pending > 0;
 
   const percent = (() => {

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { secondsLeft } from "./view.ts";
 
-/** Whole seconds until the given moment, ticking once a second; 0 when it is unknown or past. */
 export function useCountdown(until: string | null, limit = 60): number {
   const [now, setNow] = useState(() => Date.now());
 

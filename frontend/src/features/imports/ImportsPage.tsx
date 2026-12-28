@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { walletsQueryOptions } from "@/features/wallets/queries.ts";
 import type { TranslationKey } from "@/i18n/index.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+import { CARD, FOCUS } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { GenericMappingFields } from "./GenericMappingFields.tsx";
@@ -30,11 +31,6 @@ import { importsQueryKey, importsQueryOptions } from "./queries.ts";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const EXTENSION = /\.(csv|xlsx|pdf)$/i;
-
-const CARD = "rounded-24 border border-border bg-card";
-
-const FOCUS =
-  "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function ImportsPage() {
   const api = useApi();
@@ -56,7 +52,6 @@ export function ImportsPage() {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // What the user changed in the preview of a PDF; until then the server's reading stands.
   const [pdfDraft, setPdfDraft] = useState<PdfDraft>();
   const [headerLine, setHeaderLine] = useState<number>();
 
@@ -202,7 +197,6 @@ export function ImportsPage() {
     if (isPdf) {
       const found = preview.data?.mapping;
 
-      // The figures on screen must be those of what is sent: wait for a change to be read.
       if (!found || preview.isFetching || (pdfDraft && !chosen)) {
         return setInvalid("imports.pdf.incomplete");
       }

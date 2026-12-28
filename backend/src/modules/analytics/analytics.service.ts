@@ -159,6 +159,7 @@ export function createAnalyticsService(deps: { db: Database; ratesService: Rates
       const ids = largest.map((row) => row.id);
 
       const rows = new Map((await repo.findByIds(userId, ids)).map((row) => [row.id, row]));
+
       const parts = await splits.forTransactions(userId, ids);
 
       return {

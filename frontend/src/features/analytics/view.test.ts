@@ -101,6 +101,7 @@ describe("analytics view helpers", () => {
     expect(categoryShares(totals, (id) => id ?? "-", "Other")).toMatchObject([
       { name: "taxi", percent: "100" },
     ]);
+
     expect(unmatchedRefunds(totals)).toBe("-300");
     expect(unmatchedRefunds([total("taxi", "100")])).toBeNull();
   });

@@ -221,6 +221,7 @@ describe("transfers", () => {
       received_amount: "96.5",
       description: "",
     });
+
     expect(backend.count("POST", "/api/v1/transactions/quick")).toBe(0);
   });
 });

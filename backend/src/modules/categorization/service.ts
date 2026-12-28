@@ -11,12 +11,11 @@ import {
 } from "../../infrastructure/database/schema/index.js";
 import { AppError, notFound } from "../../shared/errors/app-error.js";
 import { categoryNotFound } from "../categories/categories.service.js";
+import { transactionNotFound } from "../transactions/errors.js";
 import { createTransactionsRepository } from "../transactions/transactions.repository.js";
 
 import { applyCategories, kindOf, merchantRows, type CategoryChange } from "./apply.js";
 import { merchantKey, ruleKey } from "./merchant.js";
-
-const transactionNotFound = () => notFound("transaction_not_found", "Transaction not found");
 
 async function audit(tx: Database, changes: CategoryChange[]): Promise<void> {
   const repo = createTransactionsRepository(tx);

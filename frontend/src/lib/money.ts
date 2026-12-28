@@ -144,7 +144,6 @@ export function formatThousands(amount: string, currency: string, locale?: strin
 
   const abs = value.abs();
 
-  // Under one unit, rounding to a whole number would read as no money at all.
   const small = abs.lt(1) && !abs.toDecimalPlaces(2).isZero();
 
   const shown = abs.lt(1000)

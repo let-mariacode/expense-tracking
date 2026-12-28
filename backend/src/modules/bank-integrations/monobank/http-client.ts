@@ -59,6 +59,7 @@ export function createHttpMonobankClient(options: HttpMonobankOptions = {}): Mon
 
     async getStatement(token, { accountId, from, to }) {
       const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
       const path = `/personal/statement/${encodeURIComponent(accountId)}/${seconds(from)}/${seconds(to)}`;
 
       return read(await call(token, path), statementSchema);

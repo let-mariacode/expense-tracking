@@ -36,6 +36,7 @@ export async function registerWebhook(
   if (!deps.publicBaseUrl) return false;
 
   const { db, client, logger } = deps;
+
   const now = () => deps.now?.() ?? new Date();
 
   const secret = randomBytes(32).toString("base64url");

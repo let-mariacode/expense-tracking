@@ -24,7 +24,6 @@ const mail = { mailer };
 
 const PASSWORD = "correct horse battery";
 
-// The queue of the tests runs its job at once.
 const enqueueMail = async (name: string, data: object) => {
   const job =
     name === CODE_MAIL_JOB
@@ -71,7 +70,6 @@ const otherThan = (code: string) => (code === "000000" ? "111111" : "000000");
 const signUp = (email: string, extra: object = {}) =>
   post("/auth/register", { email, password: PASSWORD, language: "en", ...extra });
 
-/** Creates an account the whole way and returns its access token. */
 async function registered(email: string): Promise<string> {
   await signUp(email);
 
@@ -114,6 +112,7 @@ describe("registration with a code", () => {
     const free = await signUp("bob@example.com");
 
     expect([taken.statusCode, taken.body]).toEqual([free.statusCode, free.body]);
+
     expect(mailer.sent.at(-2)).toMatchObject({
       to: "alice@example.com",
       subject: "You already have an account",
@@ -150,7 +149,6 @@ describe("registration with a code", () => {
 
     const first = lastCode();
 
-    // Two codes are the same once in a million: ask until the newer one differs.
     do await signUp("alice@example.com");
     while (lastCode() === first);
 
@@ -262,6 +260,7 @@ describe("change of address with a code", () => {
       email: "alice@example.com",
       pending_email: "new@example.com",
     });
+
     expect(lastLetter()?.to).toBe("new@example.com");
 
     const response = await confirm(token, lastCode());
@@ -297,6 +296,7 @@ describe("change of address with a code", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ pending_email: "bob@example.com" });
+
     expect(lastLetter()).toMatchObject({
       to: "bob@example.com",
       subject: "You already have an account",

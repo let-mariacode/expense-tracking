@@ -70,7 +70,6 @@ export async function startWorkerApp(
     monobank?: MonobankSetup | undefined;
     classifier?: CategoryClassifier | undefined;
     mail?: MailSetup | undefined;
-    /** The secret the codes of the letters are hashed with; needed when `mail` is given. */
     codeKey?: string | undefined;
     alert?: AlertSink | undefined;
   },
@@ -153,6 +152,7 @@ export async function startWorkerApp(
 
   if (deps.mail) {
     if (!deps.codeKey) throw new Error("A key for the mail codes is required to send mail");
+
     workers.push(
       createWorker(
         QUEUES.mail,

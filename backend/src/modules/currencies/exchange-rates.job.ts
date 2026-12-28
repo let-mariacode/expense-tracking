@@ -36,7 +36,6 @@ export function syncNbuRatesJob(deps: {
 
   return defineJob({
     name: SYNC_NBU_RATES_JOB,
-    // `dates`: days a request left for the background; without them, the scheduled sweep.
     schema: z.object({ dates: z.array(z.iso.date()).max(MAX_REQUESTED_DATES).optional() }).strict(),
 
     async handle(data, { logger }) {

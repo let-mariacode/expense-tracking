@@ -294,6 +294,7 @@ function parsePdfLines(lines: PdfLine[], context: ParseContext): RowOutcome[] {
   const outcomes: RowOutcome[] = [];
 
   let block: Block | undefined;
+
   let count = 0;
 
   const emit = (done: Block, closed: boolean) => {

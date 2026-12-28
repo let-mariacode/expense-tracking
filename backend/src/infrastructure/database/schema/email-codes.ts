@@ -12,18 +12,14 @@ import {
 
 import { users } from "./users.js";
 
-/** The confirmation codes that were sent by mail and still wait to be typed in. */
 export const emailCodes = pgTable(
   "email_codes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     purpose: text("purpose", { enum: ["register", "reset", "verify"] }).notNull(),
-    // What the code is for: the address (register, reset) or the account (verify).
     subject: text("subject").notNull(),
-    // The address the letter went to.
     email: text("email").notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-    // HMAC of the code, keyed with a server secret: six digits are too few for a plain hash.
     codeHash: text("code_hash").notNull(),
     attempts: integer("attempts").notNull().default(0),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

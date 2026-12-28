@@ -15,19 +15,16 @@ export function isUnreachable(error: unknown): error is ApiError {
   );
 }
 
-/** Says the server could not be asked, and asks again after the wait it named. */
 export function ConnectionLost({ error }: { error: ApiError }) {
   const { t } = useTranslation();
   const router = useRouter();
 
   const wait = error.retryAfterSeconds ?? DEFAULT_WAIT_SECONDS;
 
-  // Kept with its error, so that a new one starts from its own wait.
   const [counted, setCounted] = useState({ error, left: wait });
 
   const left = counted.error === error ? counted.left : wait;
 
-  // Every failed attempt brings a new error, which starts the wait again.
   useEffect(() => {
     let seconds = error.retryAfterSeconds ?? DEFAULT_WAIT_SECONDS;
 
@@ -50,7 +47,6 @@ export function ConnectionLost({ error }: { error: ApiError }) {
       <ErrorCard
         title={t("routes.offlineTitle")}
         actions={
-          // Asking before the limit ends would only be refused again.
           <Button disabled={error.status === 429} onClick={() => void router.invalidate()}>
             {t("routes.offlineRetry")}
           </Button>

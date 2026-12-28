@@ -18,7 +18,6 @@ interface XmlHandlers {
 
 const localName = (name: string) => name.slice(name.indexOf(":") + 1);
 
-/** Streams one part of the workbook through a strict XML parser; element names lose their prefix. */
 function parseXml(zip: Zip, part: string, handlers: XmlHandlers): boolean {
   const bytes = zip.read(part);
 
@@ -57,7 +56,6 @@ function parseXml(zip: Zip, part: string, handlers: XmlHandlers): boolean {
   return true;
 }
 
-/** Collects the text of <t> elements, leaving out the phonetic hints of <rPh>. */
 function createTextCollector() {
   let value = "";
   let inText = false;
@@ -90,6 +88,7 @@ function createTextCollector() {
 
 function sharedStrings(zip: Zip): string[] {
   const items: string[] = [];
+
   const collector = createTextCollector();
 
   parseXml(zip, "xl/sharedStrings.xml", {
@@ -174,15 +173,18 @@ function cellValue(type: string, text: string, strings: string[]): Cell {
 
 function readSheet(zip: Zip, part: string, strings: string[]): Grid {
   const grid: Grid = [];
+
   const collector = createTextCollector();
 
   let cells: Cell[] | undefined;
+
   let rowIndex = 0;
   let nextRow = 0;
   let nextColumn = 0;
   let cellCount = 0;
 
   let cell: { column: number; type: string; value: string | undefined } | undefined;
+
   let inValue = false;
   let inInline = false;
 
@@ -225,6 +227,7 @@ function readSheet(zip: Zip, part: string, strings: string[]): Grid {
         inInline = false;
       } else if (name === "c" && cell && cells) {
         const inline = collector.take();
+
         const { column, type, value } = cell;
 
         cell = undefined;
@@ -269,7 +272,6 @@ export function looksLikeXlsx(bytes: Uint8Array): boolean {
   }
 }
 
-/** Parses on the calling thread. Uploaded files go through `readXlsxIsolated`. */
 export function readXlsx(bytes: Uint8Array): Grid {
   const zip = openZip(bytes);
 

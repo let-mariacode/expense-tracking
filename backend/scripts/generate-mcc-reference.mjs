@@ -17,6 +17,7 @@ for (const entry of uk.toSorted((a, b) => a.mcc.localeCompare(b.mcc))) {
   if (!english || !/^\d{4}$/.test(entry.mcc)) throw new Error(`Unexpected entry ${entry.mcc}`);
 
   groups[entry.group.type] = [entry.group.description.trim(), english.group.description.trim()];
+
   codes[entry.mcc] = [
     entry.group.type,
     entry.shortDescription.trim(),

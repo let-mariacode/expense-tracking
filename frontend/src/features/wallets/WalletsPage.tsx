@@ -227,7 +227,6 @@ export function WalletsPage() {
     </Button>
   );
 
-  // Every layout below ends with this in the same place, so it stays open while they swap.
   const dialogs = (
     <WalletDialog
       open={dialog !== undefined}

@@ -67,7 +67,6 @@ const app = await buildApp(
     monobank,
     enqueueMail: mailQueue
       ? async (job, data) => {
-          // Not kept once done: the data holds email addresses.
           await mailQueue.add(job, data, {
             removeOnComplete: true,
             removeOnFail: { age: 24 * 60 * 60 },

@@ -64,8 +64,6 @@ export function createMonobankProvider(options: MonobankProviderOptions = {}): C
 
         if (!currency || !isSupportedCurrency(currency) || rates.has(currency)) continue;
 
-        // What the bank charges for the currency, which is what spending in it costs. Pairs it
-        // does not sell have the cross rate only.
         const quoted = item.rateSell ?? item.rateCross;
 
         const rate = quoted === undefined ? undefined : new Decimal(String(quoted));

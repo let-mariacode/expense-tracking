@@ -9,9 +9,9 @@ import { cn } from "@/lib/utils.ts";
 import { AppLayout } from "./layouts/AppLayout.tsx";
 import { useLayout } from "./layouts/use-layout.ts";
 
-/** Signed-in users keep the navigation around the message; visitors see the message alone. */
 export function NotFoundPage() {
   const { session } = useRouter().options.context;
+
   const [signedIn, setSignedIn] = useState<boolean>();
 
   useEffect(() => {
@@ -38,10 +38,10 @@ export function NotFoundPage() {
 function NotFoundMessage() {
   const { t } = useTranslation();
   const router = useRouter();
+
   const mobile = useLayout() === "mobile";
 
   const goBack = () => {
-    // Opened by a direct link there is nothing to go back to inside the app.
     if (router.history.canGoBack()) router.history.back();
     else void router.navigate({ to: "/" });
   };
@@ -77,7 +77,6 @@ function NotFoundMessage() {
   );
 }
 
-/** A trend line that breaks off where the page should be. */
 function NotFoundArt({ className }: { className: string }) {
   return (
     <svg

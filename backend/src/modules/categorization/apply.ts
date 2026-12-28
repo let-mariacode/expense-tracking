@@ -104,7 +104,6 @@ async function decide(db: Database, rows: TransactionRow[]): Promise<Map<string,
         merchantName,
         source: row.source,
         settlementAmount: row.settlementAmount,
-        // Asked about, and neither the model nor a rule or the MCC could tell.
         unrecognised: Boolean(answer) && !categoryId && !looksPersonal(key, row.mcc),
       });
 

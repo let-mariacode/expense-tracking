@@ -9,6 +9,7 @@ import {
 } from "@/features/notifications/NotificationBell.tsx";
 import { useTransactionDialog } from "@/features/transactions/TransactionDialog.tsx";
 import { activeLanguage } from "@/i18n/index.ts";
+import { FOCUS } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 import { useTheme } from "@/theme/useTheme.ts";
 
@@ -32,15 +33,11 @@ export interface AppShellProps {
   user: ShellUser | undefined;
   children: ReactNode;
   className?: string;
-  /** False once the server has said it is not set up for Monobank. */
   monobank?: boolean | undefined;
 }
 
 const useNavItems = (monobank: boolean) =>
   monobank ? NAV_ITEMS : NAV_ITEMS.filter((item) => item.to !== "/monobank");
-
-const FOCUS =
-  "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function initial(user: ShellUser | undefined): string {
   return (user?.name.charAt(0) ?? "").toUpperCase();

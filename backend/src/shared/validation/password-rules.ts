@@ -1,4 +1,3 @@
-// The most used passwords that pass the length rule, compared without regard to case.
 const COMMON = new Set(
   (
     "password password1 password12 password123 password1234 password! passw0rd p@ssw0rd p@ssword " +
@@ -13,7 +12,6 @@ const COMMON = new Set(
   ).split(" "),
 );
 
-/** Why a password is too easy to guess, or undefined when it is acceptable. */
 export function weakPasswordReason(password: string): string | undefined {
   if (password.trim() === "") return "Must not consist of spaces only";
 

@@ -4,16 +4,12 @@ import type { Logger } from "pino";
 
 import type { Mailer } from "./mailer.js";
 
-/** Letters one address can get in a day, whoever asks for them. */
 export const LETTERS_PER_ADDRESS_PER_DAY = 10;
 
-/** Resend's free plan stops at a hundred a day: warn before it does. */
 export const DAILY_LETTERS_WARNING = 80;
 
 export interface SendCounter {
-  /** Adds one and returns the new number; the count is forgotten after `ttlSeconds`. */
   add(key: string, ttlSeconds: number): Promise<number>;
-  /** Takes one back: the letter it counted was not sent. */
   remove(key: string): Promise<void>;
 }
 
@@ -37,7 +33,6 @@ export function redisSendCounter(redis: {
   };
 }
 
-/** Drops the letters over the daily limit of an address, and warns when the day's total is high. */
 export function createLimitedMailer(
   mailer: Mailer,
   counter: SendCounter,
@@ -71,7 +66,6 @@ export function createLimitedMailer(
       try {
         await mailer.send(mail);
       } catch (err) {
-        // A retry of the same letter must not use up the day of the address.
         await counter.remove(toRecipientKey);
         await counter.remove(totalKey);
 

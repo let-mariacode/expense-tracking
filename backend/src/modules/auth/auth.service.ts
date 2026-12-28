@@ -4,10 +4,12 @@ import type { AuthConfig } from "../../app/config/env.js";
 import { isUniqueViolation, type Database } from "../../infrastructure/database/client.js";
 import type { UserRow } from "../../infrastructure/database/schema/index.js";
 import { AppError, unauthorized } from "../../shared/errors/app-error.js";
+import { DAY_MS } from "../../shared/time/day.js";
 import { createUsersRepository } from "../users/users.repository.js";
 
 import { invalidCode, takeCode } from "./email-codes.js";
 import { createEmailCodesRepository } from "./email-codes.repository.js";
+import { emailTaken, invalidPassword } from "./errors.js";
 import { hashPassword, verifyAgainstDummy, verifyPassword } from "./password.js";
 import { generateRefreshToken, hashRefreshToken } from "./refresh-token.js";
 import { createRefreshTokensRepository } from "./refresh-tokens.repository.js";
@@ -25,22 +27,13 @@ export interface AuthResult {
 }
 
 export interface LoginResult extends AuthResult {
-  /** The account was waiting to be erased, and this login took the deletion back. */
   restored: boolean;
 }
 
 export type AccessTokenSigner = (userId: string, sessionVersion: number) => string;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const invalidCredentials = () =>
   new AppError(401, "invalid_credentials", "Invalid email or password");
-
-const emailTaken = () =>
-  new AppError(409, "email_taken", "An account with this email already exists");
-
-const invalidPassword = () =>
-  new AppError(403, "invalid_password", "The current password is not correct");
 
 const invalidRefreshToken = () =>
   new AppError(401, "invalid_refresh_token", "Refresh token is invalid or expired");
@@ -54,7 +47,6 @@ export function createAuthService(deps: {
   const { db, config, signAccessToken } = deps;
   const now = deps.now ?? (() => new Date());
 
-  // The codes are hashed with a key only the server holds.
   const codeKey = config.jwtAccessSecret;
 
   async function issueTokens(
@@ -84,10 +76,6 @@ export function createAuthService(deps: {
   }
 
   return {
-    /**
-     * With `code` the account is created only if it is the one sent to the address, which is then
-     * confirmed. Without it (a server that cannot send mail) the address stays unconfirmed.
-     */
     async register(input: {
       email: string;
       password: string;
@@ -212,7 +200,6 @@ export function createAuthService(deps: {
       });
     },
 
-    /** Sets a new password by the code of a reset letter and ends every session. */
     async resetPassword(input: {
       email: string;
       code: string;
@@ -236,13 +223,12 @@ export function createAuthService(deps: {
 
         if (!user || user.email !== input.email) return false;
 
-        // The code came from the mailbox, so it proves the address as well.
         await users.update(user.id, {
           passwordHash,
           emailVerifiedAt: user.emailVerifiedAt ?? now(),
-          // Whoever takes the account back must not be left with a change they never made.
           pendingEmail: null,
         });
+
         await users.bumpSessionVersion(user.id);
         await createRefreshTokensRepository(tx).revokeAllForUser(user.id);
         await createEmailCodesRepository(tx).deleteAllForUser(user.id);

@@ -286,6 +286,8 @@ export const topExpensesSchema = z.object({
   expenses: z.array(z.object({ transaction: transactionSchema, amount: decimalString })),
 });
 
+export type TopExpenses = z.infer<typeof topExpensesSchema>;
+
 export const analyticsTrendsSchema = z.object({
   from: z.string(),
   to: z.string(),

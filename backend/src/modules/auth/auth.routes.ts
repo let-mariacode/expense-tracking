@@ -34,7 +34,6 @@ const REFRESH_COOKIE_NOTE =
 export const authRoutes: FastifyPluginAsyncZod<{
   authService: AuthService;
   config: AuthConfig;
-  /** Absent when the application cannot send mail. */
   enqueueMail?: EnqueueMail | undefined;
 }> = async (app, { authService, config, enqueueMail }) => {
   const rateLimit = config.rateLimit
@@ -48,8 +47,6 @@ export const authRoutes: FastifyPluginAsyncZod<{
       ? { rateLimit: { ...rateLimit, max: config.rateLimit.refreshMax ?? config.rateLimit.max } }
       : {};
 
-  // A second limit on login, by account: it holds when the attacker changes addresses.
-  // Only failures count, because a successful login gives its attempt back.
   const loginByEmail =
     config.rateLimit &&
     app.createRateLimit({
@@ -62,7 +59,6 @@ export const authRoutes: FastifyPluginAsyncZod<{
       },
     });
 
-  // Counted for any address, registered or not, so the answer says nothing about it.
   const byAddress = (request: FastifyRequest) => {
     const { email } = request.body as { email: string };
 

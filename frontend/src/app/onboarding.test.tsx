@@ -178,6 +178,7 @@ describe("registration with a code", () => {
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Check your email" })).not.toBeInTheDocument(),
     );
+
     expect(backend.count("POST", "/api/v1/auth/register")).toBe(3);
   });
 });
@@ -213,7 +214,6 @@ describe("password reset", () => {
     backend.hasRefreshCookie = false;
   });
 
-  /** Opens the reset from the login page and asks for a code. */
   async function askForCode() {
     const { user } = renderApp("/login");
 

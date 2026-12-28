@@ -13,10 +13,9 @@ import { Input } from "@/components/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+import { FORM_SELECT } from "@/lib/styles.ts";
 
 import { categoriesQueryKey } from "./queries.ts";
-
-const SELECT = "h-11.5 rounded-12 border-border bg-field px-3.5 text-15 font-semibold";
 
 export function CategoryDialog(props: {
   open: boolean;
@@ -102,7 +101,7 @@ function NewCategoryForm(props: { onDone(): void; onCreated?(category: Category)
         <NativeSelect
           id="category-kind"
           className="w-full"
-          fieldClassName={SELECT}
+          fieldClassName={FORM_SELECT}
           value={kind}
           onChange={(event) => setKind(categoryKindSchema.parse(event.target.value))}
         >

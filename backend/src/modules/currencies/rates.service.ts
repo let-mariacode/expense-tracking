@@ -30,10 +30,6 @@ export interface RatesServiceDeps {
   cache: RateCache;
   logger: RateLogger;
   now?: () => Date;
-  /**
-   * Hands days to a background job. With it, one conversion asks the NBU for at most
-   * MAX_INLINE_DATES days and leaves the rest to the job.
-   */
   requestBackfill?: ((dates: string[]) => Promise<void>) | undefined;
 }
 
@@ -156,7 +152,6 @@ export function createRatesService(deps: RatesServiceDeps) {
   }
 
   async function ensureDay(date: string): Promise<boolean> {
-    // There is no official rate for a day that has not come.
     if (date > kyivDate(now())) return false;
 
     if ((await repo.findByDate(date)).length > 0) return true;

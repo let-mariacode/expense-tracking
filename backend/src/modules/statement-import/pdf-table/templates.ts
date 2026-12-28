@@ -23,7 +23,6 @@ export async function loadTemplates(
   );
 }
 
-/** The first line of the header identifies the layout of a bank. */
 export const templateSignature = (lines: readonly PdfLine[], table: PdfTable) =>
   signatureOf((lines[table.headerLine - 1]?.cells ?? []).map((cell) => cell.text));
 
@@ -33,7 +32,6 @@ export async function saveTemplate(
   signature: string,
   mapping: GenericMapping,
 ): Promise<void> {
-  // The place of the header differs from one statement to the next: it is searched for each time.
   const { pdf_header_line: _line, ...kept } = mapping;
 
   await db

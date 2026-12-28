@@ -1,7 +1,5 @@
 import { normalizeText } from "../../shared/text/normalize.js";
 
-// The names the app shows for the built-in categories, in both of its languages. A test keeps them
-// the same as the frontend translations.
 export const SYSTEM_CATEGORY_NAMES: Readonly<Record<string, readonly string[]>> = {
   groceries: ["Groceries", "Продукти"],
   restaurants: ["Restaurants and cafés", "Ресторани та кафе"],
@@ -27,7 +25,6 @@ export const SYSTEM_CATEGORY_NAMES: Readonly<Record<string, readonly string[]>> 
   other_income: ["Other income", "Інші доходи"],
 };
 
-// A keyboard types another apostrophe than the translation has.
 const comparable = (name: string) => normalizeText(name).replace(/['’ʼ]/g, "'");
 
 export function isSystemCategoryName(slugs: readonly string[], name: string): boolean {

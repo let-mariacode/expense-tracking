@@ -9,15 +9,10 @@ export interface BalanceMismatch {
 }
 
 export interface BalanceCheck {
-  /** How many neighbouring pairs of rows could be compared. */
   checked: number;
   mismatches: BalanceMismatch[];
 }
 
-/**
- * The balance before a row plus its amount must give the balance after it. Statements go either
- * oldest or newest first: the direction that fits more rows is the one reported.
- */
 export function checkBalances(outcomes: readonly RowOutcome[], currency: string): BalanceCheck {
   const forward: BalanceCheck = { checked: 0, mismatches: [] };
   const backward: BalanceCheck = { checked: 0, mismatches: [] };

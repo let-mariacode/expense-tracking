@@ -32,10 +32,6 @@ interface Piece {
   height: number;
 }
 
-/**
- * Refuses a file whose compressed streams unpack to more than `limit`. The unpacked bytes live
- * outside the JavaScript heap, so the memory limit of the reading thread does not cover them.
- */
 export function assertInflatedSize(bytes: Uint8Array, limit = MAX_PDF_INFLATED_BYTES): void {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -50,7 +46,6 @@ export function assertInflatedSize(bytes: Uint8Array, limit = MAX_PDF_INFLATED_B
 
     from = keyword + "stream".length;
 
-    // The word also ends "endstream", and data begins after the line break that follows it.
     if (file.toString("latin1", keyword - 3, keyword) === "end") continue;
 
     const start = file[from] === 0x0d ? from + 2 : from + 1;
@@ -61,7 +56,6 @@ export function assertInflatedSize(bytes: Uint8Array, limit = MAX_PDF_INFLATED_B
 
     let data: Uint8Array = file.subarray(start, end);
 
-    // A stream may be packed more than once, so what comes out is unpacked again.
     for (let layer = 0; layer < MAX_PACKED_LAYERS && left >= 0; layer++) {
       try {
         data = inflateSync(data, {
@@ -71,7 +65,6 @@ export function assertInflatedSize(bytes: Uint8Array, limit = MAX_PDF_INFLATED_B
 
         left -= data.length;
       } catch (err) {
-        // Anything else is a stream packed in another way, or not packed at all.
         if ((err as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") left = -1;
 
         break;
@@ -126,7 +119,6 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfLine[]> {
 
       const pieces: Piece[] = [];
 
-      // Read in chunks, so that the limit stops a huge page before the whole of it is in memory.
       const reader = page.streamTextContent().getReader();
 
       for (;;) {

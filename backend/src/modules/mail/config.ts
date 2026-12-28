@@ -6,7 +6,6 @@ export interface MailSetup {
   mailer: Mailer;
 }
 
-/** Undefined when the application cannot send mail; nothing then promises a letter. */
 export function createMailSetup(config: MailConfig): MailSetup | undefined {
   if (config.mode === "disabled") return undefined;
 

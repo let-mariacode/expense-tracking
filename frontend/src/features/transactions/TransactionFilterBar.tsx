@@ -25,6 +25,7 @@ export function TransactionFilterBar(props: {
   const { t, i18n } = useTranslation();
 
   const { values } = props;
+
   const set = (change: Partial<FilterValues>) => props.onChange({ ...values, ...change });
 
   const wallet = props.wallets.find((item) => item.id === values.walletId);

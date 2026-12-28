@@ -82,7 +82,6 @@ export function NotificationsProvider(props: {
   const { mutate } = save;
 
   const value = useMemo<NotificationsState>(() => {
-    // Read on this screen counts at once, before the server has answered.
     const seen = new Set(read);
 
     for (const item of server.data?.notifications ?? []) if (item.read) seen.add(item.id);

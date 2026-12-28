@@ -22,11 +22,11 @@ import { AppLayout } from "./layouts/AppLayout.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import type { Session } from "./session.ts";
 
-// Each page is its own chunk, so that the first screen does not download every other one.
 const AnalyticsPage = lazyRouteComponent(
   () => import("../features/analytics/AnalyticsPage.tsx"),
   "AnalyticsPage",
 );
+
 const ForgotPasswordPage = lazyRouteComponent(
   () => import("../features/auth/ForgotPasswordPage.tsx"),
   "ForgotPasswordPage",
@@ -36,35 +36,44 @@ const RegisterPage = lazyRouteComponent(
   () => import("../features/auth/RegisterPage.tsx"),
   "RegisterPage",
 );
+
 const CategoriesPage = lazyRouteComponent(
   () => import("../features/categories/CategoriesPage.tsx"),
   "CategoriesPage",
 );
+
 const HomePage = lazyRouteComponent(() => import("../features/home/HomePage.tsx"), "HomePage");
+
 const ImportsPage = lazyRouteComponent(
   () => import("../features/imports/ImportsPage.tsx"),
   "ImportsPage",
 );
+
 const MonobankPage = lazyRouteComponent(
   () => import("../features/monobank/MonobankPage.tsx"),
   "MonobankPage",
 );
+
 const NotificationsPage = lazyRouteComponent(
   () => import("../features/notifications/NotificationsPage.tsx"),
   "NotificationsPage",
 );
+
 const OnboardingPage = lazyRouteComponent(
   () => import("../features/onboarding/OnboardingPage.tsx"),
   "OnboardingPage",
 );
+
 const SettingsPage = lazyRouteComponent(
   () => import("../features/settings/SettingsPage.tsx"),
   "SettingsPage",
 );
+
 const TransactionsPage = lazyRouteComponent(
   () => import("../features/transactions/TransactionsPage.tsx"),
   "TransactionsPage",
 );
+
 const WalletsPage = lazyRouteComponent(
   () => import("../features/wallets/WalletsPage.tsx"),
   "WalletsPage",
@@ -82,7 +91,6 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 });
 
 const redirectToApp = async ({ context }: { context: RouterContext }) => {
-  // Without an answer the sign-in page is shown as it is: it reports its own connection errors.
   const signedIn = await context.session.isAuthenticated().catch(() => false);
 
   if (signedIn) throw redirect({ to: "/" });
@@ -179,7 +187,6 @@ const importsRoute = createRoute({
   component: ImportsPage,
 });
 
-// The address people type: the page lives at /imports.
 const importAliasRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/import",
@@ -229,7 +236,6 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
   return createRouter({
     routeTree,
     context,
-    // Always the root page: it brings its own navigation, which would otherwise be drawn twice.
     notFoundMode: "root",
     ...(history ? { history } : {}),
     defaultPendingComponent: Loading,

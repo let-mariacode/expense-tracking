@@ -9,13 +9,12 @@ import { ErrorNotice } from "@/components/ErrorNotice.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+import { DAY_MS } from "@/lib/dates.ts";
 import { formatMoney } from "@/lib/money.ts";
 
 import { invalidateMoney, transactionsQueryKey } from "./queries.ts";
 
 const WINDOW_DAYS = 7;
-
-const DAY_MS = 86_400_000;
 
 export function TransferPicker(props: {
   transaction: Transaction;

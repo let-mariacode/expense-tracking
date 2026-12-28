@@ -57,7 +57,9 @@ export function ImportResult(props: { importId: string; compact: boolean; onAnot
   }
 
   const data = result.data;
+
   const columns = foundColumns(data?.error?.message);
+
   const compact = props.compact;
 
   const buttons = (

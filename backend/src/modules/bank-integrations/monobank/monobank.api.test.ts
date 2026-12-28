@@ -475,7 +475,6 @@ describe("webhook", () => {
     await sync();
     expect(await stored()).toHaveLength(1);
 
-    // However often the bank repeats it, the user hears of one new transaction.
     expect((await alice.get("/notifications")).json().notifications).toMatchObject([
       { kind: "sync_done", params: { imported: 1 } },
     ]);

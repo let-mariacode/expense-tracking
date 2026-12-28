@@ -154,6 +154,7 @@ describe("NBU requests", () => {
     await db.execute("DELETE FROM exchange_rates");
 
     const handed: string[][] = [];
+
     const rates = service(async (dates) => void handed.push(dates));
 
     const items = Array.from({ length: MAX_INLINE_DATES + 9 }, (_, day) => onDay(day));

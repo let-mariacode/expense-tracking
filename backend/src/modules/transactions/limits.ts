@@ -12,10 +12,8 @@ import {
 import { AppError, invalidField } from "../../shared/errors/app-error.js";
 import { Decimal } from "../../shared/money/decimal.js";
 import { MAX_MONEY_ABS } from "../../shared/money/money.js";
+import { DAY_MS } from "../../shared/time/day.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Refuses a change that leaves a wallet with a balance outside what DECIMAL(14,2) holds. */
 export async function assertBalanceInRange(tx: Database, walletId: string): Promise<void> {
   const [row] = await tx
     .select({
@@ -38,7 +36,6 @@ export async function assertBalanceInRange(tx: Database, walletId: string): Prom
   }
 }
 
-/** A hand-entered date may be at most tomorrow, by the user's own calendar. */
 export async function assertNotTooFarAhead(
   tx: Database,
   userId: string,
@@ -61,11 +58,6 @@ export async function assertNotTooFarAhead(
   }
 }
 
-/**
- * Claims an idempotency key inside the creating transaction. Returns the row the key already
- * created, or nothing when the caller is the first and has to create it. A request running at the
- * same time with the same key waits here until the first one commits.
- */
 export async function claimKey(
   tx: Database,
   userId: string,

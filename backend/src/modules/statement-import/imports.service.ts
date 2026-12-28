@@ -2,6 +2,7 @@ import type { Database } from "../../infrastructure/database/client.js";
 import type { IMPORT_FORMATS, ImportRow } from "../../infrastructure/database/schema/index.js";
 import { createKeyedTurns, createTurns } from "../../shared/concurrency/one-at-a-time.js";
 import { AppError, notFound } from "../../shared/errors/app-error.js";
+import { DAY_MS } from "../../shared/time/day.js";
 import { createWalletsRepository } from "../wallets/wallets.repository.js";
 import { walletNotFound } from "../wallets/wallets.service.js";
 
@@ -56,8 +57,6 @@ const invalidUpload = (code: string, message: string) => new AppError(400, code,
 
 export const importNotFound = () => notFound("import_not_found", "Import not found");
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const quotaExceeded = (message: string) => new AppError(429, "import_quota", message);
 
 function extensionOf(filename: string): string {
@@ -82,7 +81,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
 
   const repo: ImportsRepository = createImportsRepository(db);
 
-  // Read one after another: the memory limit of a reading counts the whole process.
   const busy = () => new AppError(429, "server_busy", "The server is busy, try again in a moment");
 
   const inPreviewTurn = createTurns(MAX_QUEUED_PREVIEWS, busy);
@@ -154,10 +152,10 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
       const row = await db.transaction(async (tx) => {
         const imports = createImportsRepository(tx);
 
-        // Uploads sent at once must not all pass the quota before any of them is counted.
         await imports.lockUser(userId);
 
         const since = new Date(Date.now() - DAY_MS);
+
         const usage = await imports.usage(userId, since);
 
         if (usage.recent >= MAX_IMPORTS_PER_DAY) {
@@ -200,7 +198,6 @@ export function createImportsService(deps: { db: Database; enqueue: EnqueueImpor
       return stored;
     },
 
-    /** Reads a PDF of an unknown layout without storing anything, for the user to check. */
     async preview(
       userId: string,
       upload: {

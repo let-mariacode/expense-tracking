@@ -2,7 +2,6 @@ import { jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/p
 
 import { users } from "./users.js";
 
-/** The column mapping a user has used for a PDF header, to read the next statement at once. */
 export const pdfTemplates = pgTable(
   "pdf_templates",
   {

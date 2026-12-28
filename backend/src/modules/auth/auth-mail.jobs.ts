@@ -17,7 +17,6 @@ export const EMAIL_CHANGED_MAIL_JOB = "mail.email-changed";
 
 const language = z.enum(MAIL_LANGUAGES);
 
-// Not a secret: without the key of the server it says nothing about the code.
 const seed = z.uuid().optional();
 
 const codeRequestSchema = z.discriminatedUnion("purpose", [
@@ -37,7 +36,6 @@ export type CodeRequest = z.infer<typeof codeRequestSchema>;
 export function codeMailJob(deps: {
   db: Database;
   mail: MailSetup;
-  /** The secret the codes are hashed with. */
   codeKey: string;
   now?: (() => Date) | undefined;
 }): RegisteredJob {
@@ -89,7 +87,6 @@ export function codeMailJob(deps: {
 
       const user = await users.findById(request.userId);
 
-      // The user may have confirmed it, or asked for another address, since the job was queued.
       const wanted =
         user &&
         !user.deletedAt &&
@@ -109,7 +106,6 @@ export function codeMailJob(deps: {
   });
 }
 
-/** Tells the old address that the account no longer uses it. */
 export function emailChangedMailJob(deps: { mail: MailSetup }): RegisteredJob {
   return defineJob({
     name: EMAIL_CHANGED_MAIL_JOB,

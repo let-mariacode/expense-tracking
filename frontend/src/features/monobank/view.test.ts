@@ -82,6 +82,7 @@ const history = (total: number, done: number) => ({
 describe("syncProgress", () => {
   it("is null when no active account synchronizes", () => {
     expect(syncProgress([account({})])).toBeNull();
+
     expect(
       syncProgress([account({ syncing: true, history_progress: history(3, 1), archived: true })]),
     ).toBeNull();

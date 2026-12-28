@@ -68,6 +68,7 @@ describe("transactions screen", () => {
     renderApp();
 
     const list = within(await listRegion());
+
     const days = await list.findAllByRole("region");
 
     expect(days).toHaveLength(2);

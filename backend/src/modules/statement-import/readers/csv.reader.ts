@@ -4,12 +4,10 @@ import { MAX_COLUMNS, MAX_ROWS } from "./limits.js";
 
 const DELIMITERS = [",", ";", "\t"] as const;
 
-/** More rows with a stray quote than this, and the file is not worth reading row by row. */
 const MAX_BROKEN_ROWS = 20;
 
 export interface CsvContent {
   grid: Grid;
-  /** Indexes of the rows with a quote that does not close; each holds its line as one cell. */
   broken: number[];
 }
 
@@ -31,10 +29,6 @@ export function decodeCsv(bytes: Uint8Array): string {
   }
 }
 
-/**
- * The separator of the header row, when its number is known: data rows may hold more decimal commas
- * than separators. Otherwise the one that splits most rows into the same number of fields.
- */
 export function detectDelimiter(text: string, headerRow?: number): string {
   const counts = new Map<string, number[]>(DELIMITERS.map((delimiter) => [delimiter, []]));
 
@@ -129,13 +123,13 @@ export function parseCsvContent(text: string, delimiter = detectDelimiter(text))
     row = [];
   };
 
-  /** Keeps the first line of a broken row as it is and reads on from the next one. */
   const skipBrokenRow = (): number => {
     if (broken.length === MAX_BROKEN_ROWS) {
       throw new StatementFileError("malformed_csv", "Too many quoted fields are never closed");
     }
 
     const found = text.slice(rowStart).search(/[\r\n]/);
+
     const end = found < 0 ? text.length : rowStart + found;
 
     broken.push(rows.length);
@@ -168,8 +162,6 @@ export function parseCsvContent(text: string, delimiter = detectDelimiter(text))
         } else {
           inQuotes = false;
 
-          // A quoted value over several lines ends its field. If text follows, the quote that
-          // opened it was a stray one, and it has swallowed the rows in between.
           const next = text[index + 1];
 
           if (

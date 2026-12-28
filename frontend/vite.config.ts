@@ -29,7 +29,6 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        // Libraries every screen needs, apart from the app code: a release leaves them cached.
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },

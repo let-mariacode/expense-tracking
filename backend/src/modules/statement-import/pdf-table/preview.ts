@@ -64,7 +64,6 @@ export async function previewPdf(
       known: new Set(templates.keys()),
     });
   } catch (err) {
-    // Without a header the user picks its line among those returned; a scan has none to pick.
     if (lines.length > 0 && (err as { code?: string }).code === "layout_not_recognized") {
       return empty;
     }
@@ -76,7 +75,6 @@ export async function previewPdf(
 
   const mapping = input.mapping ?? template ?? suggestMapping(table.grid);
 
-  // A saved mapping may name the column of the texts, which the first reading did not know.
   if (template) table = findTable(lines, { mapping: template, headerLine: table.headerLine });
 
   let outcomes: RowOutcome[] = [];

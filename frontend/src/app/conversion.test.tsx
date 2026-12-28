@@ -85,6 +85,7 @@ describe("display currency", () => {
 
     expect(listRequests).toHaveLength(1);
     expect(query(listRequests[0])).toMatchObject({ display_currency: "UAH" });
+
     expect(Object.keys(query(listRequests[0]))).toEqual([
       "date_from",
       "date_to",

@@ -12,11 +12,9 @@ function dateFormatOf(values: readonly string[]): DateFormat {
 
   if (slashed.length === 0) return "DD.MM.YYYY";
 
-  // Only a second number above 12 proves the American order.
   return slashed.some((match) => Number(match?.[2]) > 12) ? "MM/DD/YYYY" : "DD/MM/YYYY";
 }
 
-/** The columns by the words of the header, or nothing when a needed one was not recognized. */
 export function suggestMapping(grid: Grid): GenericMapping | undefined {
   const names = (grid[0] ?? []).map(String);
   const roles = names.map(roleOf);
@@ -34,6 +32,7 @@ export function suggestMapping(grid: Grid): GenericMapping | undefined {
 
   const amounts = all("amount");
   const account = amounts.find((index) => isAccountAmount(names[index] as string));
+
   const own = amounts.find((index) => index !== account) ?? account;
 
   const debit = first("debit");
@@ -59,7 +58,6 @@ export function suggestMapping(grid: Grid): GenericMapping | undefined {
     ...(description === undefined ? {} : { description }),
     ...(split ? { debit, credit } : { amount: (own as number) + 1 }),
     ...(currency === undefined ? {} : { currency }),
-    // The second amount only means something when the rows say what currency the first one is in.
     ...(account !== undefined && account !== own && currency !== undefined
       ? { settlement_amount: account + 1 }
       : {}),
@@ -75,10 +73,6 @@ const SIGNS: Record<string, string[]> = {
   PLN: ["PLN", "zł"],
 };
 
-/**
- * Takes the wallet's own currency sign off the figures. Another sign is left in place, so that a
- * foreign amount is reported as an error and not booked as the wallet's money.
- */
 export function stripCurrency(grid: Grid, mapping: GenericMapping, currency: string): Grid {
   const money = [
     mapping.amount,

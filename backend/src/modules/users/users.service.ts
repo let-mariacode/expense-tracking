@@ -4,25 +4,18 @@ import { AppError, invalidField, unauthorized } from "../../shared/errors/app-er
 import type { MailLanguage } from "../auth/auth-mail.js";
 import { invalidCode, takeCode } from "../auth/email-codes.js";
 import { createEmailCodesRepository } from "../auth/email-codes.repository.js";
+import { emailTaken, invalidPassword } from "../auth/errors.js";
 import { verifyPassword } from "../auth/password.js";
 import { createRefreshTokensRepository } from "../auth/refresh-tokens.repository.js";
 
 import { buildAccountExport } from "./account-export.js";
 import { createUsersRepository } from "./users.repository.js";
 
-const invalidPassword = () =>
-  new AppError(403, "invalid_password", "The current password is not correct");
-
-const emailTaken = () =>
-  new AppError(409, "email_taken", "An account with this email already exists");
-
 export function createUsersService(deps: {
   db: Database;
-  /** The secret the codes of the letters are hashed with. */
   codeKey: string;
   now?: () => Date;
   beforeDelete?: (userId: string) => Promise<void>;
-  /** Given when mail can be sent: a new address then has to be confirmed first. */
   requestVerification?:
     | ((userId: string, email: string, language: MailLanguage) => Promise<void>)
     | undefined;
@@ -82,7 +75,6 @@ export function createUsersService(deps: {
       return user;
     },
 
-    /** Queues the letter for the address that waits for confirmation, if there is one. */
     async resendVerification(userId: string, language: MailLanguage): Promise<void> {
       if (!deps.requestVerification) {
         throw new AppError(503, "mail_unavailable", "This server cannot send mail");
@@ -103,14 +95,12 @@ export function createUsersService(deps: {
     ): Promise<UserRow> {
       const user = await requirePassword(userId, input.currentPassword);
 
-      // Asking for the address already in use takes back a change that waits for confirmation.
       if (user.email === input.email) {
         if (!user.pendingEmail) return user;
 
         return this.cancelEmailChange(userId);
       }
 
-      // Whether the address is taken is not said here: its owner gets a letter instead of a code.
       if (deps.requestVerification) {
         await createEmailCodesRepository(deps.db).delete("verify", userId);
 
@@ -130,7 +120,6 @@ export function createUsersService(deps: {
           pendingEmail: null,
         });
 
-        // A reset code sent to the old address must not open the account any more.
         await createEmailCodesRepository(deps.db).deleteAllForUser(userId);
 
         if (!updated) throw unauthorized();
@@ -143,7 +132,6 @@ export function createUsersService(deps: {
       }
     },
 
-    /** Drops a change of address that waits for its code. */
     async cancelEmailChange(userId: string): Promise<UserRow> {
       await createEmailCodesRepository(deps.db).delete("verify", userId);
 
@@ -154,10 +142,6 @@ export function createUsersService(deps: {
       return user;
     },
 
-    /**
-     * Confirms the address the code was sent to: the current one, or the one the account is
-     * changing to. `previousEmail` is set when this changed it.
-     */
     async confirmEmail(
       userId: string,
       code: string,
@@ -196,13 +180,11 @@ export function createUsersService(deps: {
             emailVerifiedAt: now(),
           });
 
-          // A reset code sent to the old address must not open the account any more.
           await createEmailCodesRepository(tx).deleteAllForUser(userId);
 
           return { user: changed ?? user, previousEmail: user.email };
         });
       } catch (err) {
-        // Someone registered the address after the code was sent to it.
         if (isUniqueViolation(err, "users_email_unique")) throw emailTaken();
 
         throw err;

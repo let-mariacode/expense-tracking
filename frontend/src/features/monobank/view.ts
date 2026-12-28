@@ -39,9 +39,7 @@ export interface SyncProgress {
   total: number;
   percent: number | null;
   minutesLeft: number;
-  /** Accounts whose latest transactions are already fetched, out of all active ones. */
   accounts: { done: number; total: number; pending: number };
-  /** Every account still waiting failed on its last attempt. */
   failed: boolean;
 }
 

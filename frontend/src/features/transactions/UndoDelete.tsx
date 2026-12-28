@@ -15,7 +15,6 @@ import { invalidateMoney } from "./queries.ts";
 
 const VISIBLE_MS = 10_000;
 
-/** Offers to take back a deletion for a little while after it. */
 export function UndoDelete(props: { transaction: Transaction; mobile: boolean; onClose(): void }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -33,7 +32,6 @@ export function UndoDelete(props: { transaction: Transaction; mobile: boolean; o
     },
   });
 
-  // A failed restore stays on screen until it is retried or dismissed.
   const waiting = restore.isIdle;
 
   useEffect(() => {

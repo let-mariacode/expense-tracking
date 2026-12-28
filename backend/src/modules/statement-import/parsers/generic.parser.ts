@@ -40,7 +40,6 @@ function resolveColumn(ref: ColumnRef, header: Cell[] | undefined, field: string
   return index;
 }
 
-/** An unreadable balance only means that the row cannot be reconciled. */
 function balanceOf(cell: Cell | undefined, separator: GenericMapping["decimal_separator"]) {
   try {
     return parseAmountCell(cell, separator).toFixed();

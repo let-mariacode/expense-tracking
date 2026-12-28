@@ -130,6 +130,7 @@ describe("settings page", () => {
     backend.emailNeedsConfirmation = true;
 
     const user = renderApp();
+
     const dialog = await openEmailDialog(user);
 
     await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
@@ -139,6 +140,7 @@ describe("settings page", () => {
     expect(await screen.findByText(/enter the code we sent to it/)).toHaveTextContent(
       "To use new@example.com from now on",
     );
+
     expect(screen.getByText("nick@example.com")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Code from the letter"), "123456");
@@ -152,6 +154,7 @@ describe("settings page", () => {
     backend.emailNeedsConfirmation = true;
 
     const user = renderApp();
+
     const dialog = await openEmailDialog(user);
 
     await user.type(within(dialog).getByLabelText("Email"), "new@example.com");
@@ -163,6 +166,7 @@ describe("settings page", () => {
     await waitFor(() =>
       expect(screen.queryByLabelText("Code from the letter")).not.toBeInTheDocument(),
     );
+
     expect(backend.count("DELETE", "/api/v1/users/me/email/pending")).toBe(1);
   });
 

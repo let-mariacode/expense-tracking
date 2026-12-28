@@ -270,7 +270,6 @@ describe("hostile XLSX files", () => {
   const sheetOf = (body: string) =>
     zipOf(workbookParts(`<worksheet><sheetData>${body}</sheetData></worksheet>`));
 
-  // Megabytes of opening tags that are never closed took the regular expressions minutes.
   it.each([
     ["rows", "<row>"],
     ["cells", '<row r="1"><c r="A1">'],

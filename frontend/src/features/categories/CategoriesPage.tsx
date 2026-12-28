@@ -21,17 +21,13 @@ import { invalidateMoney } from "@/features/transactions/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 import { todayIn } from "@/lib/dates.ts";
 import { formatMoney } from "@/lib/money.ts";
+import { CARD, FOCUS } from "@/lib/styles.ts";
 import { cn } from "@/lib/utils.ts";
 
 import { CategoryActions, CategoryAvatar, RulesList } from "./CategoryDetail.tsx";
 import { CategoryDialog } from "./CategoryDialog.tsx";
 import { categoriesQueryOptions, merchantRulesQueryOptions } from "./queries.ts";
 import { categoryRows, type CategoryRowData } from "./view.ts";
-
-const CARD = "rounded-24 border border-border bg-card";
-
-const FOCUS =
-  "outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function CategoriesPage() {
   const api = useApi();

@@ -39,6 +39,7 @@ export function transactionTitle(transaction: Transaction, t: TFunction): string
 
 export function transactionNote(transaction: Transaction): string {
   const merchant = transaction.merchant_name?.trim();
+
   const description = transaction.description.trim();
 
   return merchant && description !== merchant ? description : merchant ? "" : "";
@@ -63,7 +64,6 @@ export function categoryOf(
     return category ? categoryName(category, t) : undefined;
   };
 
-  // A split purchase is what its parts say, not what it was before the split.
   const parts = transaction.splits ?? [];
 
   if (parts.length === 0) return nameOf(transaction.category_id);

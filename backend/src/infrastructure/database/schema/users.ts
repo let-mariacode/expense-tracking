@@ -21,11 +21,8 @@ export const users = pgTable(
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("UAH"),
     timezone: text("timezone").notNull().default("Europe/Kyiv"),
     aiSuggestions: boolean("ai_suggestions").notNull().default(false),
-    // When the user answered the question about AI suggestions; null until they have.
     aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
-    // When the address in `email` was proved by a link sent to it; null until then.
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
-    // The address the user wants to change to, until the link sent there is opened.
     pendingEmail: text("pending_email"),
     sessionVersion: integer("session_version").notNull().default(0),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

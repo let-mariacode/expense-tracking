@@ -16,6 +16,7 @@ export function WalletDialog(props: {
   const { t } = useTranslation();
 
   const title = props.wallet ? t("wallets.editTitle") : t("wallets.newWallet");
+
   const close = () => props.onOpenChange(false);
 
   const form = (

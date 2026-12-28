@@ -62,7 +62,6 @@ export function TransactionForm({
   const locked = editing && transaction.source !== "manual";
   const initialDate = transaction ? toLocalInput(transaction.occurred_at) : "";
 
-  // The server takes dates up to tomorrow.
   const [latestDate] = useState(
     () => `${toLocalInput(new Date(Date.now() + 86_400_000).toISOString()).slice(0, 10)}T23:59`,
   );
@@ -124,7 +123,6 @@ export function TransactionForm({
 
       if (!("wallet_id" in input)) return undefined;
 
-      // Sending the same entry again after a lost answer must not add it twice.
       const signature = JSON.stringify([input, received, toWallet?.id]);
 
       if (keys.current.signature !== signature) {

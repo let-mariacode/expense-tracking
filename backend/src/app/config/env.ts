@@ -14,10 +14,8 @@ const isTokenKeys = (text: string) => {
   }
 };
 
-// Placeholders that have stood in examples, documentation or tests: public, so no secret at all.
 const EXAMPLE_SECRET = /replace[_-]?me|change[_-]?me|your[_-]secret|example|test-secret/i;
 
-/** Mail is sent as soon as there is a key, unless the mode says otherwise. */
 const mailMode = (env: { MAIL_MODE?: MailConfig["mode"] | undefined; RESEND_API_KEY?: unknown }) =>
   env.MAIL_MODE ?? (env.RESEND_API_KEY ? "resend" : "disabled");
 
@@ -143,9 +141,7 @@ export interface AuthConfig {
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
   refreshCookieSecure: boolean;
-  /** `refreshMax`: every open tab renews its session, so this route gets more room than login. */
   rateLimit: { max: number; refreshMax?: number; windowSeconds: number } | false;
-  /** All authenticated requests of one account; absent or false means no limit. */
   userRateLimit?: { max: number; windowSeconds: number } | false;
 }
 

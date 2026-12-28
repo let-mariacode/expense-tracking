@@ -44,7 +44,6 @@ async function assertEditable(
 export function createCategoriesService(deps: { db: Database }) {
   const repo = createCategoriesRepository(deps.db);
 
-  // The unique index knows only the user's own names: a built-in one has a slug, not a name.
   async function assertNotSystemName(userId: string, kind: CategoryRow["kind"], name: string) {
     const slugs = (await repo.listVisible(userId)).flatMap((category) =>
       category.userId === null && category.kind === kind && category.slug ? [category.slug] : [],
@@ -69,7 +68,6 @@ export function createCategoriesService(deps: { db: Database }) {
     async rename(userId: string, id: string, name: string): Promise<CategoryRow> {
       const category = await assertEditable(deps.db, userId, id);
 
-      // A duplicate made before this check keeps its name until the user changes it.
       if (normalizeText(name) !== category.normalizedName) {
         await assertNotSystemName(userId, category.kind, name);
       }

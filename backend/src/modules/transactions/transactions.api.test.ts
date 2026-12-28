@@ -484,9 +484,11 @@ describe("list", () => {
     expect(await ids(`?category_id=${groceries}`)).toEqual([food.id]);
     expect(await ids("?category_id=none")).toEqual([pay.id]);
     expect(await ids(`?wallet_id=${cash.id}`)).toEqual([pay.id]);
+
     expect(await ids("?date_from=2026-11-10T00:00:00Z&date_to=2026-11-20T00:00:00Z")).toEqual([
       food.id,
     ]);
+
     expect(await ids(`?search=${encodeURIComponent("0%")}`)).toEqual([food.id]);
   });
 
@@ -700,6 +702,7 @@ describe("limits of manual entry", () => {
 
   it("takes dates up to tomorrow", async () => {
     const wallet = await createWallet(alice);
+
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
     expect((await quick(wallet.id, { occurred_at: inDays(1) })).statusCode).toBe(201);
@@ -735,6 +738,7 @@ describe("wallet names", () => {
 describe("payee name and query strings", () => {
   it("renames the payee and keeps the bank's description", async () => {
     const card = await createWallet(alice);
+
     const tx = await addTx(alice, {
       wallet_id: card.id,
       amount: "-10",
@@ -796,6 +800,7 @@ describe("creating a transfer in one request", () => {
       amount: "-100.00",
       transfer_transaction_id: counterpart.id,
     });
+
     expect(counterpart).toMatchObject({
       amount: "100.00",
       occurred_at: transaction.occurred_at,

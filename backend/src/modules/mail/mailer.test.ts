@@ -17,6 +17,7 @@ describe("Resend mailer", () => {
 
     expect(url).toBe(RESEND_URL);
     expect(init?.headers).toMatchObject({ authorization: "Bearer key-for-a-test" });
+
     expect(JSON.parse(init?.body as string)).toEqual({
       from: "onboarding@resend.dev",
       to: ["nick@example.com"],

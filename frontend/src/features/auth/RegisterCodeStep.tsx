@@ -10,7 +10,6 @@ import { errorMessageKey } from "@/lib/api-errors.ts";
 import { AuthField, AuthHeader, AuthLayout } from "./AuthCard.tsx";
 import { codeSchema } from "./validation.ts";
 
-/** The second step of registration: the account is made once the mailed code is typed in. */
 export function RegisterCodeStep(props: {
   email: string;
   error: unknown;

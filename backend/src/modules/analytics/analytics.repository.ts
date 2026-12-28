@@ -34,7 +34,6 @@ export interface ExpenseCandidate {
   id: string;
   occurredAt: Date;
   currency: string;
-  /** Positive: what was spent, less the linked refunds. */
   net: string;
 }
 
@@ -42,11 +41,6 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
   const { pageSize = PAGE_SIZE } = options;
 
   return {
-    /**
-     * The largest purchases of each currency and day, ordered by the database. One day has one rate
-     * per currency, so the largest of the whole range in any display currency are among them,
-     * however long the history is.
-     */
     async findLargestExpenses(
       userId: string,
       query: Omit<AnalyticsQuery, "excludeTransfers">,
@@ -177,7 +171,6 @@ export function createAnalyticsRepository(db: Database, options: { pageSize?: nu
                     eq(transactionSplits.userId, userId),
                     inArray(transactionSplits.transactionId, [
                       ...page.map((row) => row.id),
-                      // A refund is divided like its purchase, which may lie outside the range.
                       ...page.flatMap((row) => (row.purchaseId ? [row.purchaseId] : [])),
                     ]),
                   ),

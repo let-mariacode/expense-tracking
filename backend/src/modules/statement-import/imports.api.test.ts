@@ -44,6 +44,7 @@ let app: FastifyInstance;
 let alice: TestClient;
 let bob: TestClient;
 let queued: string[];
+
 let failQueue = false;
 
 beforeAll(async () => {
@@ -1206,6 +1207,7 @@ describe("a PDF of an unknown bank", () => {
     const { status, body } = await preview(alice, walletId, statement(WORDS));
 
     expect(status).toBe(200);
+
     expect(body).toMatchObject({
       header_line: 2,
       columns: WORDS,
@@ -1219,6 +1221,7 @@ describe("a PDF of an unknown bank", () => {
         mismatches: [{ row_number: 4, expected: "1450.00", actual: "1400.00" }],
       },
     });
+
     expect(body.rows[0].transaction).toMatchObject({
       amount: "-100.00",
       description: "Coffee shop Kyiv, Khreshchatyk",
@@ -1238,6 +1241,7 @@ describe("a PDF of an unknown bank", () => {
 
   it("imports it and remembers the layout for the next statement", async () => {
     const walletId = await wallet(alice, "UAH");
+
     const file = statement(WORDS, "1450.00");
 
     const first = await preview(alice, walletId, file);
@@ -1259,6 +1263,7 @@ describe("a PDF of an unknown bank", () => {
 
   it("lets the header be chosen by hand when its words are unknown", async () => {
     const walletId = await wallet(alice, "UAH");
+
     const file = statement(["Kiedy", "Co", "Ile", "Po"]);
 
     const unknown = await preview(alice, walletId, file);

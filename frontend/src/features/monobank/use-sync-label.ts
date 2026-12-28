@@ -9,7 +9,6 @@ import { useApi } from "@/app/api-context.ts";
 import { monobankQueryOptions } from "./queries.ts";
 import { formatAgo } from "./view.ts";
 
-/** How long ago each Monobank wallet was synchronized, as the text shown next to it. */
 export function useSyncLabel(wallets: readonly Wallet[]) {
   const api = useApi();
   const { t, i18n } = useTranslation();

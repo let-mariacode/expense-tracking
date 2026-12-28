@@ -11,10 +11,6 @@ import { errorMessageKey } from "@/lib/api-errors.ts";
 
 import { meQueryKey, meQueryOptions } from "./queries.ts";
 
-/**
- * Asks once, of new and existing accounts alike, whether merchant names may go to the AI model.
- * Closing it without an answer leaves the suggestions off and asks again next time.
- */
 export function AiConsentDialog() {
   const api = useApi();
   const queryClient = useQueryClient();

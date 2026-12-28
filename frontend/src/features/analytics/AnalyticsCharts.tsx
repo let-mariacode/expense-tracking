@@ -29,7 +29,6 @@ export function MonthBars(props: {
 
   const max = tallest(props.points);
 
-  // More money refunded than spent: such a month is drawn below the line.
   const hasNegative = props.points.some((point) => Number(point.expenses) < 0);
 
   const count = props.points.length;
@@ -246,7 +245,9 @@ export function BalanceChart(props: {
   const lastIndex = values.length - 1;
 
   const many = values.length > DENSE_FROM;
+
   const labelStride = Math.max(1, Math.ceil(values.length / (props.compact ? 6 : 10)));
+
   const area = `${line.join(" ")} L${x(lastIndex)} ${BOTTOM} L${x(0)} ${BOTTOM} Z`;
 
   const description = props.months

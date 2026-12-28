@@ -34,10 +34,6 @@ export interface TrendPoint {
 
 export type TrendInterval = "day" | "month";
 
-/**
- * Divides a refund between the parts of its split purchase, in proportion to them. Each share is
- * rounded down to the currency's minor units and the last part takes what is left.
- */
 export function shareRefund<Part extends { amount: string }>(
   amount: string,
   parts: readonly Part[],
@@ -69,10 +65,6 @@ const isExpense = (amount: Decimal) => amount.isNegative() && !amount.isZero();
 
 const isIncome = (amount: Decimal) => amount.gt(0);
 
-/**
- * Shares are of the categories that spent something. A refund of a purchase from another period
- * leaves its category at zero or below: such a category has no share, and takes none from others.
- */
 function categoryTotals(
   totals: Map<string | null, { sum: Decimal; count: number }>,
   digits: number,

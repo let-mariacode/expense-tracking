@@ -9,14 +9,11 @@ import { createEmailCodesRepository, type CodePurpose } from "./email-codes.repo
 
 export const CODE_TTL_MINUTES = 30;
 
-/** Wrong guesses after which a code stops working, right or not. */
 export const CODE_MAX_ATTEMPTS = 5;
 
-/** One answer for a wrong, expired, used up or never sent code: it says nothing about accounts. */
 export const invalidCode = () =>
   new AppError(400, "invalid_code", "The code is not correct or has expired");
 
-/** With a `seed` the same letter gets the same code again, without the code being kept anywhere. */
 export function generateCode(key: string, seed?: string): string {
   const number =
     seed === undefined
@@ -33,7 +30,6 @@ export function hashCode(key: string, purpose: CodePurpose, subject: string, cod
     .digest("hex");
 }
 
-/** Saves a new code and returns it, to be written into the letter. */
 export async function issueCode(
   db: Database,
   input: {
@@ -43,7 +39,6 @@ export async function issueCode(
     email: string;
     userId: string | null;
     at: Date;
-    /** Names the request: a retry of its letter then carries the same code. */
     seed?: string | undefined;
   },
 ): Promise<string> {

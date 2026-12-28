@@ -95,7 +95,6 @@ describe("home page", () => {
 
     expect(within(balance).getByText(/1,000\.00/)).toBeInTheDocument();
 
-    // 800 thirty days ago, 1000 now.
     expect(await within(balance).findByText(/\+25% this month/)).toBeInTheDocument();
 
     const spending = await screen.findByRole("region", { name: "Spending in December" });

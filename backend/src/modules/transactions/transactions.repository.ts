@@ -125,7 +125,6 @@ export function createTransactionsRepository(db: Database) {
         .for("update");
     },
 
-    /** The live refunds that give money back for a purchase. */
     refundsOf(userId: string, purchaseId: string): Promise<TransactionRow[]> {
       return db
         .select()
@@ -182,7 +181,6 @@ export function createTransactionsRepository(db: Database) {
       return row;
     },
 
-    /** The rows themselves, deleted ones included, locked in a stable order. */
     findAnyForUpdate(userId: string, ids: string[]): Promise<TransactionRow[]> {
       return db
         .select()
@@ -192,7 +190,6 @@ export function createTransactionsRepository(db: Database) {
         .for("update");
     },
 
-    /** What the latest deletion of a row recorded. */
     async lastDeletion(userId: string, id: string): Promise<AuditChanges | undefined> {
       const [entry] = await db
         .select({ changes: transactionAuditLog.changes })

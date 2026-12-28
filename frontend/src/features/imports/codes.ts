@@ -39,7 +39,6 @@ const ROW: Record<string, TranslationKey> = {
 export const failureKey = (code: string): TranslationKey =>
   FAILURE[code] ?? "imports.failure.unknown";
 
-/** The column names the server found instead of the expected ones, when its message lists them. */
 export const foundColumns = (message: string | undefined): string | undefined =>
   message?.split("Found columns: ")[1];
 

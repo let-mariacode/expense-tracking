@@ -76,6 +76,7 @@ describe("summarize", () => {
     const result = summarize([refund, item("-100", "taxi")], "UAH");
 
     expect(result.totalExpenses).toBe("-200.00");
+
     expect(result.expenseCategories).toMatchObject([
       { categoryId: "taxi", total: "100.00", percentage: "100.00" },
       { categoryId: "food", total: "-300.00", percentage: "0.00" },

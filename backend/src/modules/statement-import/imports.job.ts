@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database } from "../../infrastructure/database/client.js";
 import { defineJob, QUEUES, type RegisteredJob } from "../../infrastructure/jobs/jobs.js";
 import type { RecurringJob } from "../../infrastructure/jobs/runtime.js";
+import { DAY_MS } from "../../shared/time/day.js";
 
 import { processImport } from "./imports.processor.js";
 import { createImportsRepository } from "./imports.repository.js";
@@ -16,8 +17,6 @@ export const RAW_DATA_RETENTION_DAYS = 90;
 export const UNFINISHED_IMPORT_HOURS = 24;
 
 const HOUR_MS = 60 * 60 * 1000;
-
-const DAY_MS = 24 * HOUR_MS;
 
 export const importRetentionSchedule: RecurringJob = {
   schedulerId: "statement-import.retention.daily",

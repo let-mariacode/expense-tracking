@@ -7,7 +7,6 @@ export function createSession(api: ApiClient) {
     async isAuthenticated(): Promise<boolean> {
       if (api.isAuthenticated()) return true;
 
-      // A failed attempt is forgotten, so that the next one asks the server again.
       restored ??= api.restore().catch((error: unknown) => {
         restored = null;
 

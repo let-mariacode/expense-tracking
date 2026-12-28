@@ -9,14 +9,13 @@ import { Button } from "@/components/ui/button.tsx";
 import { ErrorLine } from "@/components/ui/error-state.tsx";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select.tsx";
 import { errorMessageKey } from "@/lib/api-errors.ts";
+import { DAY_MS } from "@/lib/dates.ts";
 import { formatMoney } from "@/lib/money.ts";
 
 import { invalidateMoney, transactionsQueryKey } from "./queries.ts";
 import { transactionTitle } from "./view.ts";
 
 const WINDOW_DAYS = 90;
-
-const DAY_MS = 86_400_000;
 
 export function RefundLink(props: { transaction: Transaction }) {
   const { transaction } = props;
@@ -71,7 +70,6 @@ export function RefundLink(props: { transaction: Transaction }) {
 
   const purchase = candidates.data?.transactions.find((row) => row.id === linked);
 
-  // The server only links a refund to a purchase settled in the same currency.
   const offered = (candidates.data?.transactions ?? []).filter(
     (row) => row.settlement_currency === transaction.settlement_currency,
   );

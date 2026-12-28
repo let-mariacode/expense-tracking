@@ -4,7 +4,6 @@ import type { ServerNotification } from "../../api/schemas.ts";
 
 import type { NotificationItem } from "./notifications.tsx";
 
-/** The server sends what happened and its numbers; the wording is chosen here. */
 export function fromServer(
   notification: ServerNotification,
   t: TFunction,

@@ -30,7 +30,6 @@ export const notifications = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: NOTIFICATION_KINDS }).notNull(),
-    // Values for the client to word the message with; no text is stored.
     params: jsonb("params").$type<Record<string, string | number>>().notNull(),
     dedupeKey: text("dedupe_key"),
     createdAt: instant("created_at").notNull().defaultNow(),

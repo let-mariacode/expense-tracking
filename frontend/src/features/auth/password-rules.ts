@@ -15,7 +15,6 @@ const COMMON = new Set(
   ).split(" "),
 );
 
-/** True for a password of spaces only, of one repeated character, or a very common one. */
 export function isWeakPassword(password: string): boolean {
   return (
     password.trim() === "" || /^(.)\1*$/su.test(password) || COMMON.has(password.toLowerCase())

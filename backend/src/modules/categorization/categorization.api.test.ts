@@ -56,7 +56,6 @@ beforeEach(async () => {
 
   user = await registerClient(app, "categorize@example.test");
 
-  // Suggestions are opt-in.
   await user.patch("/users/me", { ai_suggestions: true });
 
   const wallet = await user.post("/wallets", {
@@ -244,6 +243,7 @@ describe("automatic categorization", () => {
     await choose(row.id, "groceries");
 
     const rule = (await user.put(`/transactions/${row.id}/merchant-rule`, {})).json().rule;
+
     const stranger = await registerClient(app, "stranger@example.test");
 
     expect((await stranger.get("/merchant-rules")).json().rules).toEqual([]);
@@ -271,6 +271,7 @@ describe("a payee the model cannot place", () => {
     await runCategorization(db, unsure, silent);
 
     expect(requests[0]?.categorySlugs).not.toContain("other_expense");
+
     expect(await find(row.id)).toMatchObject({
       category_id: null,
       merchant_name: "QWRTZ PLKM",

@@ -1,6 +1,3 @@
-# Continuous integration: lint, format check, typecheck, tests and build for the
-# backend and the frontend on every push to main and every pull request.
-# Deployment is not part of this pipeline (see docs/phase-8-hardening.md).
 name: CI
 
 on:
@@ -8,7 +5,6 @@ on:
     branches: [main]
   pull_request:
 
-# A newer push to the same branch makes the older run pointless.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -29,8 +25,6 @@ jobs:
       run:
         working-directory: backend
 
-    # The integration tests (concurrency, BullMQ) need the real engines; the
-    # other tests run on PGlite, an in-process PostgreSQL.
     services:
       postgres:
         image: postgres:18-alpine
@@ -76,8 +70,6 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # A schema change without its generated migration would pass every test
-      # on PGlite and fail in production: generating must produce nothing.
       - name: Migrations match the schema
         env:
           DATABASE_URL: postgres://unused:unused@127.0.0.1:5432/unused
@@ -127,7 +119,6 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # Includes the Tailwind token check and the accessibility tests.
       - name: Tests
         run: npm test
 

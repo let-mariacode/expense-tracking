@@ -10,7 +10,6 @@ import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { walletsQueryKey } from "@/features/wallets/queries.ts";
 import { errorMessageKey } from "@/lib/api-errors.ts";
 
-/** Every wallet is archived: said so, with a way back, rather than looking like a new account. */
 export function ArchivedWallets({ wallets }: { wallets: readonly Wallet[] }) {
   const api = useApi();
   const queryClient = useQueryClient();

@@ -197,6 +197,7 @@ describe("HTTP client (mocked responses only)", () => {
 
 describe("historyProgress", () => {
   const from = new Date("2026-12-01T00:00:00.000Z");
+
   const back = (windows: number) => new Date(from.getTime() - windows * STATEMENT_WINDOW_MS);
 
   const account = (fields: Partial<Parameters<typeof historyProgress>[0]> = {}) =>

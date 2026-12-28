@@ -24,7 +24,6 @@ export function createWalletsRepository(db: Database) {
       return row;
     },
 
-    /** Holds the account, so that two requests cannot take the same name at once. */
     async lockNames(userId: string): Promise<void> {
       await db
         .select({ id: users.id })
@@ -33,7 +32,6 @@ export function createWalletsRepository(db: Database) {
         .for("no key update");
     },
 
-    /** Names of the user's wallets, archived ones too, as they are compared. */
     async takenNames(userId: string): Promise<Set<string>> {
       const rows = await db
         .select({ name: wallets.name })

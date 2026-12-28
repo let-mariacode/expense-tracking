@@ -112,7 +112,6 @@ describe("access tokens of an account", () => {
     expect((await user.get("/wallets")).statusCode).toBe(401);
     expect((await user.get("/users/me")).statusCode).toBe(401);
 
-    // Logging in again restores the account, but not the tokens issued before the deletion.
     expect((await login(app, "gone@example.test", PASSWORD, "203.0.113.1")).statusCode).toBe(200);
     expect((await user.get("/wallets")).statusCode).toBe(401);
 

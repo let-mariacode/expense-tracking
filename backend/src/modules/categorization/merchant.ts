@@ -10,18 +10,13 @@ const LOCATIONS = new Set(
   ),
 );
 
-// Money sent between people: wire transfers and the codes banks use for card-to-card payments.
 const TRANSFER_MCC = /^(4829|6012|653[678]|6540)$/;
 
 const PERSONAL = [
-  // How a bank words a transfer, including one's own cards and accounts.
   /^(від|для|переказ|перевод|поповнення|transfer|from|to|p24)(?![\p{L}])/u,
   /^(з|на) (\p{L}+ )?(карт|рахун|счет|счёт)/u,
-  // A sole proprietor is a person, and the description carries their name.
   /(?<![\p{L}])(фоп|fop|фізична особа|чп|спд)(?![\p{L}])/u,
-  // Initials, as in "яна к." or "denov s.g.".
   /(?<![\p{L}.])(\p{L}\.)+(?![\p{L}])/u,
-  // Patronymics.
   /(ович|йович|евич|євич|івна|ївна|овна|евна|євна)(?![\p{L}])/u,
 ];
 
@@ -38,7 +33,6 @@ export function merchantKey(description: string): string {
   return words.join(" ").slice(0, MAX_KEY_LENGTH).trim();
 }
 
-/** The model sees the lowercase key, so each word of its name takes the case the bank wrote it in. */
 export function caseFromDescription(name: string, description: string): string {
   const words = new Map(
     (description.match(/[\p{L}\p{N}]+/gu) ?? []).map((word) => [word.toLowerCase(), word]),
@@ -53,7 +47,6 @@ export function ruleKey(key: string): string {
   return first.length >= 3 ? first : key;
 }
 
-// Words that mark a business, so that "anna pizza" is still asked about.
 const BUSINESS = new Set(
   (
     "market shop store cafe coffee pizza sushi bar pharmacy bakery food studio club hotel taxi auto " +
@@ -62,11 +55,9 @@ const BUSINESS = new Set(
   ).split(" "),
 );
 
-// Endings that Ukrainian and Russian surnames take and ordinary words seldom do.
 const SURNAME =
   /(енко|єнко|чук|щук|юк|ук|ишин|ський|цький|зький|ська|цька|зька|enko|chuk|shchuk|iuk|yuk|ishyn|yshyn|skyi|skiy|sky|tsky|skyy|ska|tska)$/u;
 
-/** Two or three plain words of which one is a first name, or is shaped like a surname. */
 function looksLikeFullName(key: string): boolean {
   const words = key.split(" ");
 

@@ -71,7 +71,6 @@ async function openingBalanceToApply(
   const [existing] = await db
     .select({ id: transactions.id })
     .from(transactions)
-    // A removed manual entry is as if it was never there; a removed imported one is not.
     .where(
       and(
         eq(transactions.walletId, wallet.id),
@@ -97,6 +96,7 @@ export async function processImport(
   if (!job) return { outcome: "ignored" };
 
   const notifications = createNotificationsRepository(db);
+
   const filename = job.originalFilename;
 
   const fail = async (code: string, message: string): Promise<ProcessResult> => {
@@ -130,6 +130,7 @@ export async function processImport(
       const mapping = genericMappingSchema.parse(job.mapping);
 
       const lines = await readPdfIsolated(bytes);
+
       const table = findTable(lines, { mapping });
 
       outcomes = parseTable(table, mapping, context);
@@ -226,7 +227,6 @@ export async function processImport(
     });
   }
 
-  // A mapping that read nothing is not worth offering again.
   if (template && transactionRows.length > 0) {
     await saveTemplate(db, job.userId, template.signature, template.mapping);
   }

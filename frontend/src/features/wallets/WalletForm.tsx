@@ -46,7 +46,6 @@ export function WalletForm(props: {
   const currencies = useQuery(currenciesQueryOptions(api));
   const monobankAvailable = useMonobankAvailable();
 
-  // What the fields were filled from. The wallet itself goes on changing while the form is open.
   const [opened] = useState(wallet);
 
   const [name, setName] = useState(wallet?.name ?? "");
@@ -145,7 +144,6 @@ export function WalletForm(props: {
     label: t(`wallets.kinds.${option}`),
   }));
 
-  // A Monobank account is not typed in here: it is connected, and its wallet made, on its page.
   const connecting = !wallet && source === "monobank";
 
   const sourceOptions = SOURCES.filter((option) => option !== "monobank" || monobankAvailable).map(

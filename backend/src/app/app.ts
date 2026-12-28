@@ -71,7 +71,6 @@ export interface AppDependencies {
   redis?: RedisClient | undefined;
   rateProviders?: { historical: HistoricalRateProvider; current: CurrentRateProvider } | undefined;
   enqueueImport?: EnqueueImport | undefined;
-  /** Given only when mail can be sent. */
   enqueueMail?: EnqueueMail | undefined;
   enqueueRateBackfill?: ((dates: string[]) => Promise<void>) | undefined;
   monobank?: MonobankSetup | undefined;
@@ -168,13 +167,13 @@ export async function buildApp(
         }
       : {}),
     ...(deps.now ? { now: deps.now } : {}),
-    // Takes the webhook off the bank before the account goes. The token is deleted either way.
     beforeDelete: async (userId) => {
       await monobankService?.disconnect(userId).catch((err: unknown) => {
         if (!(err instanceof AppError)) throw err;
       });
     },
   });
+
   const walletsService = createWalletsService({ db: deps.db });
   const categoriesService = createCategoriesService({ db: deps.db });
   const transactionsService = createTransactionsService({ db: deps.db });
@@ -223,6 +222,7 @@ export async function buildApp(
         config: deps.auth,
         enqueueMail,
       });
+
       await api.register(usersRoutes, { usersService, config: deps.auth, enqueueMail });
       await api.register(currenciesRoutes);
       await api.register(ratesRoutes, { ratesService });
@@ -232,10 +232,12 @@ export async function buildApp(
       await api.register(splitsRoutes, { splitsService });
       await api.register(categorizationRoutes, { service: categorizationService });
       await api.register(analyticsRoutes, { analyticsService });
+
       await api.register(importsRoutes, {
         importsService,
         rateLimited: deps.auth.rateLimit !== false,
       });
+
       await api.register(notificationsRoutes, {
         repository: createNotificationsRepository(deps.db),
       });

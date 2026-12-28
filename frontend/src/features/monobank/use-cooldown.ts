@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { secondsLeft, SYNC_COOLDOWN_SECONDS } from "./view.ts";
 
-/** Seconds left before another manual sync may be asked for, and the way to start the wait. */
 export function useCooldown(): [number, () => void] {
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
