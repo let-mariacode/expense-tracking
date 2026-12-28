@@ -23,7 +23,7 @@ function SheetContent({
 
       <Drawer.Content
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 grid max-h-11/12 gap-4 overflow-y-auto rounded-t-28 border-t border-border bg-card px-5 pt-3 pb-6 text-card-foreground outline-hidden",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-11/12 gap-4 scrollbar-inset overflow-y-auto rounded-t-28 border-t border-border bg-card px-5 pt-3 pb-6 text-card-foreground outline-hidden",
           className,
         )}
         {...returnFocus}

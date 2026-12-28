@@ -96,6 +96,9 @@
   --elev-panel: 0 20px 50px rgb(0 0 0 / 50%);
   --elev-drawer: -20px 0 60px rgb(0 0 0 / 40%);
   --gradient-wallet: linear-gradient(160deg, #1b2a44, #171c34);
+
+  --scrollbar-thumb: var(--border-hover);
+  --scrollbar-thumb-hover: var(--muted-soft);
 }
 
 [data-theme="light"] {
@@ -183,4 +186,7 @@
   --elev-panel: 0 20px 50px rgb(20 26 43 / 16%);
   --elev-drawer: -20px 0 60px rgb(20 26 43 / 16%);
   --gradient-wallet: linear-gradient(160deg, #e6f5f4, #e9edff);
+
+  --scrollbar-thumb: var(--border-hover);
+  --scrollbar-thumb-hover: var(--muted-soft);
 }

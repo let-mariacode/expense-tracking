@@ -254,6 +254,26 @@ describe("wallets screen", () => {
     expect(await screen.findByRole("button", { name: /Wallet cash/ })).toBeInTheDocument();
   });
 
+  it("sends only the edited fields, so a balance moved by a sync stays", async () => {
+    const user = renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+
+    backend.wallets = backend.wallets.map((w) => ({ ...w, initial_balance: "-250.00" }));
+
+    await user.clear(dialog.getByLabelText("Name"));
+    await user.type(dialog.getByLabelText("Name"), "Everyday card");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const body = backend.requests.find((r) => r.method === "PATCH");
+
+    expect(JSON.parse(String(body?.body))).toEqual({ name: "Everyday card" });
+  });
+
   it("shows the empty state with a link to Monobank", async () => {
     backend.wallets = [];
     renderApp();

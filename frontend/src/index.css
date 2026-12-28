@@ -170,6 +170,51 @@
   }
 }
 
+/*
+ * One scrollbar everywhere: a thin rounded thumb on a clear track. Chromium and Safari take the
+ * ::-webkit- rules; Firefox lacks them and takes the standard properties. The two are kept apart
+ * because Chromium drops the ::-webkit- rules once scrollbar-color or scrollbar-width is set.
+ */
+@layer base {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* The transparent border is the gap between the thumb and the edge. */
+  ::-webkit-scrollbar-thumb {
+    min-width: 32px;
+    min-height: 32px;
+    border: 2px solid transparent;
+    border-radius: var(--radius-pill);
+    background: var(--scrollbar-thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+}
+
+/* A panel with round corners that scrolls: the track stops short of them. */
+@utility scrollbar-inset {
+  &::-webkit-scrollbar-track {
+    margin-block: var(--radius-12);
+  }
+}
+
 /* The mockup's 1.5px border for selected chips and open triggers. */
 @utility border-thick {
   border-width: 1.5px;

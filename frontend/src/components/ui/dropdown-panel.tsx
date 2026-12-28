@@ -42,7 +42,7 @@ export function MultiSelectDropdown(props: {
         <DropdownMenu.Content
           align="start"
           sideOffset={8}
-          className="z-50 max-h-menu w-60 max-w-70 min-w-60 overflow-y-auto overscroll-contain rounded-18 border border-border-strong bg-card p-2 text-card-foreground shadow-panel outline-hidden"
+          className="z-50 max-h-menu w-60 max-w-70 min-w-60 scrollbar-inset overflow-y-auto overscroll-contain rounded-18 border border-border-strong bg-card p-2 text-card-foreground shadow-panel outline-hidden"
         >
           {props.allLabel ? (
             <DropdownMenu.CheckboxItem

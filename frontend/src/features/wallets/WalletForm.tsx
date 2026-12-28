@@ -46,6 +46,9 @@ export function WalletForm(props: {
   const currencies = useQuery(currenciesQueryOptions(api));
   const monobankAvailable = useMonobankAvailable();
 
+  // What the fields were filled from. The wallet itself goes on changing while the form is open.
+  const [opened] = useState(wallet);
+
   const [name, setName] = useState(wallet?.name ?? "");
   const [type, setType] = useState<WalletType>(wallet?.type ?? "bank_card");
   const [chosenCurrency, setCurrency] = useState<string>();
@@ -56,9 +59,23 @@ export function WalletForm(props: {
   const currency = wallet?.currency ?? chosenCurrency ?? me.data?.base_currency ?? "UAH";
   const idPrefix = wallet ? `wallet-${wallet.id}` : "new-wallet";
 
+  /**
+   * Only what was edited: a synchronization moves the initial balance, and sending back the one
+   * the form was opened with would undo that.
+   */
+  function changesOf(input: { name: string; type: WalletType; initial_balance: string }) {
+    return {
+      ...(input.name === opened?.name ? {} : { name: input.name }),
+      ...(input.type === opened?.type ? {} : { type: input.type }),
+      ...(balance === opened?.initial_balance ? {} : { initial_balance: input.initial_balance }),
+    };
+  }
+
   const save = useMutation({
     mutationFn: (input: { name: string; type: WalletType; initial_balance: string }) =>
-      wallet ? api.updateWallet(wallet.id, input) : api.createWallet({ ...input, currency }),
+      wallet
+        ? api.updateWallet(wallet.id, changesOf(input))
+        : api.createWallet({ ...input, currency }),
 
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: walletsQueryKey });

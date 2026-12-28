@@ -32,7 +32,7 @@ function DialogContent({
 
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-11/12 w-11/12 max-w-130 -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-24 border border-border bg-card p-7 text-card-foreground shadow-dialog outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-11/12 w-11/12 max-w-130 -translate-x-1/2 -translate-y-1/2 gap-4 scrollbar-inset overflow-y-auto rounded-24 border border-border bg-card p-7 text-card-foreground shadow-dialog outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,
         )}
         {...returnFocus}
